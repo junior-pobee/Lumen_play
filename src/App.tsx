@@ -313,7 +313,6 @@ function App() {
               </section>
               {error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
               <VideoGrid items={visibleVideos} />
-              {section === "Downloads" && <div className="download-guidance"><ArrowDownToLine size={18} /><div><b>Respecting creator permissions</b><p>Offline saving will be available for videos supplied with an authorized download option. YouTube playback stays within its official player.</p></div></div>}
             </>
           )}
           <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>
