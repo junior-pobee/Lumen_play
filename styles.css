@@ -272,3 +272,5 @@ button:disabled{opacity:.55;cursor:wait}
 @media(prefers-reduced-motion:reduce){.chat-call-pulse{box-shadow:none}}
 
 .creator-auth-card input[aria-invalid="true"]{border-color:#d33b4d!important;background:#fff8f8!important}.auth-field-error{display:block;color:#c6283d!important;font-size:10px!important;font-weight:700}.auth-field-success{display:block;color:#16895b!important;font-size:10px!important;font-weight:700}.auth-field-hint{display:block;color:#68758d!important;font-size:10px!important}
+
+.chat-history-link{display:block;margin:0 15px 10px;padding:3px 0;border:0;background:transparent;color:#3569b8;font-size:10px;font-weight:800;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.chat-history-link:hover{color:#244f91}

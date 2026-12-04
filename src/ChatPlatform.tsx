@@ -83,6 +83,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [showChatHistory, setShowChatHistory] = useState(false);
   const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
   const [searching, setSearching] = useState(false);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -167,8 +168,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       .from("direct_conversations")
       .select("id,user_one,user_two,created_at")
       .or("user_one.eq." + user.id + ",user_two.eq." + user.id)
-      .order("created_at", { ascending: false })
-      .limit(30);
+      .order("created_at", { ascending: false });
     if (error || !rows?.length) {
       if (!rows?.length) setConversations([]);
       return;
@@ -247,6 +247,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     const loaded = (rows || []).reverse();
     setActiveConversation(conversation);
     setActivePartner(partner);
+    setShowChatHistory(false);
     setMessages(loaded);
     setOlderAvailable(loaded.length === 40);
     setLoadingMessages(false);
@@ -289,6 +290,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     await openConversationById(conversation.id, partner.id, partner);
     setSearchResults([]);
     setSearchText("");
+    setShowChatHistory(false);
     setBusy(false);
   }
 
@@ -763,8 +765,9 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
             <input value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search usernames..." />
             <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
+          <button type="button" className="chat-history-link" onClick={() => setShowChatHistory(value => !value)}>Chat history</button>
           {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
-          <div className="chat-list-heading"><b>Messages</b><small>{conversations.length} chats</small></div>
+          {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
             {conversations.map(item => <button key={item.conversation.id} className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
               <span className="chat-avatar">{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
@@ -772,7 +775,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
             </button>)}
             {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
-          </div>
+          </div></>}
           <div className="chat-data-note"><ShieldCheck size={15} /><span>No typing polling or background message refresh. Live updates run only while Chat is open.</span></div>
         </aside>
         <main className="chat-panel">
