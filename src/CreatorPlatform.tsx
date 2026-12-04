@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { createClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck } from "lucide-react";
 
 const supabaseUrl = "https://rzscnbieokanffsivacd.supabase.co";
 const supabaseKey = "sb_publishable_Ip0xFdbbCrmHuuMx3mJETw_7b-ZYIfE";
@@ -120,6 +120,9 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
 export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?: "feed" | "downloads" }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Creator | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editBio, setEditBio] = useState("");
+  const [following, setFollowing] = useState(false);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
   const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads">(initialMode);
@@ -170,6 +173,8 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio").eq("id", user.id).maybeSingle();
     if (error) setMessage(error.message);
     setProfile(data);
+    setEditDisplayName(data?.display_name || "");
+    setEditBio(data?.bio || "");
   }
 
   async function loadFeed() {
@@ -238,6 +243,11 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   async function openCreator(creator: Creator) {
     setActiveCreator(creator);
+    setFollowing(false);
+    if (user) {
+      const { data: follow } = await supabase.from("creator_follows").select("follower_id").eq("follower_id", user.id).eq("creator_id", creator.id).maybeSingle();
+      setFollowing(!!follow);
+    }
     const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(username,display_name)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
     if (error) setMessage(error.message);
     const rows = await Promise.all((data || []).map(async (video: any) => {
@@ -246,6 +256,28 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     }));
     setVideos(rows);
     setMode("feed");
+  }
+
+  async function toggleFollow() {
+    if (!user || !activeCreator) return setMessage("Sign in to follow creators.");
+    if (following) {
+      const { error } = await supabase.from("creator_follows").delete().eq("follower_id", user.id).eq("creator_id", activeCreator.id);
+      if (error) return setMessage(error.message);
+      setFollowing(false);
+    } else {
+      const { error } = await supabase.from("creator_follows").insert({ follower_id: user.id, creator_id: activeCreator.id });
+      if (error) return setMessage(error.message);
+      setFollowing(true);
+    }
+  }
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    if (!user) return;
+    const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim() }).eq("id", user.id).select("id,username,display_name,bio").single();
+    if (error) return setMessage(error.message);
+    setProfile(data);
+    setMessage("Your creator profile has been updated.");
   }
 
   async function toggleLike(video: CreatorVideo) {
@@ -429,12 +461,12 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
             {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
             <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
           </form>}
-          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{(profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><span>Your creator profile is active.</span></div>}
+          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{(profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><form className="creator-profile-edit" onSubmit={saveProfile}><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><button className="primary-action">Save profile</button></form></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large">{(creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
-          {mode === "feed" && <div className="creator-feed-heading"><h2>{activeCreator ? "@" + activeCreator.username : "Latest creator videos"}</h2>{activeCreator && <button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button>}</div>}
+          {mode === "feed" && <div className="creator-feed-heading"><h2>{activeCreator ? "@" + activeCreator.username : "Latest creator videos"}</h2>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : "Follow"}</button>}<button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {(mode === "feed" || mode === "profile") && <div className="creator-video-grid">{(mode === "profile" ? videos.filter(video => video.user_id === user.id) : visibleVideos).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
-            <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Users size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+            <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>@{comment.profiles?.username || "creator"}</b> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>
