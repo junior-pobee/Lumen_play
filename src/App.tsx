@@ -45,7 +45,7 @@ function formatViews(value?: string) {
 }
 
 function App() {
-  const [section, setSection] = useState<Section>("Home");
+  const [section, setSection] = useState<Section>(() => new URLSearchParams(window.location.search).has("post") || new URLSearchParams(window.location.search).has("creator") ? "Creators" : "Home");
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [videos, setVideos] = useState<Video[]>([]);
