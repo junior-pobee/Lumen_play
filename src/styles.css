@@ -150,3 +150,20 @@ button:disabled{opacity:.55;cursor:wait}
 .creator-profile-links a:hover{border-color:#3569b866;background:#3569b808}
 .creator-profile-heading{display:flex;align-items:center;gap:12px}
 .creator-profile-heading .creator-avatar-large{flex:0 0 42px;width:42px;height:42px}
+
+.brand-symbol{overflow:hidden}
+.lumen-brand-logo{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.nav-item{gap:12px}
+.nav-icon-wrap{position:relative;display:inline-flex;align-items:center;justify-content:flex-start;flex:0 0 24px;width:24px;height:24px;color:currentColor}
+.nav-icon-wrap svg{flex:0 0 19px;width:19px;height:19px;stroke-width:2.8px;filter:drop-shadow(0 0 .35px currentColor)}
+.nav-icon-wrap .nav-icon-base{position:relative;z-index:1}
+.nav-icon-wrap .nav-icon-edge{position:absolute;z-index:2;left:3px;top:3px;clip-path:inset(0 0 0 50%);pointer-events:none}
+:root[data-theme="light"] .nav-icon-wrap{color:#385675}
+:root[data-theme="light"] .nav-item.active .nav-icon-wrap,:root[data-theme="light"] .nav-item:hover .nav-icon-wrap{color:#174f8c}
+.lumen-startup-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#fff;animation:lumen-startup-fade 1.2s ease forwards}
+.lumen-startup-screen img{display:block;width:64px;height:64px;object-fit:contain;animation:lumen-startup-pulse 1.2s ease-in-out infinite alternate}
+@keyframes lumen-startup-pulse{from{transform:scale(.94);opacity:.76}to{transform:scale(1.06);opacity:1}}
+@keyframes lumen-startup-fade{0%,78%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+.gl-html-startup{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#fff}
+.gl-html-startup img{width:64px;height:64px;object-fit:contain}
+@media(prefers-reduced-motion:reduce){.lumen-startup-screen,.lumen-startup-screen img{animation:none!important}}

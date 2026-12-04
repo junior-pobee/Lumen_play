@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { createClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube } from "lucide-react";
 
 const supabaseUrl = "https://rzscnbieokanffsivacd.supabase.co";
 const supabaseKey = "sb_publishable_Ip0xFdbbCrmHuuMx3mJETw_7b-ZYIfE";
 const supabase = createClient(supabaseUrl, supabaseKey);
 const bucket = "creator-videos";
+const avatarBucket = "creator-avatars";
 
 type CreatorVideo = {
   id: string;
@@ -19,7 +20,7 @@ type CreatorVideo = {
   file_size: number;
   download_allowed: boolean;
   created_at: string;
-  profiles?: { username: string; display_name: string } | null;
+  profiles?: Creator | null;
   playbackUrl?: string;
   likes?: number;
   liked?: boolean;
@@ -30,6 +31,9 @@ type Creator = {
   username: string;
   display_name: string;
   bio: string;
+  avatar_path?: string | null;
+  website?: string | null;
+  social_links?: Record<string, string> | null;
 };
 
 type OfflineVideo = {
@@ -122,6 +126,11 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [profile, setProfile] = useState<Creator | null>(null);
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editBio, setEditBio] = useState("");
+  const [editWebsite, setEditWebsite] = useState("");
+  const [editInstagram, setEditInstagram] = useState("");
+  const [editTikTok, setEditTikTok] = useState("");
+  const [editYouTube, setEditYouTube] = useState("");
+  const [editLinkedIn, setEditLinkedIn] = useState("");
   const [following, setFollowing] = useState(false);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
@@ -161,7 +170,12 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }, [user]);
 
   useEffect(() => {
-    loadFeed();
+    const params = new URLSearchParams(window.location.search);
+    const postId = params.get("post");
+    const creatorName = params.get("creator");
+    if (postId) loadSharedVideo(postId);
+    else if (creatorName) loadSharedCreator(creatorName);
+    else loadFeed();
   }, [user]);
 
   useEffect(() => {
@@ -170,15 +184,46 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   async function loadProfile() {
     if (!user) return;
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio").eq("id", user.id).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", user.id).maybeSingle();
     if (error) setMessage(error.message);
     setProfile(data);
     setEditDisplayName(data?.display_name || "");
     setEditBio(data?.bio || "");
+    setEditWebsite(data?.website || "");
+    setEditInstagram(data?.social_links?.instagram || "");
+    setEditTikTok(data?.social_links?.tiktok || "");
+    setEditYouTube(data?.social_links?.youtube || "");
+    setEditLinkedIn(data?.social_links?.linkedin || "");
+  }
+
+  async function loadSharedVideo(videoId: string) {
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
+    if (error || !data) {
+      setMessage(error?.message || "This shared post is unavailable or is no longer public.");
+      return;
+    }
+    const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUrl(data.storage_path, 3600);
+    if (signedError || !signed?.signedUrl) {
+      setMessage(signedError?.message || "This video could not be opened.");
+      return;
+    }
+    setActiveCreator(data.profiles as Creator);
+    setVideos([{ ...data, playbackUrl: signed.signedUrl, likes: 0, liked: false } as CreatorVideo]);
+    setMode("feed");
+    setMessage("Shared Lumen Play post");
+  }
+
+  async function loadSharedCreator(creatorName: string) {
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("username", creatorName.toLowerCase()).maybeSingle();
+    if (error || !data) {
+      setMessage(error?.message || "This creator profile could not be found.");
+      return;
+    }
+    await openCreator(data as Creator);
   }
 
   async function loadFeed() {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(username,display_name)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
     if (error) {
       setMessage(error.message);
       return;
@@ -235,7 +280,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     event.preventDefault();
     const term = search.trim().replace(/^@/, "");
     if (!term) return;
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio").ilike("username", "%" + term + "%").limit(20);
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").ilike("username", "%" + term + "%").limit(20);
     if (error) setMessage(error.message);
     setCreators(data || []);
     setMode("creators");
@@ -248,7 +293,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       const { data: follow } = await supabase.from("creator_follows").select("follower_id").eq("follower_id", user.id).eq("creator_id", creator.id).maybeSingle();
       setFollowing(!!follow);
     }
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(username,display_name)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
     if (error) setMessage(error.message);
     const rows = await Promise.all((data || []).map(async (video: any) => {
       const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 3600);
@@ -274,10 +319,42 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
     if (!user) return;
-    const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim() }).eq("id", user.id).select("id,username,display_name,bio").single();
+    const socialLinks = { instagram: editInstagram.trim(), tiktok: editTikTok.trim(), youtube: editYouTube.trim(), linkedin: editLinkedIn.trim() };
+    const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
     if (error) return setMessage(error.message);
     setProfile(data);
     setMessage("Your creator profile has been updated.");
+  }
+
+  async function uploadAvatar(file: File) {
+    if (!user) return setMessage("Sign in to upload a profile photo.");
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) return setMessage("Choose a JPG, PNG, WebP or GIF image.");
+    if (file.size > 5 * 1024 * 1024) return setMessage("Profile photos must be 5 MB or smaller.");
+    setBusy(true);
+    try {
+      const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = user.id + "/profile." + extension;
+      const { error: uploadError } = await supabase.storage.from(avatarBucket).upload(path, file, { contentType: file.type, upsert: true });
+      if (uploadError) throw uploadError;
+      const { data, error } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
+      if (error) throw error;
+      setProfile(data);
+      setMessage("Your profile photo is saved and will appear across your signed-in devices.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Profile photo upload failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyProfileLink(creator: Creator) {
+    const url = window.location.origin + window.location.pathname + "?creator=" + encodeURIComponent(creator.username);
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("Your public profile link has been copied.");
+    } catch {
+      setMessage(url);
+    }
   }
 
   async function toggleLike(video: CreatorVideo) {
@@ -399,20 +476,21 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }
 
   async function shareVideo(video: CreatorVideo) {
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 86400);
-    if (error || !data?.signedUrl) return setMessage(error?.message || "A share link could not be created.");
-    const shareData = { title: video.title, text: "Watch " + video.title + " on Lumen Play", url: data.signedUrl };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        setMessage("Sharing was cancelled.");
+    const url = window.location.origin + window.location.pathname + "?post=" + encodeURIComponent(video.id);
+    const shareData = { title: video.title, text: "Watch " + video.title + " on Lumen Play", url };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else {
+        await navigator.clipboard.writeText(url);
+        setMessage("A permanent post link has been copied.");
       }
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(data.signedUrl);
-      setMessage("A 24-hour video link has been copied.");
-    } else {
-      setMessage("This browser does not support sharing or clipboard access.");
+    } catch {
+      try {
+        await navigator.clipboard.writeText(url);
+        setMessage("A permanent post link has been copied.");
+      } catch {
+        setMessage(url);
+      }
     }
   }
 
@@ -461,9 +539,9 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
             {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
             <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
           </form>}
-          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{(profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><form className="creator-profile-edit" onSubmit={saveProfile}><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><button className="primary-action">Save profile</button></form></div>}
+          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={supabase.storage.from(avatarBucket).getPublicUrl(profile.avatar_path).data.publicUrl} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="url" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="url" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="url" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="url" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="url" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large">{(creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
-          {mode === "feed" && <div className="creator-feed-heading"><h2>{activeCreator ? "@" + activeCreator.username : "Latest creator videos"}</h2>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : "Follow"}</button>}<button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
+          {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large">{activeCreator.avatar_path ? <img src={supabase.storage.from(avatarBucket).getPublicUrl(activeCreator.avatar_path).data.publicUrl} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={activeCreator.website} target="_blank" rel="noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={activeCreator.social_links.instagram} target="_blank" rel="noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={activeCreator.social_links.tiktok} target="_blank" rel="noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={activeCreator.social_links.youtube} target="_blank" rel="noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={activeCreator.social_links.linkedin} target="_blank" rel="noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {(mode === "feed" || mode === "profile") && <div className="creator-video-grid">{(mode === "profile" ? videos.filter(video => video.user_id === user?.id) : visibleVideos).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
             <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>

@@ -56,6 +56,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [startupVisible, setStartupVisible] = useState(true);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -67,6 +68,8 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = "light";
+    const startupTimer = window.setTimeout(() => setStartupVisible(false), 1200);
+    return () => window.clearTimeout(startupTimer);
   }, []);
 
   useEffect(() => {
@@ -220,7 +223,7 @@ function App() {
       <div className="ambient ambient-three" />
       <aside className={"sidebar " + (mobileMenu ? "sidebar-open" : "")}>
         <button className="brand-lockup" onClick={() => selectSection("Home")}>
-          <span className="brand-symbol"><Sparkles size={21} strokeWidth={2.5} /></span>
+          <span className="brand-symbol"><img className="lumen-brand-logo" src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></span>
           <span><strong>LUMEN PLAY</strong><small>WATCH BEYOND</small></span>
         </button>
         <div className="nav-caption">YOUR SPACE</div>
@@ -228,7 +231,7 @@ function App() {
           {navItems.map(item => {
             const Icon = item.icon;
             return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "")} onClick={() => selectSection(item.label)}>
-              <Icon size={18} strokeWidth={2.5} /><span>{item.label}</span>
+              <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} /></span><span>{item.label}</span>
               {item.label === "Library" && saved.length > 0 && <small>{saved.length}</small>}
             </button>;
           })}
@@ -319,6 +322,7 @@ function App() {
         </div>
       </main>
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
+      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
     </div>
   );
 }
