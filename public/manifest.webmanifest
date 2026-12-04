@@ -1,0 +1,28 @@
+{
+  "id": "/Lumen_play/",
+  "name": "Lumen Play",
+  "short_name": "Lumen Play",
+  "description": "Discover, watch, create and share videos with Lumen Play.",
+  "start_url": "/Lumen_play/",
+  "scope": "/Lumen_play/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["video", "entertainment", "social"],
+  "icons": [
+    {
+      "src": "/Lumen_play/icons/grand-lumen-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/Lumen_play/icons/grand-lumen-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

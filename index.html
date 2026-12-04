@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Lumen Play — discover, watch and share videos in one creator-powered space." />
     <meta name="application-name" content="Lumen Play" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/grand-lumen-icon.svg" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Lumen Play" />
@@ -18,5 +20,12 @@
   <body>
     <div id="root"><div class="gl-html-startup"><img src="%BASE_URL%icons/grand-lumen-icon.svg" alt="Lumen Play" /></div></div>
     <script type="module" src="/main.tsx"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/Lumen_play/sw.js", { scope: "/Lumen_play/" }).catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>
