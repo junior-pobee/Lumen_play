@@ -678,7 +678,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
   }
 
   if (!active && callState !== "idle") {
-    return <section className="chat-platform chat-platform-call-only">{callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}{{callState !== "idle" && (
+    return <section className="chat-platform chat-platform-call-only">{callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}{callState !== "idle" && (
         <div className="chat-call-overlay">
           <div className="chat-call-card">
             <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
@@ -691,7 +691,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
             <p className="chat-call-data">Calls connect directly between devices where the network allows it. Video is capped to a low-data quality when Data saver is on.</p>
           </div>
         </div>
-      )}}</section>;
+      )}</section>;
   }
 
   return (
@@ -755,7 +755,20 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       </div>
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
       {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
-
+      {callState !== "idle" && (
+        <div className="chat-call-overlay">
+          <div className="chat-call-card">
+            <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
+            {callMediaType === "video" && <div className="chat-call-videos"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
+            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || incomingCall?.from || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
+            <audio ref={remoteAudioRef} autoPlay />
+            <div className="chat-call-controls">
+              {callState === "incoming" ? <><button className="accept" onClick={acceptCall}><Phone size={17} /> Accept</button><button className="decline" onClick={declineCall}><PhoneOff size={17} /> Decline</button></> : <button className="decline" onClick={hangUp}><PhoneOff size={17} /> End call</button>}
+            </div>
+            <p className="chat-call-data">Calls connect directly between devices where the network allows it. Video is capped to a low-data quality when Data saver is on.</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
