@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Clock3,
-  Compass, Film, Flame, Headphones, History, Home, Library, ListVideo, Menu,
-  Moon, MoreHorizontal, Play, Search, Settings2, ShieldCheck, Sparkles, Sun,
-  TrendingUp, Tv, X, Youtube
+  ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
+  History, Home, Library, Menu, Moon, Play, Search, ShieldCheck, Sparkles, Sun,
+  TrendingUp, Youtube
 } from "lucide-react";
 
 type Video = {
@@ -58,7 +57,6 @@ function App() {
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [dark, setDark] = useState(() => readStored(STORAGE_KEYS.theme, true));
-  const [searchFocused, setSearchFocused] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -284,7 +282,7 @@ function App() {
                 <p>Discover ideas, stories and creators from across the video world. One calm place to search, explore and watch.</p>
                 <form className="hero-search" onSubmit={event => { event.preventDefault(); searchVideos(); }}>
                   <Search size={19} />
-                  <input value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} placeholder="Search videos, creators and topics..." />
+                  <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search videos, creators and topics..." />
                   <button type="submit">Search <ArrowRight size={15} /></button>
                 </form>
                 <div className="quick-tags">{["Technology", "Learning", "Science", "Documentaries"].map(tag => <button key={tag} onClick={() => { setQuery(tag); searchVideos(tag); }}>{tag}</button>)}</div>
