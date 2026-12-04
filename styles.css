@@ -274,3 +274,31 @@ button:disabled{opacity:.55;cursor:wait}
 .creator-auth-card input[aria-invalid="true"]{border-color:#d33b4d!important;background:#fff8f8!important}.auth-field-error{display:block;color:#c6283d!important;font-size:10px!important;font-weight:700}.auth-field-success{display:block;color:#16895b!important;font-size:10px!important;font-weight:700}.auth-field-hint{display:block;color:#68758d!important;font-size:10px!important}
 
 .chat-history-link{display:block;margin:0 15px 10px;padding:3px 0;border:0;background:transparent;color:#3569b8;font-size:10px;font-weight:800;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.chat-history-link:hover{color:#244f91}
+
+.nav-unread-badge{margin-left:auto!important;min-width:17px;height:17px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#e11d48!important;color:#fff!important;font:700 9px/1 system-ui!important;box-shadow:0 0 0 2px #fff}
+.chat-platform{position:relative}
+.chat-heading-actions{display:flex;align-items:center;gap:10px}
+.chat-notification-button{position:relative;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#3569b8}
+.chat-notification-button small{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border-radius:50%;background:#e11d48;color:#fff;font:700 9px system-ui}
+.chat-history-entry{display:flex;align-items:center;gap:4px}
+.chat-history-entry>.chat-conversation-row{flex:1;min-width:0}
+.chat-history-delete{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#e05263}
+.chat-history-delete:hover{background:#fff0f1}
+.chat-notification-overlay{position:fixed;z-index:9999;inset:0;display:grid;place-items:center;padding:20px;background:#11182755;backdrop-filter:blur(7px)}
+.chat-notification-glass{width:min(420px,100%);padding:22px;border:1px solid #ffffffa8;border-radius:22px;background:linear-gradient(145deg,#ffffffed,#eaf1fbdc);box-shadow:0 24px 80px #11182740;backdrop-filter:blur(24px);color:#1b2940}
+.chat-notification-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.chat-notification-top span{display:flex;align-items:center;gap:8px;color:#3569b8;font-size:10px;font-weight:900;letter-spacing:1px}
+.chat-notification-top button,.chat-notification-panel-head button{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:9px;background:#ffffffa8;color:#64748b}
+.chat-notification-glass>b{display:block;font-size:18px}
+.chat-notification-glass>small{display:block;margin-top:4px;color:#718096;font-size:11px}
+.chat-notification-glass p{margin:16px 0 20px;padding:13px;border-radius:13px;background:#ffffffa8;color:#334155;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.chat-notification-open{width:100%;padding:11px;border:0;border-radius:11px;background:#244f91;color:#fff;font-weight:800;font-size:12px}
+.chat-notification-panel{position:absolute;z-index:50;right:20px;top:72px;width:min(350px,calc(100vw - 40px));max-height:65vh;overflow:auto;padding:12px;border:1px solid #ffffffbd;border-radius:17px;background:#ffffffed;box-shadow:0 18px 55px #14213a26;backdrop-filter:blur(20px)}
+.chat-notification-panel-head{display:flex;align-items:center;justify-content:space-between;padding:4px 5px 10px;color:#24324a;font-size:13px}
+.chat-notification-row{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border:0;border-radius:11px;background:transparent;text-align:left}
+.chat-notification-row:hover{background:#edf3fb}
+.chat-notification-row>span:nth-child(2){min-width:0;display:grid;gap:3px;flex:1}
+.chat-notification-row b{color:#24324a;font-size:11px}
+.chat-notification-row small{color:#718096;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-notification-row em{min-width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:#e11d48;color:#fff;font:700 9px system-ui;font-style:normal}
+@media(max-width:650px){.chat-heading-actions{width:100%;justify-content:space-between}.chat-notification-panel{position:fixed;top:75px;right:12px}.chat-notification-glass{padding:18px}}

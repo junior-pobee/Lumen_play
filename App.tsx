@@ -58,6 +58,7 @@ function App() {
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [startupVisible, setStartupVisible] = useState(true);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -235,6 +236,7 @@ function App() {
             return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "")} onClick={() => selectSection(item.label)}>
               <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} /></span><span>{item.label}</span>
               {item.label === "Library" && saved.length > 0 && <small>{saved.length}</small>}
+              {item.label === "Chat" && unreadChatCount > 0 && <small className="nav-unread-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</small>}
             </button>;
           })}
         </nav>
@@ -281,9 +283,7 @@ function App() {
             <CreatorPlatform initialMode="downloads" />
           ) : section === "Creators" ? (
             <CreatorPlatform />
-          ) : section === "Chat" ? (
-            <ChatPlatform onOpenCreators={() => selectSection("Creators")} />
-          ) : section === "Home" ? (
+          ) : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
@@ -322,7 +322,8 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
-          <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>
+          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} />
+          {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}

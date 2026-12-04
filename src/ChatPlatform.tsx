@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  ArrowDownToLine, ArrowLeft, AudioLines, Check, CheckCheck, CircleUserRound,
+  ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
   Clock3, Download, Eraser, MessageCircle, Mic, Phone, PhoneOff, Search,
   Send, ShieldCheck, Trash2, UserRound, Video, VideoOff, X
 } from "lucide-react";
@@ -34,6 +34,17 @@ type ConversationItem = {
   partner: ChatUser;
   preview?: ChatMessage;
   clearedAt?: string | null;
+  hiddenAt?: string | null;
+  historyDeletedAt?: string | null;
+  lastReadAt?: string | null;
+  unreadCount?: number;
+};
+
+type ChatNotification = {
+  conversationId: string;
+  partner: ChatUser;
+  message: ChatMessage;
+  count: number;
 };
 
 type CallSignal = {
@@ -58,6 +69,8 @@ type IncomingCall = {
 type Props = {
   active?: boolean;
   onOpenCreators: () => void;
+  onUnreadCount?: (count: number) => void;
+  onNavigateChat?: () => void;
 };
 
 function avatarUrl(path?: string | null) {
@@ -79,11 +92,15 @@ function messageTime(value: string) {
   return dayLabel(value) + " · " + timeLabel(value);
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
   const [showChatHistory, setShowChatHistory] = useState(false);
+  const [notifications, setNotifications] = useState<ChatNotification[]>([]);
+  const [popupQueue, setPopupQueue] = useState<ChatNotification[]>([]);
+  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
+  const shownNotificationIdsRef = useRef(new Set<string>());
   const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
   const [searching, setSearching] = useState(false);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -170,21 +187,32 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       .or("user_one.eq." + user.id + ",user_two.eq." + user.id)
       .order("created_at", { ascending: false });
     if (error || !rows?.length) {
-      if (!rows?.length) setConversations([]);
+      if (!rows?.length) {
+        setConversations([]);
+        setNotifications([]);
+        setPopupQueue([]);
+      }
       return;
     }
     const ids = rows.map((row: ConversationRow) => row.id);
     const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
     const [profilesResult, statesResult, messagesResult] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", partnerIds),
-      supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at").eq("user_id", user.id).in("conversation_id", ids),
-      supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(60)
+      supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at,last_read_at,history_deleted_at").eq("user_id", user.id).in("conversation_id", ids),
+      supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(200)
     ]);
     const profiles = new Map((profilesResult.data || []).map((item: ChatUser) => [item.id, item]));
     const states = new Map((statesResult.data || []).map((item: any) => [item.conversation_id, item]));
     const latest = new Map<string, ChatMessage>();
+    const unreadByConversation = new Map<string, ChatMessage[]>();
     for (const item of messagesResult.data || []) {
       if (!latest.has(item.conversation_id)) latest.set(item.conversation_id, item);
+      const state = states.get(item.conversation_id);
+      if (item.sender_id !== user.id && (!state?.last_read_at || item.created_at > state.last_read_at)) {
+        const unread = unreadByConversation.get(item.conversation_id) || [];
+        unread.push(item);
+        unreadByConversation.set(item.conversation_id, unread);
+      }
     }
     const items = rows.map((conversation: ConversationRow) => {
       const partnerId = conversation.user_one === user.id ? conversation.user_two : conversation.user_one;
@@ -194,11 +222,26 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
         conversation,
         partner: profiles.get(partnerId) || { id: partnerId, username: "creator", display_name: "Lumen Play user" },
         preview: latestMessage && (!state?.cleared_at || latestMessage.created_at > state.cleared_at) ? latestMessage : undefined,
-        clearedAt: state?.cleared_at || null
+        clearedAt: state?.cleared_at || null,
+        hiddenAt: state?.hidden_at || null,
+        historyDeletedAt: state?.history_deleted_at || null,
+        lastReadAt: state?.last_read_at || null,
+        unreadCount: unreadByConversation.get(conversation.id)?.length || 0
       };
-    }).filter((item: ConversationItem) => !states.get(item.conversation.id)?.hidden_at);
+    }).filter((item: ConversationItem) => !item.historyDeletedAt);
     items.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
     setConversations(items);
+    const nextNotifications = items.flatMap(item => {
+      const unread = unreadByConversation.get(item.conversation.id) || [];
+      if (!unread.length) return [];
+      return [{ conversationId: item.conversation.id, partner: item.partner, message: unread[0], count: unread.length }];
+    });
+    setNotifications(nextNotifications);
+    const fresh = nextNotifications.filter(item => !shownNotificationIdsRef.current.has(item.message.id));
+    if (fresh.length) {
+      fresh.forEach(item => shownNotificationIdsRef.current.add(item.message.id));
+      setPopupQueue(current => [...current, ...fresh]);
+    }
   }, [user?.id]);
 
   async function openConversationById(conversationId: string, partnerId: string, knownPartner?: ChatUser) {
@@ -216,7 +259,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", partnerId).maybeSingle();
       partner = data || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
     }
-    const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
+    const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at,last_read_at,history_deleted_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
     if (stateError) {
       setNotice(stateError.message);
       setLoadingMessages(false);
@@ -224,21 +267,27 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     }
     let state = stateRow;
     if (!state) {
-      const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id });
+      const readAt = new Date().toISOString();
+      const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id, last_read_at: readAt });
       if (insertStateError) {
         setNotice(insertStateError.message);
         setLoadingMessages(false);
         return;
       }
-      state = { cleared_at: null, hidden_at: null };
-    } else if (state.hidden_at) {
-      const { error: reopenError } = await supabase.from("direct_conversation_state").update({ hidden_at: null, updated_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("user_id", user.id);
+      state = { cleared_at: null, hidden_at: null, last_read_at: readAt, history_deleted_at: null };
+    } else if (state.hidden_at || state.history_deleted_at) {
+      const readAt = new Date().toISOString();
+      const { error: reopenError } = await supabase.from("direct_conversation_state").update({ hidden_at: null, history_deleted_at: null, last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       if (reopenError) {
         setNotice(reopenError.message);
         setLoadingMessages(false);
         return;
       }
-      state = { ...state, hidden_at: null };
+      state = { ...state, hidden_at: null, history_deleted_at: null, last_read_at: readAt };
+    } else {
+      const readAt = new Date().toISOString();
+      await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
+      state = { ...state, last_read_at: readAt };
     }
     let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
     if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
@@ -250,6 +299,9 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     setShowChatHistory(false);
     setMessages(loaded);
     setOlderAvailable(loaded.length === 40);
+    setNotifications(current => current.filter(item => item.conversationId !== conversationId));
+    setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
+    void loadConversations();
     setLoadingMessages(false);
     setConversations(current => {
       const exists = current.some(item => item.conversation.id === conversationId);
@@ -381,7 +433,6 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     const hiddenAt = new Date().toISOString();
     const { error } = await supabase.from("direct_conversation_state").update({
       hidden_at: hiddenAt,
-      cleared_at: hiddenAt,
       updated_at: hiddenAt
     }).eq("conversation_id", activeConversation.id).eq("user_id", user.id);
     if (error) {
@@ -389,13 +440,38 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       return;
     }
     const removedId = activeConversation.id;
-    setConversations(current => current.filter(item => item.conversation.id !== removedId));
+    setConversations(current => current.map(item => item.conversation.id === removedId ? { ...item, hiddenAt } : item));
     setActiveConversation(null);
     setActivePartner(null);
     setMessages([]);
     setDraft("");
     setOlderAvailable(false);
-    setNotice("This person and chat were removed from your account. Their messages remain available to them.");
+    setNotice("Removed from your chat list. The conversation remains in Chat history, and the other person keeps their messages.");
+  }
+
+  async function permanentlyDeleteHistory(conversationId: string) {
+    if (!user?.id || !window.confirm("Permanently remove this conversation from your Chat history? The other person's copy will remain.")) return;
+    const deletedAt = new Date().toISOString();
+    const { error } = await supabase.from("direct_conversation_state").update({ history_deleted_at: deletedAt, hidden_at: deletedAt, updated_at: deletedAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setConversations(current => current.filter(item => item.conversation.id !== conversationId));
+    setNotifications(current => current.filter(item => item.conversationId !== conversationId));
+    setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
+    setNotice("Removed from your Chat history. The other person's messages are unchanged; searching for the username again can reopen the conversation.");
+  }
+
+  function dismissNotification() {
+    setPopupQueue(current => current.slice(1));
+  }
+
+  async function openNotification(item: ChatNotification) {
+    setPopupQueue(current => current.filter(entry => entry.message.id !== item.message.id));
+    setNotificationPanelOpen(false);
+    onNavigateChat?.();
+    await openConversationById(item.conversationId, item.partner.id, item.partner);
   }
 
   async function loadOlderMessages() {
@@ -676,6 +752,27 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
   }, [user?.id, handleCallSignal]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase.channel("lumen-chat-inbox:" + user.id);
+    channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, payload => {
+      const incoming = payload.new as ChatMessage;
+      if (incoming.sender_id === user.id) return;
+      if (active && activeConversationRef.current?.id === incoming.conversation_id) {
+        const readAt = new Date().toISOString();
+        void supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id).then(() => void loadConversations());
+        return;
+      }
+      void loadConversations();
+    }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id, active, loadConversations]);
+
+  useEffect(() => {
+    const total = notifications.reduce((sum, item) => sum + item.count, 0);
+    onUnreadCount?.(total);
+  }, [notifications, onUnreadCount]);
+
+  useEffect(() => {
     if (!active || !activeConversation?.id) return;
     const channel = supabase.channel("lumen-chat:" + activeConversation.id);
     channel
@@ -724,7 +821,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     await supabase.auth.signOut();
   }
 
-  if (!active && callState === "idle") return null;
+  if (!active && callState === "idle") return popupQueue.length ? <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small>@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div> : null;
 
   if (!user) {
     return (
@@ -756,7 +853,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     <section className="chat-platform">
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
-        <div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div>
+        <div className="chat-heading-actions"><button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
       </div>
       <div className="chat-layout">
         <aside className="chat-sidebar">
@@ -769,11 +866,11 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
           {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
           {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
-            {conversations.map(item => <button key={item.conversation.id} className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
+            {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
               <span className="chat-avatar">{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
               <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
-            </button>)}
+            </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
             {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
           </div></>}
           <div className="chat-data-note"><ShieldCheck size={15} /><span>No typing polling or background message refresh. Live updates run only while Chat is open.</span></div>
@@ -814,6 +911,8 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
           )}
         </main>
       </div>
+      {notificationPanelOpen && <div className="chat-notification-panel"><div className="chat-notification-panel-head"><b>Notifications</b><button onClick={() => setNotificationPanelOpen(false)}><X size={14} /></button></div>{notifications.length ? notifications.map(item => <button key={item.conversationId} className="chat-notification-row" onClick={() => void openNotification(item)}><span className="chat-avatar">{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small>{item.message.body}</small></span><em>{item.count}</em></button>) : <div className="chat-empty-small">You're all caught up.</div>}</div>}
+      {popupQueue.length > 0 && <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small>@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div>}
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
       {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
       {callState !== "idle" && (
