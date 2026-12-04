@@ -10,6 +10,10 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
 
+function getAvatarUrl(path?: string | null) {
+  return path ? supabase.storage.from(avatarBucket).getPublicUrl(path).data.publicUrl : "";
+}
+
 type CreatorVideo = {
   id: string;
   user_id: string;
@@ -170,6 +174,40 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }, [user]);
 
   useEffect(() => {
+    const channel = supabase
+      .channel("creator-profile-updates")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+        const updated = payload.new as Creator;
+        if (!updated?.id) return;
+        if (updated.id === user?.id) {
+          setProfile(updated);
+          setEditDisplayName(updated.display_name || "");
+          setEditBio(updated.bio || "");
+          setEditWebsite(updated.website || "");
+          setEditInstagram(updated.social_links?.instagram || "");
+          setEditTikTok(updated.social_links?.tiktok || "");
+          setEditYouTube(updated.social_links?.youtube || "");
+          setEditLinkedIn(updated.social_links?.linkedin || "");
+        }
+        setActiveCreator(current => current?.id === updated.id ? { ...current, ...updated } : current);
+        setCreators(current => current.map(creator => creator.id === updated.id ? { ...creator, ...updated } : creator));
+        setVideos(current => current.map(video => video.user_id === updated.id
+          ? { ...video, profiles: { ...(video.profiles || {}), ...updated } }
+          : video));
+        setComments(current => Object.fromEntries(Object.entries(current).map(([videoId, rows]) => [
+          videoId,
+          rows.map(comment => comment.user_id === updated.id
+            ? { ...comment, profiles: { ...comment.profiles, username: updated.username, display_name: updated.display_name } }
+            : comment)
+        ])));
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const postId = params.get("post");
     const creatorName = params.get("creator");
@@ -319,11 +357,19 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
     if (!user) return;
+    setBusy(true);
+    setMessage("");
     const socialLinks = { instagram: editInstagram.trim(), tiktok: editTikTok.trim(), youtube: editYouTube.trim(), linkedin: editLinkedIn.trim() };
-    const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
-    if (error) return setMessage(error.message);
-    setProfile(data);
-    setMessage("Your creator profile has been updated.");
+    try {
+      const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
+      if (error) throw error;
+      setProfile(data as Creator);
+      setMessage("Your creator profile has been updated.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Your creator profile could not be updated.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function uploadAvatar(file: File) {
@@ -332,14 +378,18 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     if (file.size > 5 * 1024 * 1024) return setMessage("Profile photos must be 5 MB or smaller.");
     setBusy(true);
     try {
-      const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = user.id + "/profile." + extension;
-      const { error: uploadError } = await supabase.storage.from(avatarBucket).upload(path, file, { contentType: file.type, upsert: true });
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = user.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from(avatarBucket).upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
       if (uploadError) throw uploadError;
       const { data, error } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
-      if (error) throw error;
-      setProfile(data);
-      setMessage("Your profile photo is saved and will appear across your signed-in devices.");
+      if (error) {
+        await supabase.storage.from(avatarBucket).remove([path]);
+        throw error;
+      }
+      setProfile(data as Creator);
+      setActiveCreator(current => current?.id === user.id ? { ...current, ...data } as Creator : current);
+      setMessage("Your profile photo has been updated on your account.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Profile photo upload failed.");
     } finally {
@@ -539,13 +589,13 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
             {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
             <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
           </form>}
-          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={supabase.storage.from(avatarBucket).getPublicUrl(profile.avatar_path).data.publicUrl} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="url" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="url" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="url" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="url" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="url" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
-          {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large">{(creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
-          {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large">{activeCreator.avatar_path ? <img src={supabase.storage.from(avatarBucket).getPublicUrl(activeCreator.avatar_path).data.publicUrl} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={activeCreator.website} target="_blank" rel="noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={activeCreator.social_links.instagram} target="_blank" rel="noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={activeCreator.social_links.tiktok} target="_blank" rel="noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={activeCreator.social_links.youtube} target="_blank" rel="noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={activeCreator.social_links.linkedin} target="_blank" rel="noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
+          {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="url" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="url" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="url" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="url" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="url" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
+          {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large">{creator.avatar_path ? <img src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
+          {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large">{activeCreator.avatar_path ? <img src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={activeCreator.website} target="_blank" rel="noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={activeCreator.social_links.instagram} target="_blank" rel="noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={activeCreator.social_links.tiktok} target="_blank" rel="noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={activeCreator.social_links.youtube} target="_blank" rel="noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={activeCreator.social_links.linkedin} target="_blank" rel="noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {(mode === "feed" || mode === "profile") && <div className="creator-video-grid">{(mode === "profile" ? videos.filter(video => video.user_id === user?.id) : visibleVideos).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
-            <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
-              <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>@{comment.profiles?.username || "creator"}</b> {comment.body}</p>)}
+            <div className="creator-video-body"><b>{video.title}</b><small>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+              <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>
             </div>
