@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
-import { supabase } from "./supabaseClient";
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
 import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube } from "lucide-react";
 
 const bucket = "creator-videos";
@@ -106,9 +106,9 @@ function formatSize(bytes: number) {
 function uploadWithProgress(file: File, path: string, token: string, onProgress: (value: number) => void) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", supabaseUrl + "/storage/v1/object/" + bucket + "/" + path.split("/").map(encodeURIComponent).join("/"));
+    xhr.open("POST", SUPABASE_URL + "/storage/v1/object/" + bucket + "/" + path.split("/").map(encodeURIComponent).join("/"));
     xhr.setRequestHeader("Authorization", "Bearer " + token);
-    xhr.setRequestHeader("apikey", supabaseKey);
+    xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
     xhr.setRequestHeader("Content-Type", file.type);
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
@@ -141,6 +141,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
   const [search, setSearch] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -217,6 +218,24 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     readOfflineVideos().then(setOfflineVideos).catch(error => setMessage(error instanceof Error ? error.message : "Offline library could not be opened."));
   }, []);
 
+  useEffect(() => {
+    const clean = username.trim().toLowerCase();
+    if (authMode !== "signup" || clean.length < 3 || !/^[a-z0-9_]{3,24}$/.test(clean)) {
+      setUsernameStatus(clean.length ? "invalid" : "idle");
+      return;
+    }
+    setUsernameStatus("checking");
+    const timer = window.setTimeout(async () => {
+      const { data, error } = await supabase.from("profiles").select("id").eq("username", clean).maybeSingle();
+      if (error) {
+        setUsernameStatus("idle");
+        return;
+      }
+      setUsernameStatus(data ? "taken" : "available");
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [username, authMode]);
+
   async function loadProfile() {
     if (!user) return;
     const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", user.id).maybeSingle();
@@ -286,23 +305,59 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   async function submitAuth(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setMessage("");
-    const result = authMode === "signup"
-      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { username: username.trim().toLowerCase(), display_name: displayName.trim() } } })
-      : await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (result.error) {
-      const text = result.error.message.toLowerCase().includes("duplicate") || result.error.message.toLowerCase().includes("unique")
-        ? "That username is already taken. Choose another one."
-        : result.error.message;
-      setMessage(text);
-      return;
+    if (authMode === "signup") {
+      const cleanUsername = username.trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+        setMessage("Username must be 3–24 characters and use only letters, numbers or underscores.");
+        setUsernameStatus("invalid");
+        return;
+      }
+      if (usernameStatus === "checking" || usernameStatus === "idle") {
+        setMessage("Please wait while we check your username availability.");
+        return;
+      }
+      if (usernameStatus === "taken") {
+        setMessage("That username is already taken. Choose another one.");
+        return;
+      }
+      if (displayName.trim().length < 2) {
+        setMessage("Display name must contain at least 2 characters.");
+        return;
+      }
+      if (password.length < 8) {
+        setMessage("Your password must contain at least 8 characters.");
+        return;
+      }
     }
-    if (authMode === "signup" && !result.data.session) {
-      setMessage("Your account has been created. Check your email to confirm it, then sign in.");
-    } else {
-      setMessage("You're signed in.");
+    setBusy(true);
+    try {
+      const result = authMode === "signup"
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { username: username.trim().toLowerCase(), display_name: displayName.trim() } } })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (result.error) {
+        const detail = result.error.message.toLowerCase();
+        if (detail.includes("already registered") || detail.includes("already been registered") || detail.includes("email_exists") || detail.includes("user already exists")) {
+          setMessage("This email address is already registered. Sign in with that account or use a different email.");
+        } else if (detail.includes("duplicate") || detail.includes("unique") || detail.includes("username")) {
+          setUsernameStatus("taken");
+          setMessage("That username is already taken. Choose another one.");
+        } else if (detail.includes("password")) {
+          setMessage("The password was rejected. Use at least 8 characters and try again.");
+        } else {
+          setMessage(result.error.message);
+        }
+        return;
+      }
+      if (authMode === "signup" && !result.data.session) {
+        setMessage("Your account request was accepted. Follow the email instructions if confirmation is required.");
+      } else {
+        setMessage("You're signed in.");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "We could not complete this request. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -568,9 +623,9 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
           <div className="creator-pitch"><Users size={28} /><h2>Your channel starts here.</h2><p>Create a Lumen Play account to publish videos, follow creators, like, comment and share your work.</p></div>
           <form className="creator-auth-card" onSubmit={submitAuth}>
             <div className="auth-switch"><button type="button" className={authMode === "signup" ? "active" : ""} onClick={() => setAuthMode("signup")}>Create account</button><button type="button" className={authMode === "signin" ? "active" : ""} onClick={() => setAuthMode("signin")}>Sign in</button></div>
-            {authMode === "signup" && <><label>Unique username<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={username} onChange={event => setUsername(event.target.value.toLowerCase())} placeholder="your_username" /></label><label>Display name<input required value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="Your name" /></label></>}
-            <label>Email address<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-            <label>Password<input required minLength={8} type="password" value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+            {authMode === "signup" && <><label>Unique username<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" aria-invalid={usernameStatus === "taken" || usernameStatus === "invalid"} value={username} onChange={event => setUsername(event.target.value.toLowerCase())} placeholder="your_username" />{usernameStatus === "checking" && <small className="auth-field-hint">Checking username availability…</small>}{usernameStatus === "available" && <small className="auth-field-success">Username is available.</small>}{usernameStatus === "taken" && <small className="auth-field-error">This username is already taken. Try another.</small>}{usernameStatus === "invalid" && username.length > 0 && <small className="auth-field-error">Use 3–24 letters, numbers or underscores.</small>}</label><label>Display name<input required minLength={2} value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="Your name" />{displayName.length > 0 && displayName.trim().length < 2 && <small className="auth-field-error">Enter at least 2 characters.</small>}</label></>}
+            <label>Email address<input required type="email" autoComplete="email" aria-invalid={!!email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" />{email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && <small className="auth-field-error">Enter a valid email address.</small>}</label>
+            <label>Password<input required minLength={8} type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} aria-invalid={authMode === "signup" && password.length > 0 && password.length < 8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" />{authMode === "signup" && password.length > 0 && password.length < 8 && <small className="auth-field-error">Password needs at least 8 characters ({password.length}/8).</small>}{authMode === "signup" && password.length >= 8 && <small className="auth-field-success">Password length looks good.</small>}</label>
             <button className="primary-action" disabled={busy}>{busy ? <LoaderCircle size={16} /> : null}{authMode === "signup" ? "Create my account" : "Sign in"}</button>
             <small>Username availability is checked by the database, so each creator gets a unique handle.</small>
           </form>
