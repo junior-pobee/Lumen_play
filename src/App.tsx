@@ -272,6 +272,8 @@ function App() {
               <div className="watch-note"><ShieldCheck size={16} /><span>Video playback is provided by YouTube's official embedded player. Creator and platform controls remain available in the player.</span></div>
               {selected.description && <div className="description-panel"><h3>About this video</h3><p>{selected.description}</p></div>}
             </section>
+          ) : section === "Downloads" ? (
+            <CreatorPlatform initialMode="downloads" />
           ) : section === "Creators" ? (
             <CreatorPlatform />
           ) : section === "Home" ? (

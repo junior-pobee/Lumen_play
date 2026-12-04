@@ -32,6 +32,67 @@ type Creator = {
   bio: string;
 };
 
+type OfflineVideo = {
+  id: string;
+  title: string;
+  creator: string;
+  mime_type: string;
+  downloaded_at: string;
+  blob: Blob;
+};
+
+function openOfflineDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("lumen-play-offline-v1", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("videos")) request.result.createObjectStore("videos", { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Offline storage is unavailable."));
+  });
+}
+
+async function readOfflineVideos(): Promise<OfflineVideo[]> {
+  const db = await openOfflineDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("videos", "readonly").objectStore("videos").getAll();
+    request.onsuccess = () => resolve(request.result as OfflineVideo[]);
+    request.onerror = () => reject(request.error || new Error("Could not read offline videos."));
+  });
+}
+
+async function writeOfflineVideo(video: OfflineVideo): Promise<void> {
+  const db = await openOfflineDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("videos", "readwrite").objectStore("videos").put(video);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error || new Error("Could not save this video offline."));
+  });
+}
+
+async function removeOfflineVideo(id: string): Promise<void> {
+  const db = await openOfflineDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("videos", "readwrite").objectStore("videos").delete(id);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error || new Error("Could not remove this offline video."));
+  });
+}
+
+function downloadBlobWithProgress(url: string, onProgress: (value: number) => void): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", url);
+    xhr.responseType = "blob";
+    xhr.onprogress = event => {
+      if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+    };
+    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.response) : reject(new Error("Video download failed."));
+    xhr.onerror = () => reject(new Error("Network error while saving this video."));
+    xhr.send();
+  });
+}
+
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
@@ -56,12 +117,12 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
   });
 }
 
-export default function CreatorPlatform() {
+export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?: "feed" | "downloads" }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Creator | null>(null);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
-  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile">("feed");
+  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads">(initialMode);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,6 +139,9 @@ export default function CreatorPlatform() {
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, any[]>>({});
   const [activeCreator, setActiveCreator] = useState<Creator | null>(null);
+  const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
+  const [offlineUrl, setOfflineUrl] = useState("");
+  const [offlineTitle, setOfflineTitle] = useState("");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -96,6 +160,10 @@ export default function CreatorPlatform() {
   useEffect(() => {
     loadFeed();
   }, [user]);
+
+  useEffect(() => {
+    readOfflineVideos().then(setOfflineVideos).catch(error => setMessage(error instanceof Error ? error.message : "Offline library could not be opened."));
+  }, []);
 
   async function loadProfile() {
     if (!user) return;
@@ -257,14 +325,63 @@ export default function CreatorPlatform() {
 
   async function downloadVideo(video: CreatorVideo) {
     if (!video.download_allowed) return setMessage("The creator has not enabled downloads for this video.");
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 120, { download: video.title.replace(/[^a-z0-9-_ ]/gi, "") + ".mp4" });
-    if (error || !data?.signedUrl) return setMessage(error?.message || "Download link could not be created.");
-    const link = document.createElement("a");
-    link.href = data.signedUrl;
-    link.download = video.title + ".mp4";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    setBusy(true);
+    setUploadProgress(0);
+    setMessage("Preparing offline video...");
+    try {
+      const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 300);
+      if (error || !data?.signedUrl) throw error || new Error("Download link could not be created.");
+      const blob = await downloadBlobWithProgress(data.signedUrl, setUploadProgress);
+      await writeOfflineVideo({
+        id: video.id,
+        title: video.title,
+        creator: video.profiles?.username || "creator",
+        mime_type: video.mime_type,
+        downloaded_at: new Date().toISOString(),
+        blob
+      });
+      setOfflineVideos(await readOfflineVideos());
+      setMessage("Saved for offline playback on this device.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The video could not be saved offline.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function playOffline(video: OfflineVideo) {
+    if (offlineUrl) URL.revokeObjectURL(offlineUrl);
+    const url = URL.createObjectURL(video.blob);
+    setOfflineUrl(url);
+    setOfflineTitle(video.title);
+  }
+
+  async function deleteOffline(id: string) {
+    await removeOfflineVideo(id);
+    setOfflineVideos(await readOfflineVideos());
+    if (offlineVideos.some(video => video.id === id) && offlineUrl) {
+      URL.revokeObjectURL(offlineUrl);
+      setOfflineUrl("");
+      setOfflineTitle("");
+    }
+  }
+
+  async function shareVideo(video: CreatorVideo) {
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 86400);
+    if (error || !data?.signedUrl) return setMessage(error?.message || "A share link could not be created.");
+    const shareData = { title: video.title, text: "Watch " + video.title + " on Lumen Play", url: data.signedUrl };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        setMessage("Sharing was cancelled.");
+      }
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(data.signedUrl);
+      setMessage("A 24-hour video link has been copied.");
+    } else {
+      setMessage("This browser does not support sharing or clipboard access.");
+    }
   }
 
   const visibleVideos = useMemo(() => activeCreator ? videos.filter(video => video.user_id === activeCreator.id) : videos, [videos, activeCreator]);
@@ -280,9 +397,16 @@ export default function CreatorPlatform() {
         <button className={mode === "creators" ? "selected" : ""} onClick={() => setMode("creators")}><Users size={15} /> Creators</button>
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
+        <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
       </div>
       {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
-      {!user ? (
+      {mode === "downloads" ? (
+        <div className="offline-library">
+          <div className="creator-feed-heading"><h2>Offline library</h2><span>{offlineVideos.length} saved</span></div>
+          {offlineUrl && <div className="offline-player"><div><b>{offlineTitle}</b><button onClick={() => { URL.revokeObjectURL(offlineUrl); setOfflineUrl(""); setOfflineTitle(""); }}><X size={15} /> Close</button></div><video controls autoPlay src={offlineUrl} /></div>}
+          {offlineVideos.length ? <div className="offline-list">{offlineVideos.map(video => <article key={video.id} className="offline-item"><div><b>{video.title}</b><small>@{video.creator} · {formatSize(video.blob.size)}</small></div><button onClick={() => playOffline(video)}><Play size={14} /> Play</button><button onClick={() => deleteOffline(video.id)}><X size={14} /> Remove</button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Download size={24} /></div><h3>No offline videos yet</h3><p>Open a creator video and choose Download when the creator allows it. Saved videos remain available on this device.</p></div>}
+        </div>
+      ) : !user ? (
         <div className="creator-auth-layout">
           <div className="creator-pitch"><Users size={28} /><h2>Your channel starts here.</h2><p>Create a Lumen Play account to publish videos, follow creators, like, comment and share your work.</p></div>
           <form className="creator-auth-card" onSubmit={submitAuth}>
@@ -310,7 +434,7 @@ export default function CreatorPlatform() {
           {mode === "feed" && <div className="creator-feed-heading"><h2>{activeCreator ? "@" + activeCreator.username : "Latest creator videos"}</h2>{activeCreator && <button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button>}</div>}
           {(mode === "feed" || mode === "profile") && <div className="creator-video-grid">{(mode === "profile" ? videos.filter(video => video.user_id === user.id) : visibleVideos).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
-            <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button>{video.download_allowed && <button onClick={() => downloadVideo(video)}><Download size={15} /> Download</button>}</div>
+            <div className="creator-video-body"><b>{video.title}</b><small>@{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</small><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Users size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>@{comment.profiles?.username || "creator"}</b> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>
