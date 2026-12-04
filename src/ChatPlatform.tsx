@@ -159,8 +159,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       setActiveConversation(null);
       setActivePartner(null);
       setMessages([]);
+      setNotifications([]);
+      setPopupQueue([]);
+      shownNotificationIdsRef.current.clear();
       return;
     }
+    shownNotificationIdsRef.current.clear();
     loadMyProfile();
     loadConversations();
   }, [user?.id]);
@@ -303,11 +307,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
     void loadConversations();
     setLoadingMessages(false);
-    setConversations(current => {
-      const exists = current.some(item => item.conversation.id === conversationId);
-      const next = { conversation, partner: partner!, preview: loaded[loaded.length - 1], clearedAt: state?.cleared_at || null };
-      return exists ? current.map(item => item.conversation.id === conversationId ? next : item) : [next, ...current];
-    });
   }
 
   async function openWithUser(partner: ChatUser) {
