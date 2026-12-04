@@ -177,24 +177,26 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
     const [profilesResult, statesResult, messagesResult] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", partnerIds),
-      supabase.from("direct_conversation_state").select("conversation_id,cleared_at").eq("user_id", user.id).in("conversation_id", ids),
+      supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at").eq("user_id", user.id).in("conversation_id", ids),
       supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(60)
     ]);
     const profiles = new Map((profilesResult.data || []).map((item: ChatUser) => [item.id, item]));
-    const states = new Map((statesResult.data || []).map((item: any) => [item.conversation_id, item.cleared_at]));
+    const states = new Map((statesResult.data || []).map((item: any) => [item.conversation_id, item]));
     const latest = new Map<string, ChatMessage>();
     for (const item of messagesResult.data || []) {
       if (!latest.has(item.conversation_id)) latest.set(item.conversation_id, item);
     }
     const items = rows.map((conversation: ConversationRow) => {
       const partnerId = conversation.user_one === user.id ? conversation.user_two : conversation.user_one;
+      const state = states.get(conversation.id);
+      const latestMessage = latest.get(conversation.id);
       return {
         conversation,
         partner: profiles.get(partnerId) || { id: partnerId, username: "creator", display_name: "Lumen Play user" },
-        preview: latest.get(conversation.id),
-        clearedAt: states.get(conversation.id) || null
+        preview: latestMessage && (!state?.cleared_at || latestMessage.created_at > state.cleared_at) ? latestMessage : undefined,
+        clearedAt: state?.cleared_at || null
       };
-    });
+    }).filter((item: ConversationItem) => !states.get(item.conversation.id)?.hidden_at);
     items.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
     setConversations(items);
   }, [user?.id]);
@@ -214,9 +216,29 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
       const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", partnerId).maybeSingle();
       partner = data || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
     }
-    const { data: state } = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
+    const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
+    if (stateError) {
+      setNotice(stateError.message);
+      setLoadingMessages(false);
+      return;
+    }
+    let state = stateRow;
     if (!state) {
-      await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id });
+      const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id });
+      if (insertStateError) {
+        setNotice(insertStateError.message);
+        setLoadingMessages(false);
+        return;
+      }
+      state = { cleared_at: null, hidden_at: null };
+    } else if (state.hidden_at) {
+      const { error: reopenError } = await supabase.from("direct_conversation_state").update({ hidden_at: null, updated_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("user_id", user.id);
+      if (reopenError) {
+        setNotice(reopenError.message);
+        setLoadingMessages(false);
+        return;
+      }
+      state = { ...state, hidden_at: null };
     }
     let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
     if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
@@ -340,6 +362,38 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
     setOlderAvailable(false);
     setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: undefined, clearedAt } : item));
     setNotice("This conversation is cleared from your workspace only.");
+  }
+
+  function closeConversation() {
+    if (callState !== "idle") return;
+    setActiveConversation(null);
+    setActivePartner(null);
+    setMessages([]);
+    setDraft("");
+    setOlderAvailable(false);
+    setNotice("");
+  }
+
+  async function removeConversationFromAccount() {
+    if (!user?.id || !activeConversation || callState !== "idle") return;
+    const hiddenAt = new Date().toISOString();
+    const { error } = await supabase.from("direct_conversation_state").update({
+      hidden_at: hiddenAt,
+      cleared_at: hiddenAt,
+      updated_at: hiddenAt
+    }).eq("conversation_id", activeConversation.id).eq("user_id", user.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    const removedId = activeConversation.id;
+    setConversations(current => current.filter(item => item.conversation.id !== removedId));
+    setActiveConversation(null);
+    setActivePartner(null);
+    setMessages([]);
+    setDraft("");
+    setOlderAvailable(false);
+    setNotice("This person and chat were removed from your account. Their messages remain available to them.");
   }
 
   async function loadOlderMessages() {
@@ -729,10 +783,12 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
               <header className="chat-thread-header">
                 <div className="chat-thread-person"><span className="chat-avatar">{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small></span></div>
                 <div className="chat-thread-actions">
+                  <button onClick={closeConversation} disabled={callState !== "idle"} title="Close chat and return to your conversations"><ArrowLeft size={17} /></button>
                   <button onClick={() => startCall("audio")} disabled={callState !== "idle"} title="Audio call"><Phone size={17} /></button>
                   <button onClick={() => startCall("video")} disabled={callState !== "idle"} title="Video call"><Video size={17} /></button>
                   <button onClick={downloadConversation} title="Download conversation"><Download size={17} /></button>
-                  <button onClick={clearConversation} title="Clear chat for me"><Eraser size={17} /></button>
+                  <button onClick={clearConversation} title="Clear messages for me"><Eraser size={17} /></button>
+                  <button onClick={removeConversationFromAccount} disabled={callState !== "idle"} title="Remove this person and chat from my account"><Trash2 size={17} /></button>
                 </div>
               </header>
               <div className="chat-thread-options"><label><input type="checkbox" checked={dataSaver} onChange={event => setDataSaver(event.target.checked)} /> Data saver for calls</label><span>Audio-only calls use less data</span></div>
