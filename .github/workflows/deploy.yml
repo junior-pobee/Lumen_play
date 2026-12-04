@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +29,12 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Verify YouTube API configuration
+        run: |
+          if [ -z "$VITE_YOUTUBE_API_KEY" ]; then
+            echo "VITE_YOUTUBE_API_KEY is missing from GitHub Actions secrets."
+            exit 1
+          fi
       - name: Build application
         run: npm run build
       - name: Upload Pages artifact
