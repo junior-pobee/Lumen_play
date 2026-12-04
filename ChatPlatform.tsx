@@ -135,6 +135,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
 
   useEffect(() => {
     if (!user) {
+      void cleanupCall();
       setMyProfile(null);
       setConversations([]);
       setActiveConversation(null);
@@ -194,6 +195,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
         clearedAt: states.get(conversation.id) || null
       };
     });
+    items.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
     setConversations(items);
   }, [user?.id]);
 
@@ -705,7 +707,7 @@ export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
           <form className="chat-search-form" onSubmit={searchUsers}>
             <Search size={17} />
             <input value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search usernames..." />
-            <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <ArrowDownToLine size={15} />}</button>
+            <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
           {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
           <div className="chat-list-heading"><b>Messages</b><small>{conversations.length} chats</small></div>
