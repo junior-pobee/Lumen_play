@@ -56,6 +56,7 @@ type IncomingCall = {
 };
 
 type Props = {
+  active?: boolean;
   onOpenCreators: () => void;
 };
 
@@ -78,7 +79,7 @@ function messageTime(value: string) {
   return dayLabel(value) + " · " + timeLabel(value);
 }
 
-export default function ChatPlatform({ onOpenCreators }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -114,6 +115,9 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
   const callMediaRef = useRef<"audio" | "video">("audio");
   const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
   const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const callStateRef = useRef(callState);
+  callStateRef.current = callState;
 
   useEffect(() => {
     let alive = true;
@@ -456,6 +460,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: mediaType === "video" ? videoConstraints : false
       });
+      localStreamRef.current = stream;
       setLocalStream(stream);
       const peer = await createPeer(activePartner.id, callIdRef.current, mediaType, stream);
       const offer = await peer.createOffer();
@@ -487,6 +492,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: incomingCall.mediaType === "video" ? videoConstraints : false
       });
+      localStreamRef.current = stream;
       setLocalStream(stream);
       const peer = await createPeer(incomingCall.from, incomingCall.callId, incomingCall.mediaType, stream);
       await peer.setRemoteDescription(incomingCall.description);
@@ -511,7 +517,8 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
   async function cleanupCall() {
     peerRef.current?.close();
     peerRef.current = null;
-    localStream?.getTracks().forEach(track => track.stop());
+    localStreamRef.current?.getTracks().forEach(track => track.stop());
+    localStreamRef.current = null;
     setLocalStream(null);
     setRemoteStream(null);
     setIncomingCall(null);
@@ -553,7 +560,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
   const handleCallSignal = useCallback(async (signal: CallSignal) => {
     if (!user?.id || signal.to !== user.id || signal.from === user.id) return;
     if (signal.type === "offer") {
-      if (callState !== "idle") {
+      if (callStateRef.current !== "idle") {
         await sendCallSignal(signal.from, { type: "busy", callId: signal.callId, conversationId: signal.conversationId }).catch(() => undefined);
         return;
       }
@@ -590,7 +597,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
         await cleanupCall();
       }
     }
-  }, [user?.id, callState]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -611,7 +618,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
   }, [user?.id, handleCallSignal]);
 
   useEffect(() => {
-    if (!activeConversation?.id) return;
+    if (!active || !activeConversation?.id) return;
     const channel = supabase.channel("lumen-chat:" + activeConversation.id);
     channel
       .on("postgres_changes", {
@@ -638,7 +645,13 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [activeConversation?.id, loadConversations]);
+  }, [active, activeConversation?.id, loadConversations]);
+
+  useEffect(() => {
+    if (active && activeConversation && activePartner) {
+      void openConversationById(activeConversation.id, activePartner.id, activePartner);
+    }
+  }, [active]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
@@ -653,6 +666,8 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
     await supabase.auth.signOut();
   }
 
+  if (!active && callState === "idle") return null;
+
   if (!user) {
     return (
       <section className="chat-platform">
@@ -660,6 +675,23 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
         <div className="chat-auth-card"><div className="chat-auth-icon"><MessageCircle size={28} /></div><h2>Sign in to use Lumen Play Chat</h2><p>Your conversations are available only after you sign in to your creator account.</p><button className="chat-primary-button" onClick={onOpenCreators}>Open Creator Studio <ArrowLeft size={15} /></button></div>
       </section>
     );
+  }
+
+  if (!active && callState !== "idle") {
+    return <section className="chat-platform chat-platform-call-only">{callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}{{callState !== "idle" && (
+        <div className="chat-call-overlay">
+          <div className="chat-call-card">
+            <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
+            {callMediaType === "video" && <div className="chat-call-videos"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
+            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || incomingCall?.from || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
+            <audio ref={remoteAudioRef} autoPlay />
+            <div className="chat-call-controls">
+              {callState === "incoming" ? <><button className="accept" onClick={acceptCall}><Phone size={17} /> Accept</button><button className="decline" onClick={declineCall}><PhoneOff size={17} /> Decline</button></> : <button className="decline" onClick={hangUp}><PhoneOff size={17} /> End call</button>}
+            </div>
+            <p className="chat-call-data">Calls connect directly between devices where the network allows it. Video is capped to a low-data quality when Data saver is on.</p>
+          </div>
+        </div>
+      )}}</section>;
   }
 
   return (
@@ -723,20 +755,7 @@ export default function ChatPlatform({ onOpenCreators }: Props) {
       </div>
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
       {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
-      {callState !== "idle" && (
-        <div className="chat-call-overlay">
-          <div className="chat-call-card">
-            <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
-            {callMediaType === "video" && <div className="chat-call-videos"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
-            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || incomingCall?.from || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
-            <audio ref={remoteAudioRef} autoPlay />
-            <div className="chat-call-controls">
-              {callState === "incoming" ? <><button className="accept" onClick={acceptCall}><Phone size={17} /> Accept</button><button className="decline" onClick={declineCall}><PhoneOff size={17} /> Decline</button></> : <button className="decline" onClick={hangUp}><PhoneOff size={17} /> End call</button>}
-            </div>
-            <p className="chat-call-data">Calls connect directly between devices where the network allows it. Video is capped to a low-data quality when Data saver is on.</p>
-          </div>
-        </div>
-      )}
+
     </section>
   );
 }

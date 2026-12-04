@@ -282,7 +282,7 @@ function App() {
           ) : section === "Creators" ? (
             <CreatorPlatform />
           ) : section === "Chat" ? (
-            <ChatPlatform onOpenCreators={() => selectSection("Creators")} />
+            <div className="chat-route-slot" />
           ) : section === "Home" ? (
             <>
               <section className="hero-block">
@@ -322,6 +322,7 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
+          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} />
           <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>
         </div>
       </main>
