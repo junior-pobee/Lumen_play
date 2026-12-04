@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import CreatorPlatform from "./CreatorPlatform";
+import ChatPlatform from "./ChatPlatform";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
-  History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users,
+  History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
   TrendingUp, Youtube
 } from "lucide-react";
 
@@ -18,7 +19,7 @@ type Video = {
   source?: string;
 };
 
-type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators";
+type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
@@ -169,7 +170,8 @@ function App() {
     { label: "Library", icon: Library },
     { label: "History", icon: History },
     { label: "Downloads", icon: ArrowDownToLine },
-    { label: "Creators", icon: Users }
+    { label: "Creators", icon: Users },
+    { label: "Chat", icon: MessageCircle }
   ];
 
   function selectSection(next: Section) {
@@ -279,6 +281,8 @@ function App() {
             <CreatorPlatform initialMode="downloads" />
           ) : section === "Creators" ? (
             <CreatorPlatform />
+          ) : section === "Chat" ? (
+            <ChatPlatform onOpenCreators={() => selectSection("Creators")} />
           ) : section === "Home" ? (
             <>
               <section className="hero-block">

@@ -1,0 +1,742 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  ArrowDownToLine, ArrowLeft, AudioLines, Check, CheckCheck, CircleUserRound,
+  Clock3, Download, Eraser, MessageCircle, Mic, Phone, PhoneOff, Search,
+  Send, ShieldCheck, Trash2, UserRound, Video, VideoOff, X
+} from "lucide-react";
+import { supabase } from "./supabaseClient";
+
+type ChatUser = {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_path?: string | null;
+};
+
+type ConversationRow = {
+  id: string;
+  user_one: string;
+  user_two: string;
+  created_at: string;
+};
+
+type ChatMessage = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+};
+
+type ConversationItem = {
+  conversation: ConversationRow;
+  partner: ChatUser;
+  preview?: ChatMessage;
+  clearedAt?: string | null;
+};
+
+type CallSignal = {
+  type: "offer" | "answer" | "ice" | "hangup" | "decline" | "busy";
+  from: string;
+  to: string;
+  callId: string;
+  conversationId: string;
+  mediaType?: "audio" | "video";
+  description?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+};
+
+type IncomingCall = {
+  from: string;
+  callId: string;
+  conversationId: string;
+  mediaType: "audio" | "video";
+  description: RTCSessionDescriptionInit;
+};
+
+type Props = {
+  onOpenCreators: () => void;
+};
+
+function avatarUrl(path?: string | null) {
+  return path ? supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl : "";
+}
+
+function timeLabel(value: string) {
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
+}
+
+function dayLabel(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return "Today";
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+}
+
+function messageTime(value: string) {
+  return dayLabel(value) + " · " + timeLabel(value);
+}
+
+export default function ChatPlatform({ onOpenCreators }: Props) {
+  const [user, setUser] = useState<any>(null);
+  const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [activeConversation, setActiveConversation] = useState<ConversationRow | null>(null);
+  const [activePartner, setActivePartner] = useState<ChatUser | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [dataSaver, setDataSaver] = useState(true);
+  const [callState, setCallState] = useState<"idle" | "incoming" | "outgoing" | "connecting" | "active">("idle");
+  const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
+  const [callMediaType, setCallMediaType] = useState<"audio" | "video">("audio");
+  const [callMessage, setCallMessage] = useState("");
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [olderAvailable, setOlderAvailable] = useState(false);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const userChannelRef = useRef<any>(null);
+  const outboundChannelRef = useRef<any>(null);
+  const outboundTargetRef = useRef("");
+  const activeConversationRef = useRef<ConversationRow | null>(null);
+  const partnerRef = useRef<ChatUser | null>(null);
+  const peerRef = useRef<RTCPeerConnection | null>(null);
+  const callIdRef = useRef("");
+  const callMediaRef = useRef<"audio" | "video">("audio");
+  const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
+  const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (alive) setUser(data.session?.user ?? null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setMyProfile(null);
+      setConversations([]);
+      setActiveConversation(null);
+      setActivePartner(null);
+      setMessages([]);
+      return;
+    }
+    loadMyProfile();
+    loadConversations();
+  }, [user?.id]);
+
+  useEffect(() => {
+    activeConversationRef.current = activeConversation;
+  }, [activeConversation]);
+
+  useEffect(() => {
+    partnerRef.current = activePartner;
+  }, [activePartner]);
+
+  const loadMyProfile = useCallback(async () => {
+    if (!user?.id) return;
+    const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", user.id).maybeSingle();
+    setMyProfile(data || null);
+  }, [user?.id]);
+
+  const loadConversations = useCallback(async () => {
+    if (!user?.id) return;
+    const { data: rows, error } = await supabase
+      .from("direct_conversations")
+      .select("id,user_one,user_two,created_at")
+      .or("user_one.eq." + user.id + ",user_two.eq." + user.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (error || !rows?.length) {
+      if (!rows?.length) setConversations([]);
+      return;
+    }
+    const ids = rows.map((row: ConversationRow) => row.id);
+    const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
+    const [profilesResult, statesResult, messagesResult] = await Promise.all([
+      supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", partnerIds),
+      supabase.from("direct_conversation_state").select("conversation_id,cleared_at").eq("user_id", user.id).in("conversation_id", ids),
+      supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(60)
+    ]);
+    const profiles = new Map((profilesResult.data || []).map((item: ChatUser) => [item.id, item]));
+    const states = new Map((statesResult.data || []).map((item: any) => [item.conversation_id, item.cleared_at]));
+    const latest = new Map<string, ChatMessage>();
+    for (const item of messagesResult.data || []) {
+      if (!latest.has(item.conversation_id)) latest.set(item.conversation_id, item);
+    }
+    const items = rows.map((conversation: ConversationRow) => {
+      const partnerId = conversation.user_one === user.id ? conversation.user_two : conversation.user_one;
+      return {
+        conversation,
+        partner: profiles.get(partnerId) || { id: partnerId, username: "creator", display_name: "Lumen Play user" },
+        preview: latest.get(conversation.id),
+        clearedAt: states.get(conversation.id) || null
+      };
+    });
+    setConversations(items);
+  }, [user?.id]);
+
+  async function openConversationById(conversationId: string, partnerId: string, knownPartner?: ChatUser) {
+    if (!user?.id) return;
+    setLoadingMessages(true);
+    setNotice("");
+    const { data: conversation, error } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", conversationId).single();
+    if (error || !conversation) {
+      setNotice(error?.message || "This conversation is unavailable.");
+      setLoadingMessages(false);
+      return;
+    }
+    let partner = knownPartner;
+    if (!partner) {
+      const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", partnerId).maybeSingle();
+      partner = data || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
+    }
+    const { data: state } = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
+    if (!state) {
+      await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id });
+    }
+    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
+    if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
+    const { data: rows, error: messageError } = await query;
+    if (messageError) setNotice(messageError.message);
+    const loaded = (rows || []).reverse();
+    setActiveConversation(conversation);
+    setActivePartner(partner);
+    setMessages(loaded);
+    setOlderAvailable(loaded.length === 40);
+    setLoadingMessages(false);
+    setConversations(current => {
+      const exists = current.some(item => item.conversation.id === conversationId);
+      const next = { conversation, partner: partner!, preview: loaded[loaded.length - 1], clearedAt: state?.cleared_at || null };
+      return exists ? current.map(item => item.conversation.id === conversationId ? next : item) : [next, ...current];
+    });
+  }
+
+  async function openWithUser(partner: ChatUser) {
+    if (!user?.id || partner.id === user.id) return;
+    setBusy(true);
+    setNotice("");
+    const [first, second] = [user.id, partner.id].sort();
+    let { data: conversation } = await supabase
+      .from("direct_conversations")
+      .select("id,user_one,user_two,created_at")
+      .eq("user_one", first)
+      .eq("user_two", second)
+      .maybeSingle();
+    if (!conversation) {
+      const { data, error } = await supabase.from("direct_conversations").insert({ user_one: first, user_two: second }).select("id,user_one,user_two,created_at").single();
+      if (error && error.code !== "23505") {
+        setNotice(error.message);
+        setBusy(false);
+        return;
+      }
+      conversation = data || null;
+      if (!conversation) {
+        const retry = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("user_one", first).eq("user_two", second).single();
+        conversation = retry.data;
+      }
+    }
+    if (!conversation) {
+      setNotice("Could not open this conversation. Please try again.");
+      setBusy(false);
+      return;
+    }
+    await openConversationById(conversation.id, partner.id, partner);
+    setSearchResults([]);
+    setSearchText("");
+    setBusy(false);
+  }
+
+  async function searchUsers(event: FormEvent) {
+    event.preventDefault();
+    const term = searchText.trim().replace(/^@/, "");
+    if (term.length < 2) {
+      setNotice("Enter at least two username characters.");
+      return;
+    }
+    setSearching(true);
+    setNotice("");
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id,username,display_name,avatar_path")
+      .ilike("username", "%" + term + "%")
+      .neq("id", user.id)
+      .limit(12);
+    if (error) setNotice(error.message);
+    setSearchResults(data || []);
+    setSearching(false);
+  }
+
+  async function sendMessage(event: FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || !user?.id || !activeConversation || sending) return;
+    setSending(true);
+    setNotice("");
+    const { data, error } = await supabase.from("direct_messages").insert({
+      conversation_id: activeConversation.id,
+      sender_id: user.id,
+      body
+    }).select("id,conversation_id,sender_id,body,created_at").single();
+    if (error) {
+      setNotice(error.message);
+    } else if (data) {
+      setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data]);
+      setDraft("");
+      void loadConversations();
+    }
+    setSending(false);
+  }
+
+  async function deleteMessage(message: ChatMessage, forEveryone: boolean) {
+    if (!user?.id) return;
+    if (forEveryone && message.sender_id !== user.id) return;
+    if (forEveryone) {
+      const { error } = await supabase.from("direct_messages").delete().eq("id", message.id).eq("sender_id", user.id);
+      if (error) setNotice(error.message);
+    } else {
+      const { error } = await supabase.from("direct_message_hides").insert({ message_id: message.id, user_id: user.id });
+      if (error && error.code !== "23505") setNotice(error.message);
+    }
+    setMessages(current => current.filter(item => item.id !== message.id));
+    void loadConversations();
+  }
+
+  async function clearConversation() {
+    if (!user?.id || !activeConversation) return;
+    const clearedAt = new Date().toISOString();
+    const { data: existing } = await supabase.from("direct_conversation_state").select("conversation_id").eq("conversation_id", activeConversation.id).eq("user_id", user.id).maybeSingle();
+    const result = existing
+      ? await supabase.from("direct_conversation_state").update({ cleared_at: clearedAt, updated_at: clearedAt }).eq("conversation_id", activeConversation.id).eq("user_id", user.id)
+      : await supabase.from("direct_conversation_state").insert({ conversation_id: activeConversation.id, user_id: user.id, cleared_at: clearedAt });
+    if (result.error) {
+      setNotice(result.error.message);
+      return;
+    }
+    setMessages([]);
+    setOlderAvailable(false);
+    setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: undefined, clearedAt } : item));
+    setNotice("This conversation is cleared from your workspace only.");
+  }
+
+  async function loadOlderMessages() {
+    if (!activeConversation || !messages.length || !user?.id) return;
+    const before = messages[0].created_at;
+    const state = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", activeConversation.id).eq("user_id", user.id).maybeSingle();
+    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
+    if (state.data?.cleared_at) query = query.gt("created_at", state.data.cleared_at);
+    const { data } = await query;
+    const older = (data || []).reverse();
+    setMessages(current => [...older, ...current]);
+    setOlderAvailable(older.length === 40);
+  }
+
+  function downloadConversation() {
+    if (!activePartner || !messages.length) {
+      setNotice("There are no messages in this conversation to download.");
+      return;
+    }
+    const lines = messages.map(message => {
+      const sender = message.sender_id === user?.id
+        ? (myProfile?.display_name || myProfile?.username || "You") + " (@" + (myProfile?.username || "you") + ")"
+        : (activePartner.display_name || activePartner.username) + " (@" + activePartner.username + ")";
+      return "[" + messageTime(message.created_at) + "] " + sender + ": " + message.body;
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "lumen-play-chat-" + activePartner.username + ".txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function getOutboundChannel(targetId: string) {
+    if (outboundChannelRef.current && outboundTargetRef.current === targetId) return outboundChannelRef.current;
+    if (outboundChannelRef.current) await supabase.removeChannel(outboundChannelRef.current);
+    const channel = supabase.channel("lumen-user-call:" + targetId, {
+      config: { private: true, broadcast: { ack: false, self: false } }
+    });
+    outboundChannelRef.current = channel;
+    outboundTargetRef.current = targetId;
+    await new Promise<void>((resolve, reject) => {
+      channel.subscribe((status: string, error: Error | null) => {
+        if (status === "SUBSCRIBED") resolve();
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") reject(error || new Error("Call signalling could not connect."));
+      });
+    });
+    return channel;
+  }
+
+  async function sendCallSignal(targetId: string, signal: Omit<CallSignal, "from" | "to">) {
+    if (!user?.id) return;
+    const channel = await getOutboundChannel(targetId);
+    const result = await channel.send({
+      type: "broadcast",
+      event: "call-signal",
+      payload: { ...signal, from: user.id, to: targetId }
+    });
+    if (result !== "ok") throw new Error("Call signal could not be delivered.");
+  }
+
+  async function createPeer(targetId: string, callId: string, mediaType: "audio" | "video", stream: MediaStream) {
+    const peer = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+    peerRef.current = peer;
+    for (const track of stream.getTracks()) peer.addTrack(track, stream);
+    peer.onicecandidate = event => {
+      if (event.candidate) {
+        void sendCallSignal(targetId, {
+          type: "ice",
+          callId,
+          conversationId: activeConversationRef.current?.id || "",
+          candidate: event.candidate.toJSON()
+        }).catch(error => setCallMessage(error instanceof Error ? error.message : "Call connection issue."));
+      }
+    };
+    peer.ontrack = event => {
+      const streamValue = event.streams[0] || new MediaStream([event.track]);
+      setRemoteStream(streamValue);
+    };
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === "connected") {
+        setCallState("active");
+        setCallMessage("");
+      }
+      if (peer.connectionState === "failed") {
+        setCallMessage("This network could not establish a direct call. Try audio-only or another network.");
+      }
+      if (peer.connectionState === "disconnected") {
+        setCallMessage("Connection interrupted. Waiting for the network...");
+      }
+    };
+    if (mediaType === "video") {
+      const videoSender = peer.getSenders().find(sender => sender.track?.kind === "video");
+      if (videoSender) {
+        const parameters = videoSender.getParameters();
+        parameters.encodings = [{ ...(parameters.encodings?.[0] || {}), maxBitrate: dataSaver ? 240000 : 480000, maxFramerate: dataSaver ? 12 : 20 }];
+        await videoSender.setParameters(parameters);
+      }
+    }
+    return peer;
+  }
+
+  async function startCall(mediaType: "audio" | "video") {
+    if (!user?.id || !activeConversation || !activePartner || callState !== "idle") return;
+    setCallMessage("");
+    setCallMediaType(mediaType);
+    callMediaRef.current = mediaType;
+    callIdRef.current = crypto.randomUUID();
+    partnerRef.current = activePartner;
+    setCallState("outgoing");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Calls require a secure browser connection and microphone or camera permission.");
+      const videoConstraints = dataSaver
+        ? { width: { ideal: 360 }, height: { ideal: 240 }, frameRate: { ideal: 12, max: 15 } }
+        : { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 20 } };
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: mediaType === "video" ? videoConstraints : false
+      });
+      setLocalStream(stream);
+      const peer = await createPeer(activePartner.id, callIdRef.current, mediaType, stream);
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await sendCallSignal(activePartner.id, {
+        type: "offer",
+        callId: callIdRef.current,
+        conversationId: activeConversation.id,
+        mediaType,
+        description: peer.localDescription?.toJSON()
+      });
+    } catch (error) {
+      setCallMessage(error instanceof Error ? error.message : "Could not start the call.");
+      await cleanupCall();
+    }
+  }
+
+  async function acceptCall() {
+    if (!incomingCall || !user?.id) return;
+    setCallState("connecting");
+    setCallMediaType(incomingCall.mediaType);
+    callMediaRef.current = incomingCall.mediaType;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Calls require a secure browser connection.");
+      const videoConstraints = dataSaver
+        ? { width: { ideal: 360 }, height: { ideal: 240 }, frameRate: { ideal: 12, max: 15 } }
+        : { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 20 } };
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: incomingCall.mediaType === "video" ? videoConstraints : false
+      });
+      setLocalStream(stream);
+      const peer = await createPeer(incomingCall.from, incomingCall.callId, incomingCall.mediaType, stream);
+      await peer.setRemoteDescription(incomingCall.description);
+      const waiting = pendingIceRef.current.filter(item => item.callId === incomingCall.callId);
+      pendingIceRef.current = pendingIceRef.current.filter(item => item.callId !== incomingCall.callId);
+      for (const item of waiting) await peer.addIceCandidate(item.candidate);
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await sendCallSignal(incomingCall.from, {
+        type: "answer",
+        callId: incomingCall.callId,
+        conversationId: incomingCall.conversationId,
+        description: peer.localDescription?.toJSON()
+      });
+      setIncomingCall(null);
+    } catch (error) {
+      setCallMessage(error instanceof Error ? error.message : "Could not accept the call.");
+      await cleanupCall();
+    }
+  }
+
+  async function cleanupCall() {
+    peerRef.current?.close();
+    peerRef.current = null;
+    localStream?.getTracks().forEach(track => track.stop());
+    setLocalStream(null);
+    setRemoteStream(null);
+    setIncomingCall(null);
+    setCallState("idle");
+    callIdRef.current = "";
+    pendingIceRef.current = [];
+    incomingOfferRef.current = null;
+    if (outboundChannelRef.current) {
+      await supabase.removeChannel(outboundChannelRef.current);
+      outboundChannelRef.current = null;
+      outboundTargetRef.current = "";
+    }
+  }
+
+  async function declineCall() {
+    if (incomingCall) {
+      await sendCallSignal(incomingCall.from, {
+        type: "decline",
+        callId: incomingCall.callId,
+        conversationId: incomingCall.conversationId
+      }).catch(() => undefined);
+    }
+    await cleanupCall();
+  }
+
+  async function hangUp() {
+    const partner = partnerRef.current;
+    const conversation = activeConversationRef.current;
+    if (partner && callIdRef.current && conversation) {
+      await sendCallSignal(partner.id, {
+        type: "hangup",
+        callId: callIdRef.current,
+        conversationId: conversation.id
+      }).catch(() => undefined);
+    }
+    await cleanupCall();
+  }
+
+  const handleCallSignal = useCallback(async (signal: CallSignal) => {
+    if (!user?.id || signal.to !== user.id || signal.from === user.id) return;
+    if (signal.type === "offer") {
+      if (callState !== "idle") {
+        await sendCallSignal(signal.from, { type: "busy", callId: signal.callId, conversationId: signal.conversationId }).catch(() => undefined);
+        return;
+      }
+      callIdRef.current = signal.callId;
+      partnerRef.current = { id: signal.from, username: "creator", display_name: "Lumen Play user" };
+      callMediaRef.current = signal.mediaType || "audio";
+      incomingOfferRef.current = signal.description || null;
+      setIncomingCall({
+        from: signal.from,
+        callId: signal.callId,
+        conversationId: signal.conversationId,
+        mediaType: signal.mediaType || "audio",
+        description: signal.description!
+      });
+      setCallMediaType(signal.mediaType || "audio");
+      setCallState("incoming");
+      const { data: conversation } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", signal.conversationId).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", signal.from).maybeSingle();
+      if (conversation && profile) await openConversationById(conversation.id, profile.id, profile);
+    } else if (signal.type === "answer" && signal.callId === callIdRef.current && peerRef.current && signal.description) {
+      await peerRef.current.setRemoteDescription(signal.description);
+      const waiting = pendingIceRef.current.filter(item => item.callId === signal.callId);
+      pendingIceRef.current = pendingIceRef.current.filter(item => item.callId !== signal.callId);
+      for (const item of waiting) await peerRef.current.addIceCandidate(item.candidate);
+    } else if (signal.type === "ice" && signal.candidate) {
+      if (signal.callId === callIdRef.current && peerRef.current?.remoteDescription) {
+        await peerRef.current.addIceCandidate(signal.candidate);
+      } else {
+        pendingIceRef.current.push({ callId: signal.callId, candidate: signal.candidate });
+      }
+    } else if (signal.type === "hangup" || signal.type === "decline" || signal.type === "busy") {
+      if (signal.callId === callIdRef.current) {
+        setCallMessage(signal.type === "busy" ? "The person is currently busy." : signal.type === "decline" ? "The call was declined." : "The call has ended.");
+        await cleanupCall();
+      }
+    }
+  }, [user?.id, callState]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase.channel("lumen-user-call:" + user.id, {
+      config: { private: true, broadcast: { ack: false, self: false } }
+    });
+    channel.on("broadcast", { event: "call-signal" }, ({ payload }) => {
+      void handleCallSignal(payload as CallSignal).catch(error => setCallMessage(error instanceof Error ? error.message : "Call signalling error."));
+    });
+    channel.subscribe((status: string) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setCallMessage("Incoming call connection is unavailable.");
+    });
+    userChannelRef.current = channel;
+    return () => {
+      void supabase.removeChannel(channel);
+      userChannelRef.current = null;
+    };
+  }, [user?.id, handleCallSignal]);
+
+  useEffect(() => {
+    if (!activeConversation?.id) return;
+    const channel = supabase.channel("lumen-chat:" + activeConversation.id);
+    channel
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "direct_messages",
+        filter: "conversation_id=eq." + activeConversation.id
+      }, payload => {
+        const incoming = payload.new as ChatMessage;
+        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+        void loadConversations();
+      })
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
+        table: "direct_messages",
+        filter: "conversation_id=eq." + activeConversation.id
+      }, payload => {
+        const removed = payload.old as ChatMessage;
+        setMessages(current => current.filter(item => item.id !== removed.id));
+        void loadConversations();
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [activeConversation?.id, loadConversations]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
+  }, [localStream]);
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+    if (remoteAudioRef.current && remoteStream) remoteAudioRef.current.srcObject = remoteStream;
+  }, [remoteStream]);
+
+  async function signOut() {
+    await cleanupCall();
+    await supabase.auth.signOut();
+  }
+
+  if (!user) {
+    return (
+      <section className="chat-platform">
+        <div className="chat-heading"><div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Find a creator by username and talk directly inside Lumen Play.</p></div></div>
+        <div className="chat-auth-card"><div className="chat-auth-icon"><MessageCircle size={28} /></div><h2>Sign in to use Lumen Play Chat</h2><p>Your conversations are available only after you sign in to your creator account.</p><button className="chat-primary-button" onClick={onOpenCreators}>Open Creator Studio <ArrowLeft size={15} /></button></div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="chat-platform">
+      <div className="chat-heading">
+        <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
+        <div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div>
+      </div>
+      <div className="chat-layout">
+        <aside className="chat-sidebar">
+          <form className="chat-search-form" onSubmit={searchUsers}>
+            <Search size={17} />
+            <input value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search usernames..." />
+            <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <ArrowDownToLine size={15} />}</button>
+          </form>
+          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
+          <div className="chat-list-heading"><b>Messages</b><small>{conversations.length} chats</small></div>
+          <div className="chat-conversation-list">
+            {conversations.map(item => <button key={item.conversation.id} className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
+              <span className="chat-avatar">{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
+              <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
+              {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
+            </button>)}
+            {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
+          </div>
+          <div className="chat-data-note"><ShieldCheck size={15} /><span>No typing polling or background message refresh. Live updates run only while Chat is open.</span></div>
+        </aside>
+        <main className="chat-panel">
+          {!activeConversation || !activePartner ? (
+            <div className="chat-welcome"><div className="chat-welcome-icon"><MessageCircle size={30} /></div><h2>Your conversations, in one place.</h2><p>Search a username to start a private chat. Your messages sync live while the conversation is open.</p></div>
+          ) : (
+            <>
+              <header className="chat-thread-header">
+                <div className="chat-thread-person"><span className="chat-avatar">{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small></span></div>
+                <div className="chat-thread-actions">
+                  <button onClick={() => startCall("audio")} disabled={callState !== "idle"} title="Audio call"><Phone size={17} /></button>
+                  <button onClick={() => startCall("video")} disabled={callState !== "idle"} title="Video call"><Video size={17} /></button>
+                  <button onClick={downloadConversation} title="Download conversation"><Download size={17} /></button>
+                  <button onClick={clearConversation} title="Clear chat for me"><Eraser size={17} /></button>
+                </div>
+              </header>
+              <div className="chat-thread-options"><label><input type="checkbox" checked={dataSaver} onChange={event => setDataSaver(event.target.checked)} /> Data saver for calls</label><span>Audio-only calls use less data</span></div>
+              <div className="chat-messages">
+                {olderAvailable && <button className="chat-load-older" onClick={loadOlderMessages}>Load earlier messages</button>}
+                {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
+                  const own = message.sender_id === user.id;
+                  return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
+                    <div className="chat-message-bubble"><p>{message.body}</p><footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
+                  </article>;
+                }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
+              </div>
+              <form className="chat-composer" onSubmit={sendMessage}>
+                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message..." onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim()) void sendMessage(event as any); } }} />
+                <button type="submit" disabled={!draft.trim() || sending} aria-label="Send message"><Send size={17} /></button>
+              </form>
+              <div className="chat-composer-hint">Enter to send · Shift + Enter for a new line · Up to 4,000 characters</div>
+            </>
+          )}
+        </main>
+      </div>
+      {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
+      {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
+      {callState !== "idle" && (
+        <div className="chat-call-overlay">
+          <div className="chat-call-card">
+            <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
+            {callMediaType === "video" && <div className="chat-call-videos"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
+            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || incomingCall?.from || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
+            <audio ref={remoteAudioRef} autoPlay />
+            <div className="chat-call-controls">
+              {callState === "incoming" ? <><button className="accept" onClick={acceptCall}><Phone size={17} /> Accept</button><button className="decline" onClick={declineCall}><PhoneOff size={17} /> Decline</button></> : <button className="decline" onClick={hangUp}><PhoneOff size={17} /> End call</button>}
+            </div>
+            <p className="chat-call-data">Calls connect directly between devices where the network allows it. Video is capped to a low-data quality when Data saver is on.</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

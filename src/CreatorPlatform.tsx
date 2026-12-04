@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { createClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
+import { supabase } from "./supabaseClient";
 import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube } from "lucide-react";
 
-const supabaseUrl = "https://rzscnbieokanffsivacd.supabase.co";
-const supabaseKey = "sb_publishable_Ip0xFdbbCrmHuuMx3mJETw_7b-ZYIfE";
-const supabase = createClient(supabaseUrl, supabaseKey);
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
 
