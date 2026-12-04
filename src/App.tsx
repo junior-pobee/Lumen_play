@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import CreatorPlatform from "./CreatorPlatform";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
-  History, Home, Library, Menu, Moon, Play, Search, ShieldCheck, Sparkles, Sun,
+  History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users,
   TrendingUp, Youtube
 } from "lucide-react";
 
@@ -17,13 +18,12 @@ type Video = {
   source?: string;
 };
 
-type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads";
+type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators";
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
   saved: "lumen-play-saved-v1",
   history: "lumen-play-history-v1",
-  theme: "lumen-play-theme-v1"
 };
 
 const categories = ["All", "Technology", "Education", "Music", "Gaming", "Science", "Travel", "Documentary"];
@@ -56,7 +56,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [dark, setDark] = useState(() => readStored(STORAGE_KEYS.theme, true));
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -67,9 +66,8 @@ function App() {
   }, [history]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(dark));
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+    document.documentElement.dataset.theme = "light";
+  }, []);
 
   useEffect(() => {
     if (API_KEY) {
@@ -167,7 +165,8 @@ function App() {
     { label: "Trending", icon: Flame },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
-    { label: "Downloads", icon: ArrowDownToLine }
+    { label: "Downloads", icon: ArrowDownToLine },
+    { label: "Creators", icon: Users }
   ];
 
   function selectSection(next: Section) {
@@ -249,7 +248,6 @@ function App() {
           </div>
           <div className="topbar-actions">
             <div className="connection-state"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "CONNECTED" : "PREVIEW MODE"}</div>
-            <button className="icon-button" onClick={() => setDark(!dark)} aria-label="Toggle appearance">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
             <button className="profile-button" aria-label="Profile settings"><span>LP</span></button>
           </div>
         </header>
@@ -274,6 +272,8 @@ function App() {
               <div className="watch-note"><ShieldCheck size={16} /><span>Video playback is provided by YouTube's official embedded player. Creator and platform controls remain available in the player.</span></div>
               {selected.description && <div className="description-panel"><h3>About this video</h3><p>{selected.description}</p></div>}
             </section>
+          ) : section === "Creators" ? (
+            <CreatorPlatform />
           ) : section === "Home" ? (
             <>
               <section className="hero-block">
