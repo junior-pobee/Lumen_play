@@ -445,6 +445,8 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       if (error) return setMessage(error.message);
       setFollowing(true);
       setFollowerCount(current => current + 1);
+      const notification = await supabase.from("creator_notifications").insert({ recipient_id: activeCreator.id, actor_id: user.id, notification_type: "follow" });
+      if (notification.error) setMessage("You followed this creator, but the follow notification could not be sent.");
     }
   }
 

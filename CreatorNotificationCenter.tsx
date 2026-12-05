@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useState } from "react";
+import { Bell, Check, UserRound, UserPlus } from "lucide-react";
+import { supabase } from "./supabaseClient";
+
+type FollowNotice = {
+  id: string;
+  recipient_id: string;
+  actor_id: string;
+  created_at: string;
+  read_at: string | null;
+  actor: {
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_path?: string | null;
+  } | null;
+};
+
+function avatarUrl(path?: string | null) {
+  return path ? supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl : "";
+}
+
+export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCreators: () => void }) {
+  const [userId, setUserId] = useState("");
+  const [items, setItems] = useState<FollowNotice[]>([]);
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const unreadCount = useMemo(() => items.filter(item => !item.read_at).length, [items]);
+
+  async function loadNotifications(id: string) {
+    const { data, error } = await supabase
+      .from("creator_notifications")
+      .select("id,recipient_id,actor_id,created_at,read_at,actor:profiles!creator_notifications_actor_id_fkey(id,username,display_name,avatar_path)")
+      .eq("recipient_id", id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) return;
+    const rows = (data || []) as unknown as FollowNotice[];
+    setItems(rows);
+    const actorIds = Array.from(new Set(rows.map(item => item.actor_id)));
+    if (!actorIds.length) {
+      setFollowingIds([]);
+      return;
+    }
+    const { data: follows } = await supabase.from("creator_follows").select("creator_id").eq("follower_id", id).in("creator_id", actorIds);
+    setFollowingIds((follows || []).map(item => item.creator_id));
+  }
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (alive) setUserId(data.session?.user?.id || "");
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user?.id || "");
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setItems([]);
+      setFollowingIds([]);
+      return;
+    }
+    void loadNotifications(userId);
+    const channel = supabase
+      .channel("creator-follow-notifications:" + userId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_notifications", filter: "recipient_id=eq." + userId }, () => {
+        void loadNotifications(userId);
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
+  async function openPanel() {
+    setOpen(value => !value);
+    if (!userId || open) return;
+    const unreadIds = items.filter(item => !item.read_at).map(item => item.id);
+    if (unreadIds.length) {
+      const readAt = new Date().toISOString();
+      const { error } = await supabase.from("creator_notifications").update({ read_at: readAt }).in("id", unreadIds).eq("recipient_id", userId);
+      if (!error) setItems(current => current.map(item => unreadIds.includes(item.id) ? { ...item, read_at: readAt } : item));
+    }
+  }
+
+  async function followBack(item: FollowNotice) {
+    if (!userId || busyIds.includes(item.actor_id) || followingIds.includes(item.actor_id)) return;
+    setBusyIds(current => [...current, item.actor_id]);
+    const { error } = await supabase.from("creator_follows").insert({ follower_id: userId, creator_id: item.actor_id });
+    if (!error) {
+      setFollowingIds(current => [...current, item.actor_id]);
+      await supabase.from("creator_notifications").insert({ recipient_id: item.actor_id, actor_id: userId, notification_type: "follow" });
+    }
+    setBusyIds(current => current.filter(id => id !== item.actor_id));
+  }
+
+  if (!userId) return null;
+
+  return (
+    <div className="creator-notification-center">
+      <button className="creator-notification-trigger" onClick={openPanel} aria-label="Creator notifications">
+        <Bell size={18} />
+        {unreadCount > 0 && <small>{unreadCount > 99 ? "99+" : unreadCount}</small>}
+      </button>
+      {open && <div className="creator-notification-panel">
+        <div className="creator-notification-panel-head"><b>Creator notifications</b><span>{items.length}</span></div>
+        {items.length ? items.map(item => <div className="creator-notification-item" key={item.id}>
+          <span className="creator-notification-avatar">{item.actor?.avatar_path ? <img src={avatarUrl(item.actor.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
+          <span className="creator-notification-copy"><b>{item.actor?.display_name || "A creator"}</b><small>@{item.actor?.username || "creator"}</small><span>started following you</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>
+          {followingIds.includes(item.actor_id) ? <span className="creator-followback-done"><Check size={14} /> Following</span> : <button className="creator-followback-button" onClick={() => void followBack(item)} disabled={busyIds.includes(item.actor_id)}><UserPlus size={14} /> Follow back</button>}
+        </div>) : <div className="creator-notification-empty">No creator notifications yet.</div>}
+        <button className="creator-notification-footer" onClick={() => { setOpen(false); onOpenCreators(); }}>Open creators</button>
+      </div>}
+    </div>
+  );
+}

@@ -874,7 +874,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           </div></>}
           <div className="chat-data-note"><ShieldCheck size={15} /><span>No typing polling or background message refresh. Live updates run only while Chat is open.</span></div>
         </aside>
-        <main className="chat-panel">
+        <main className={"chat-panel " + (activeConversation && activePartner ? "chat-panel-active" : "")}>
           {!activeConversation || !activePartner ? (
             <div className="chat-welcome"><div className="chat-welcome-icon"><MessageCircle size={30} /></div><h2>Your conversations, in one place.</h2><p>Search a username to start a private chat. Your messages sync live while the conversation is open.</p></div>
           ) : (

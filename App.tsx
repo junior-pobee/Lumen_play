@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
+import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
@@ -254,6 +255,7 @@ function App() {
             <div className="breadcrumb">LUMEN <span>/</span> <b>{section.toUpperCase()}</b></div>
           </div>
           <div className="topbar-actions">
+            <CreatorNotificationCenter onOpenCreators={() => selectSection("Creators")} />
             <div className="connection-state"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "CONNECTED" : "PREVIEW MODE"}</div>
             <button className="profile-button" aria-label="Profile settings"><span>LP</span></button>
           </div>
