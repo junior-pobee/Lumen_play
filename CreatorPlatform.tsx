@@ -462,7 +462,11 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   async function toggleFollow() {
     if (!user || !activeCreator) return setMessage("Sign in to follow creators.");
-    if (user.id === activeCreator.id) return;
+    if (user.id === activeCreator.id) {
+      setFollowing(false);
+      setFollowsYou(false);
+      return setMessage("You cannot follow your own account.");
+    }
     if (following) {
       const { data, error } = await supabase
         .from("creator_follows")

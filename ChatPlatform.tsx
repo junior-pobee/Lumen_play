@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
-  Clock3, Download, Eraser, MessageCircle, Mic, Phone, PhoneOff, Search,
+  Clock3, Download, Eraser, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
   Send, ShieldCheck, Trash2, UserRound, Video, VideoOff, X
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
@@ -27,6 +27,11 @@ type ChatMessage = {
   sender_id: string;
   body: string;
   created_at: string;
+  attachment_path?: string | null;
+  attachment_name?: string | null;
+  attachment_mime_type?: string | null;
+  attachment_size?: number | null;
+  attachment_url?: string | null;
 };
 
 type ConversationItem = {
@@ -92,6 +97,14 @@ function messageTime(value: string) {
   return dayLabel(value) + " · " + timeLabel(value);
 }
 
+async function resolveMessageAttachments(rows: ChatMessage[]) {
+  return Promise.all(rows.map(async message => {
+    if (!message.attachment_path) return message;
+    const { data } = await supabase.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600);
+    return { ...message, attachment_url: data?.signedUrl || "" };
+  }));
+}
+
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
@@ -108,6 +121,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [activePartner, setActivePartner] = useState<ChatUser | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,6 +143,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const outboundTargetRef = useRef("");
   const activeConversationRef = useRef<ConversationRow | null>(null);
   const partnerRef = useRef<ChatUser | null>(null);
+  const latestMessageRef = useRef<HTMLDivElement | null>(null);
+  const shouldScrollToLatestRef = useRef(false);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef("");
   const callMediaRef = useRef<"audio" | "video">("audio");
@@ -293,11 +310,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       state = { ...state, last_read_at: readAt };
     }
-    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
+    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
     if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
     const { data: rows, error: messageError } = await query;
     if (messageError) setNotice(messageError.message);
-    const loaded = (rows || []).reverse();
+    const loaded = await resolveMessageAttachments((rows || []).reverse());
+    shouldScrollToLatestRef.current = true;
     setActiveConversation(conversation);
     setActivePartner(partner);
     setShowChatHistory(false);
@@ -368,22 +386,42 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || !user?.id || !activeConversation || sending) return;
+    if ((!body && !selectedFile) || !user?.id || !activeConversation || sending) return;
     setSending(true);
+    setUploadingAttachment(!!selectedFile);
     setNotice("");
+    let attachment: { attachment_path: string; attachment_name: string; attachment_mime_type: string; attachment_size: number } | null = null;
+    if (selectedFile) {
+      const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-180) || "attachment";
+      const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, selectedFile, { cacheControl: "3600", upsert: false, contentType: selectedFile.type || "application/octet-stream" });
+      if (uploadError) {
+        setNotice(uploadError.message);
+        setSending(false);
+        setUploadingAttachment(false);
+        return;
+      }
+      attachment = { attachment_path: path, attachment_name: selectedFile.name, attachment_mime_type: selectedFile.type || "application/octet-stream", attachment_size: selectedFile.size };
+    }
     const { data, error } = await supabase.from("direct_messages").insert({
       conversation_id: activeConversation.id,
       sender_id: user.id,
-      body
-    }).select("id,conversation_id,sender_id,body,created_at").single();
+      body,
+      ...(attachment || {})
+    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
     if (error) {
+      if (attachment) await supabase.storage.from("chat-attachments").remove([attachment.attachment_path]);
       setNotice(error.message);
     } else if (data) {
-      setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data]);
+      const [resolved] = await resolveMessageAttachments([data]);
+      shouldScrollToLatestRef.current = true;
+      setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
       setDraft("");
+      setSelectedFile(null);
       void loadConversations();
     }
     setSending(false);
+    setUploadingAttachment(false);
   }
 
   async function deleteMessage(message: ChatMessage, forEveryone: boolean) {
@@ -392,6 +430,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (forEveryone) {
       const { error } = await supabase.from("direct_messages").delete().eq("id", message.id).eq("sender_id", user.id);
       if (error) setNotice(error.message);
+      else if (message.attachment_path) await supabase.storage.from("chat-attachments").remove([message.attachment_path]);
     } else {
       const { error } = await supabase.from("direct_message_hides").insert({ message_id: message.id, user_id: user.id });
       if (error && error.code !== "23505") setNotice(error.message);
@@ -477,10 +516,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (!activeConversation || !messages.length || !user?.id) return;
     const before = messages[0].created_at;
     const state = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", activeConversation.id).eq("user_id", user.id).maybeSingle();
-    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
+    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
     if (state.data?.cleared_at) query = query.gt("created_at", state.data.cleared_at);
     const { data } = await query;
-    const older = (data || []).reverse();
+    const older = await resolveMessageAttachments((data || []).reverse());
     setMessages(current => [...older, ...current]);
     setOlderAvailable(older.length === 40);
   }
@@ -782,7 +821,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         filter: "conversation_id=eq." + activeConversation.id
       }, payload => {
         const incoming = payload.new as ChatMessage;
-        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+        void resolveMessageAttachments([incoming]).then(([resolved]) => {
+          shouldScrollToLatestRef.current = true;
+          setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
+        });
         void loadConversations();
       })
       .on("postgres_changes", {
@@ -806,6 +848,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       void openConversationById(activeConversation.id, activePartner.id, activePartner);
     }
   }, [active]);
+
+  useEffect(() => {
+    if (!shouldScrollToLatestRef.current) return;
+    shouldScrollToLatestRef.current = false;
+    requestAnimationFrame(() => latestMessageRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
+  }, [messages]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
@@ -896,16 +944,19 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
                   return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
-                    <div className="chat-message-bubble"><p>{message.body}</p><footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    <div className="chat-message-bubble">{message.body && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
+                <div ref={latestMessageRef} className="chat-latest-message-anchor" />
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
-                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message..." onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim()) void sendMessage(event as any); } }} />
-                <button type="submit" disabled={!draft.trim() || sending} aria-label="Send message"><Send size={17} /></button>
+                <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
+                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message..." onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile) void sendMessage(event as any); } }} />
+                <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending} aria-label="Send message"><Send size={17} /></button>
               </form>
-              <div className="chat-composer-hint">Enter to send · Shift + Enter for a new line · Up to 4,000 characters</div>
+              {selectedFile && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {selectedFile.name}</span><button type="button" onClick={() => setSelectedFile(null)}><X size={13} /></button></div>}
+              <div className="chat-composer-hint">{uploadingAttachment ? "Uploading attachment..." : "Attach images, videos or files · Enter to send · Shift + Enter for a new line"}</div>
             </>
           )}
         </main>
