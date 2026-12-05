@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
@@ -172,6 +172,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlineUrl, setOfflineUrl] = useState("");
   const [offlineTitle, setOfflineTitle] = useState("");
+  const likeRequests = useRef(new Set<string>());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -508,14 +509,41 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       setMessage("Sign in to like videos.");
       return;
     }
-    if (video.liked) {
-      const { error } = await supabase.from("video_likes").delete().eq("video_id", video.id).eq("user_id", user.id);
-      if (error) setMessage(error.message);
-    } else {
-      const { error } = await supabase.from("video_likes").insert({ video_id: video.id, user_id: user.id });
-      if (error) setMessage(error.message);
+    if (likeRequests.current.has(video.id)) return;
+    likeRequests.current.add(video.id);
+    try {
+      if (video.liked) {
+        const { data, error } = await supabase
+          .from("video_likes")
+          .delete()
+          .eq("video_id", video.id)
+          .eq("user_id", user.id)
+          .select("id");
+        if (error) throw error;
+        const removed = (data || []).length > 0;
+        setVideos(current => current.map(item => item.id === video.id
+          ? { ...item, liked: false, likes: Math.max(0, (item.likes || 0) - (removed ? 1 : 0)) }
+          : item));
+      } else {
+        const { data, error } = await supabase
+          .from("video_likes")
+          .upsert(
+            { video_id: video.id, user_id: user.id },
+            { onConflict: "video_id,user_id", ignoreDuplicates: true }
+          )
+          .select("id");
+        if (error) throw error;
+        const inserted = (data || []).length > 0;
+        setVideos(current => current.map(item => item.id === video.id
+          ? { ...item, liked: true, likes: (item.likes || 0) + (inserted ? 1 : 0) }
+          : item));
+      }
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update your like. Please try again.");
+    } finally {
+      likeRequests.current.delete(video.id);
     }
-    setVideos(current => current.map(item => item.id === video.id ? { ...item, liked: !item.liked, likes: Math.max(0, (item.likes || 0) + (item.liked ? -1 : 1)) } : item));
   }
 
   async function addComment(videoId: string) {
