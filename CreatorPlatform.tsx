@@ -238,6 +238,8 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   useEffect(() => {
     if (mode !== "feed" || feedPaused || !feedViewportRef.current) return;
+    const postCount = activeCreator ? videos.filter(video => video.user_id === activeCreator.id).length : videos.length;
+    if (postCount < 2) return;
     const viewport = feedViewportRef.current;
     let frame = 0;
     let previousTime = 0;
