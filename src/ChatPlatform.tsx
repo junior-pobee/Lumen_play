@@ -76,6 +76,7 @@ type Props = {
   onOpenCreators: () => void;
   onUnreadCount?: (count: number) => void;
   onNavigateChat?: () => void;
+  initialRecipient?: ChatUser | null;
 };
 
 function avatarUrl(path?: string | null) {
@@ -105,7 +106,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   }));
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, initialRecipient }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -151,6 +152,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
   const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const initialRecipientOpenedRef = useRef("");
   const callStateRef = useRef(callState);
   callStateRef.current = callState;
 
@@ -326,6 +328,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     void loadConversations();
     setLoadingMessages(false);
   }
+
+  useEffect(() => {
+    if (!active || !user?.id || !initialRecipient?.id || initialRecipient.id === user.id || initialRecipientOpenedRef.current === initialRecipient.id) return;
+    initialRecipientOpenedRef.current = initialRecipient.id;
+    void openWithUser(initialRecipient);
+  }, [active, user?.id, initialRecipient?.id]);
 
   async function openWithUser(partner: ChatUser) {
     if (!user?.id || partner.id === user.id) return;
