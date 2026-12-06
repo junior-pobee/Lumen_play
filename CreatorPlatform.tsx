@@ -252,14 +252,24 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const viewport = feedViewportRef.current;
     let frame = 0;
     let previousTime = 0;
+    let pauseUntil = 0;
     const speed = 76;
     const move = (time: number) => {
+      if (pauseUntil && time < pauseUntil) {
+        previousTime = time;
+        frame = window.requestAnimationFrame(move);
+        return;
+      }
+      pauseUntil = 0;
       if (previousTime) {
         const firstSet = viewport.querySelector<HTMLElement>(".creator-video-set");
         const cycleWidth = firstSet?.offsetWidth || 0;
         if (cycleWidth > 0) {
           viewport.scrollLeft += speed * Math.min((time - previousTime) / 1000, 0.05);
-          if (viewport.scrollLeft >= cycleWidth) viewport.scrollLeft -= cycleWidth;
+          if (viewport.scrollLeft >= cycleWidth) {
+            viewport.scrollLeft -= cycleWidth;
+            pauseUntil = time + 1500;
+          }
         }
       }
       previousTime = time;
