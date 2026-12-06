@@ -60,12 +60,21 @@ type OfflineVideo = {
 
 function openOfflineDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("lumen-play-offline-v1", 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains("videos")) request.result.createObjectStore("videos", { keyPath: "id" });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Offline storage is unavailable."));
+    try {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("Offline storage is unavailable in this browser."));
+        return;
+      }
+      const request = indexedDB.open("lumen-play-offline-v1", 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("videos")) request.result.createObjectStore("videos", { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Offline storage is unavailable."));
+      request.onblocked = () => reject(new Error("Offline storage is busy. Close other Lumen Play tabs and try again."));
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("Offline storage could not be opened."));
+    }
   });
 }
 
@@ -73,8 +82,15 @@ async function readOfflineVideos(): Promise<OfflineVideo[]> {
   const db = await openOfflineDatabase();
   return new Promise((resolve, reject) => {
     const request = db.transaction("videos", "readonly").objectStore("videos").getAll();
-    request.onsuccess = () => resolve(request.result as OfflineVideo[]);
-    request.onerror = () => reject(request.error || new Error("Could not read offline videos."));
+    request.onsuccess = () => {
+      const records = (request.result || []) as OfflineVideo[];
+      resolve(records.filter(video => video && video.blob instanceof Blob));
+      db.close();
+    };
+    request.onerror = () => {
+      db.close();
+      reject(request.error || new Error("Could not read offline videos."));
+    };
   });
 }
 
