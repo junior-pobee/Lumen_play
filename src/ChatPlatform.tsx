@@ -77,6 +77,7 @@ type Props = {
   onUnreadCount?: (count: number) => void;
   onNavigateChat?: () => void;
   initialRecipient?: ChatUser | null;
+  initialRecipientRequest?: number;
 };
 
 function avatarUrl(path?: string | null) {
@@ -106,7 +107,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   }));
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, initialRecipient }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, initialRecipient, initialRecipientRequest }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -330,10 +331,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   useEffect(() => {
-    if (!active || !user?.id || !initialRecipient?.id || initialRecipient.id === user.id || initialRecipientOpenedRef.current === initialRecipient.id) return;
-    initialRecipientOpenedRef.current = initialRecipient.id;
+    if (!active || !user?.id || !initialRecipient?.id || initialRecipient.id === user.id) return;
+    const requestKey = initialRecipient.id + ":" + String(initialRecipientRequest ?? 0);
+    if (initialRecipientOpenedRef.current === requestKey) return;
+    initialRecipientOpenedRef.current = requestKey;
     void openWithUser(initialRecipient);
-  }, [active, user?.id, initialRecipient?.id]);
+  }, [active, user?.id, initialRecipient?.id, initialRecipientRequest]);
 
   async function openWithUser(partner: ChatUser) {
     if (!user?.id || partner.id === user.id) return;
