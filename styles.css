@@ -505,3 +505,9 @@ body{font-size:16px}
 @keyframes creator-feed-loop{from{transform:translateX(0)}to{transform:translateX(-33.333333%)}}
 @media(max-width:760px){.creator-video-viewport{min-height:0!important;height:auto!important}.creator-video-rail{gap:14px!important}.creator-video-rail>.creator-video-card{flex-basis:min(78cqw,310px)!important;width:min(78cqw,310px)!important}}
 @media(prefers-reduced-motion:reduce){.creator-video-rail{animation:none!important;transform:none!important}}
+
+.creator-video-rail{gap:0!important}
+.creator-video-set{display:flex;flex:0 0 auto;align-items:stretch;gap:16px;padding-right:16px}
+.creator-video-rail>.creator-video-set>.creator-video-card{position:relative!important;top:auto!important;left:auto!important;right:auto!important;flex:0 0 clamp(260px,30cqw,320px)!important;width:clamp(260px,30cqw,320px)!important;min-width:0!important;max-width:none!important;margin:0!important;align-self:stretch!important;animation:none!important;transform:none!important;will-change:auto!important}
+.creator-video-set>.creator-video-card:has(.creator-comments){z-index:2}
+@media(max-width:760px){.creator-video-set{gap:14px;padding-right:14px}.creator-video-rail>.creator-video-set>.creator-video-card{flex-basis:min(78cqw,310px)!important;width:min(78cqw,310px)!important}}
