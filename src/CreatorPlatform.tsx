@@ -172,7 +172,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat }: { 
   const [activeCreator, setActiveCreator] = useState<Creator | null>(null);
   const [profilePreview, setProfilePreview] = useState<Creator | null>(null);
   const profilePreviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const profilePostsRailRef = useRef<HTMLDivElement | null>(null);
+  const feedViewportRef = useRef<HTMLDivElement | null>(null);
+  const feedTrackRef = useRef<HTMLDivElement | null>(null);
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlineUrl, setOfflineUrl] = useState("");
   const [offlineTitle, setOfflineTitle] = useState("");
@@ -240,44 +241,67 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat }: { 
   }, []);
  
   useEffect(() => {
-    const rail = profilePostsRailRef.current;
-    if (!activeCreator || mode !== "feed" || !rail || rail.scrollWidth <= rail.clientWidth + 1) return;
+    const viewport = feedViewportRef.current;
+    const track = feedTrackRef.current;
+    const firstSet = track?.querySelector<HTMLElement>(".creator-video-set");
+    if (mode !== "feed" || !viewport || !track || !firstSet || visibleVideos.length < 2) return;
     let frame = 0;
     let lastTime = 0;
-    let pausedUntil = 0;
+    let offset = 0;
     let hovering = false;
+    let pausedUntil = 0;
     let disposed = false;
+    let cycleWidth = firstSet.getBoundingClientRect().width;
+    const speed = 105;
     const pause = () => { pausedUntil = performance.now() + 1000; };
-    const onPointerEnter = (event: PointerEvent) => { if (event.pointerType === "mouse") hovering = true; };
-    const onPointerLeave = (event: PointerEvent) => { if (event.pointerType === "mouse") { hovering = false; pause(); } };
+    const onPointerEnter = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") hovering = true;
+    };
+    const onPointerLeave = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") {
+        hovering = false;
+        pause();
+      }
+    };
+    const onInteraction = () => pause();
+    const measure = () => {
+      cycleWidth = firstSet.getBoundingClientRect().width;
+      if (cycleWidth > 0) offset = offset % cycleWidth;
+    };
     const animate = (time: number) => {
       if (disposed) return;
       if (!lastTime) lastTime = time;
       const elapsed = Math.min(40, time - lastTime);
       lastTime = time;
-      if (!hovering && time >= pausedUntil) {
-        const maxScroll = rail.scrollWidth - rail.clientWidth;
-        if (rail.scrollLeft >= maxScroll - 1) rail.scrollLeft = 0;
-        else rail.scrollLeft = Math.min(maxScroll, rail.scrollLeft + elapsed * 0.032);
+      if (!hovering && time >= pausedUntil && cycleWidth > 0) {
+        offset -= elapsed * speed / 1000;
+        if (-offset >= cycleWidth) offset += cycleWidth;
+        track.style.transform = "translate3d(" + offset + "px,0,0)";
       }
       frame = requestAnimationFrame(animate);
     };
-    rail.addEventListener("pointerenter", onPointerEnter);
-    rail.addEventListener("pointerleave", onPointerLeave);
-    rail.addEventListener("pointerdown", pause);
-    rail.addEventListener("wheel", pause, { passive: true });
-    rail.addEventListener("touchstart", pause, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(firstSet);
+    viewport.addEventListener("pointerenter", onPointerEnter);
+    viewport.addEventListener("pointerleave", onPointerLeave);
+    viewport.addEventListener("pointerdown", onInteraction);
+    viewport.addEventListener("wheel", onInteraction, { passive: true });
+    viewport.addEventListener("touchstart", onInteraction, { passive: true });
+    measure();
     frame = requestAnimationFrame(animate);
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
-      rail.removeEventListener("pointerenter", onPointerEnter);
-      rail.removeEventListener("pointerleave", onPointerLeave);
-      rail.removeEventListener("pointerdown", pause);
-      rail.removeEventListener("wheel", pause);
-      rail.removeEventListener("touchstart", pause);
+      observer.disconnect();
+      viewport.removeEventListener("pointerenter", onPointerEnter);
+      viewport.removeEventListener("pointerleave", onPointerLeave);
+      viewport.removeEventListener("pointerdown", onInteraction);
+      viewport.removeEventListener("wheel", onInteraction);
+      viewport.removeEventListener("touchstart", onInteraction);
+      track.style.transform = "";
     };
-  }, [activeCreator?.id, mode, videos.length]);
+  }, [activeCreator?.id, mode, visibleVideos.length]);
 
   useEffect(() => {
     const clean = username.trim().toLowerCase();
@@ -814,14 +838,25 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat }: { 
           {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfilePreview(creator); }} onPointerUp={endProfilePreview} onPointerLeave={endProfilePreview} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onPointerDown={() => beginProfilePreview(activeCreator)} onPointerUp={endProfilePreview} onPointerLeave={endProfilePreview} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action creator-message-action" onClick={() => onOpenChat?.(activeCreator)} title={"Message " + (activeCreator.display_name || activeCreator.username)} aria-label={"Message " + (activeCreator.display_name || activeCreator.username)}><MessageCircle size={17} /></button>}{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
-          {(mode === "feed" || mode === "profile") && <div ref={activeCreator && mode === "feed" ? profilePostsRailRef : undefined} className={"creator-video-grid" + (activeCreator && mode === "feed" ? " creator-profile-video-rail" : "")}>{(mode === "profile" ? videos.filter(video => video.user_id === user?.id) : visibleVideos).map(video => <article className="creator-video-card" key={video.id}>
-            <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
-            <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
-              <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
-                <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
-              </div>
+          {mode === "feed" && <div className="creator-video-viewport" ref={feedViewportRef}>
+            <div className="creator-video-track" ref={feedTrackRef}>
+              <div className="creator-video-set">{visibleVideos.map(video => {(video: CreatorVideo, copy = false) => <article className="creator-video-card" key={(copy ? "loop-" : "post-") + video.id} aria-hidden={copy || undefined}>
+  <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
+  <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+  <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
+  <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form></div></div></article>})}</div>
+              {visibleVideos.length > 1 && <div className="creator-video-set creator-video-set-copy" aria-hidden="true">{visibleVideos.map(video => {(video: CreatorVideo, copy = false) => <article className="creator-video-card" key={(copy ? "loop-" : "post-") + video.id} aria-hidden={copy || undefined}>
+  <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
+  <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+  <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
+  <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form></div></div></article>})}</div>}
             </div>
-          </article>)}</div>}
+          </div>}
+          {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => {(video: CreatorVideo, copy = false) => <article className="creator-video-card" key={(copy ? "loop-" : "post-") + video.id} aria-hidden={copy || undefined}>
+  <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
+  <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button onClick={() => loadComments(video.id)}><MessageCircle size={15} /> Comments</button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+  <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
+  <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form></div></div></article>})}</div>}
         </>
       )}
     </section>
