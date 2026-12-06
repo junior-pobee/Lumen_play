@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: lumen-play-pages
+  group: lumen-play-pages-recovery
   cancel-in-progress: true
 
 jobs:
