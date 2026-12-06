@@ -545,3 +545,13 @@ body{font-size:16px}
 .creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>b,.creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>.creator-video-author,.creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>p,.creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>.creator-video-actions,.creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>.creator-comments{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
 .creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>.creator-video-actions{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;padding:10px 0 0!important}
 .creator-video-rail .creator-video-set>.creator-video-card>.creator-video-body>.creator-comments{display:block!important;margin-top:10px!important}
+
+
+.creator-video-viewport{overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;-ms-overflow-style:none!important;scroll-behavior:auto!important;overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important;-webkit-overflow-scrolling:touch!important;cursor:grab!important}
+.creator-video-viewport::-webkit-scrollbar{display:none!important}
+.creator-video-viewport:active{cursor:grabbing!important}
+.creator-video-rail{animation:none!important;transform:none!important;will-change:auto!important}
+.creator-video-rail.is-paused{animation:none!important}
+.creator-video-set{flex-shrink:0!important}
+.creator-video-set-copy{pointer-events:none!important}
+.creator-video-set-copy video{pointer-events:none!important}
