@@ -247,14 +247,23 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const params = new URLSearchParams(window.location.search);
     const postId = params.get("post");
     const creatorName = params.get("creator");
-    if (postId) loadSharedVideo(postId);
-    else if (creatorName) loadSharedCreator(creatorName);
-    else loadFeed();
+    if (postId) {
+      void loadSharedVideo(postId).catch(error => setMessage(error instanceof Error ? error.message : "This shared post could not be opened."));
+    } else if (creatorName) {
+      void loadSharedCreator(creatorName).catch(error => setMessage(error instanceof Error ? error.message : "This creator profile could not be opened."));
+    } else {
+      void loadFeed().catch(error => setMessage(error instanceof Error ? error.message : "Creator videos could not be loaded."));
+    }
   }, [user]);
 
   useEffect(() => {
-    readOfflineVideos().then(setOfflineVideos).catch(error => setMessage(error instanceof Error ? error.message : "Offline library could not be opened."));
-  }, []);
+    if (mode !== "downloads") return;
+    let active = true;
+    readOfflineVideos()
+      .then(records => { if (active) setOfflineVideos(records); })
+      .catch(error => { if (active) setMessage(error instanceof Error ? error.message : "Offline library could not be opened."); });
+    return () => { active = false; };
+  }, [mode]);
 
   useEffect(() => {
     const clean = username.trim().toLowerCase();
