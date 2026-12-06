@@ -405,7 +405,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     };
     frame = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(frame);
-  }, [mode, visibleVideos.length]);
+  }, [mode, videos.length]);
 
   async function loadComments(videoId: string) {
     const { data, count } = await supabase.from("video_comments").select("id,body,created_at,user_id,profiles(username,display_name)", { count: "exact" }).eq("video_id", videoId).order("created_at", { ascending: false }).limit(8);
