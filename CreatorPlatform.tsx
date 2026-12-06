@@ -268,12 +268,13 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
         return;
       }
       if (previousTime) {
-        const firstSet = viewport.querySelector<HTMLElement>(".creator-video-set");
-        const cycleWidth = firstSet?.offsetWidth || 0;
-        if (cycleWidth > 0) {
+        const sets = viewport.querySelectorAll<HTMLElement>(".creator-video-set");
+        const secondSet = sets[1];
+        const cycleEnd = secondSet ? secondSet.offsetLeft + secondSet.offsetWidth : 0;
+        if (cycleEnd > 0) {
           viewport.scrollLeft += speed * Math.min((time - previousTime) / 1000, 0.05);
-          if (viewport.scrollLeft >= cycleWidth * 2) {
-            viewport.scrollLeft = cycleWidth * 2;
+          if (viewport.scrollLeft >= cycleEnd) {
+            viewport.scrollLeft = cycleEnd;
             pauseUntil = time + 1500;
           }
         }
