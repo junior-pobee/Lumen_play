@@ -255,19 +255,25 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     let pauseUntil = 0;
     const speed = 76;
     const move = (time: number) => {
-      if (pauseUntil && time < pauseUntil) {
+      if (pauseUntil) {
+        if (time < pauseUntil) {
+          previousTime = time;
+          frame = window.requestAnimationFrame(move);
+          return;
+        }
+        viewport.scrollLeft = 0;
+        pauseUntil = 0;
         previousTime = time;
         frame = window.requestAnimationFrame(move);
         return;
       }
-      pauseUntil = 0;
       if (previousTime) {
         const firstSet = viewport.querySelector<HTMLElement>(".creator-video-set");
         const cycleWidth = firstSet?.offsetWidth || 0;
         if (cycleWidth > 0) {
           viewport.scrollLeft += speed * Math.min((time - previousTime) / 1000, 0.05);
-          if (viewport.scrollLeft >= cycleWidth) {
-            viewport.scrollLeft -= cycleWidth;
+          if (viewport.scrollLeft >= cycleWidth * 2) {
+            viewport.scrollLeft = cycleWidth * 2;
             pauseUntil = time + 1500;
           }
         }
@@ -934,7 +940,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onFocus={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onChange={event => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); setCommentDrafts(current => ({ ...current, [video.id]: event.target.value })); }} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>}
             </div>
-          </article>)}</div>)}</div></div>}
+          </article>)}</div>)}<div className="creator-video-cycle-spacer" style={{ flex: "0 0 100vw" }} /></div></div>}
           {profileActionCreator && createPortal(<div className="creator-profile-action-overlay" role="dialog" aria-modal="true" onClick={() => { suppressProfileClick.current = false; setProfileActionCreator(null); }}><div className="creator-profile-action-card" onClick={event => event.stopPropagation()}><div><b>{profileActionCreator.display_name || profileActionCreator.username}</b><small>@{profileActionCreator.username}</small></div><button onClick={() => { suppressProfileClick.current = false; setProfilePreview(profileActionCreator); setProfileActionCreator(null); }}><Eye size={17} /> Preview profile</button></div></div>, document.body)}
           {profilePreview && createPortal(<div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile preview" onClick={() => setProfilePreview(null)}><div className="creator-profile-preview-card" onClick={event => event.stopPropagation()}><div className="creator-profile-preview-avatar">{profilePreview.avatar_path ? <img draggable={false} onContextMenu={event => event.preventDefault()} src={getAvatarUrl(profilePreview.avatar_path)} alt="" /> : (profilePreview.display_name || profilePreview.username).slice(0, 1).toUpperCase()}</div><h2>{profilePreview.display_name || profilePreview.username}</h2><p>@{profilePreview.username}</p><p>{profilePreview.bio || "Lumen Play creator"}</p><div className="creator-profile-preview-links">{profilePreview.website && <a href={getSocialUrl(profilePreview.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}{profilePreview.social_links?.instagram && <a href={getSocialUrl(profilePreview.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={14} /> Instagram</a>}{profilePreview.social_links?.tiktok && <a href={getSocialUrl(profilePreview.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{profilePreview.social_links?.youtube && <a href={getSocialUrl(profilePreview.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={14} /> YouTube</a>}{profilePreview.social_links?.linkedin && <a href={getSocialUrl(profilePreview.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={14} /> LinkedIn</a>}</div><span className="creator-profile-preview-hint">Tap outside to close</span></div></div>, document.body)}
           {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div></div><video controls autoPlay playsInline src={expandedVideo.playbackUrl} /><p>{expandedVideo.description}</p></div></div>, document.body)}
