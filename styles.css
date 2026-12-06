@@ -425,3 +425,20 @@ body{font-size:16px}
 .creator-expanded-panel>video{display:block;width:100%;max-height:72vh;aspect-ratio:16/9;background:#080b15;object-fit:contain;border-radius:10px}
 .creator-expanded-panel>p{margin:10px 2px 2px;color:var(--muted);font-size:12px;line-height:1.6;white-space:pre-wrap}
 @media(max-width:760px){.creator-video-rail>.creator-video-card{flex-basis:min(78vw,310px)}.creator-video-rail .creator-video-player{aspect-ratio:16/9;max-height:none}.creator-expanded-overlay{padding:10px}.creator-expanded-panel{width:100%;padding:10px}.creator-expanded-panel>video{max-height:68vh}}
+
+
+.creator-video-viewport{position:relative;width:100%;overflow:hidden;min-height:1px;mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%)}
+.creator-video-rail{display:flex;width:max-content;max-width:none;gap:14px;padding:3px 2px 14px;overflow:visible;scroll-snap-type:none;animation:creator-feed-traverse 32s linear infinite;will-change:transform}
+.creator-video-rail:hover{animation-play-state:paused}
+.creator-video-rail>.creator-video-card{flex:0 0 clamp(260px,30vw,320px);width:clamp(260px,30vw,320px);min-width:0}
+@keyframes creator-feed-traverse{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+.downloads-page-heading{margin:4px 0 24px;padding:4px 0 18px;border-bottom:1px solid var(--line)}
+.downloads-page-heading h1{margin:9px 0 6px;color:var(--text);font-size:clamp(25px,3vw,36px);letter-spacing:-1.3px}
+.downloads-page-heading h1 span{color:var(--accent,#3569b8)}
+.downloads-page-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.offline-library{min-height:260px;padding:20px;border:1px solid var(--line);border-radius:18px;background:#ffffffb8;box-shadow:0 12px 35px #22334d08}
+.offline-library .creator-feed-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.offline-library .creator-feed-heading h2{margin:0;font-size:17px}
+.offline-library .creator-feed-heading>span{padding:6px 10px;border-radius:999px;background:#edf3fb;color:#355d91;font-size:10px;font-weight:800}
+@media(max-width:760px){.creator-video-viewport{width:100%;overflow:hidden}.creator-video-rail{gap:12px;animation-duration:30s}.creator-video-rail>.creator-video-card{flex-basis:min(78vw,310px);width:min(78vw,310px)}.downloads-page-heading{margin-bottom:18px}.offline-library{padding:14px}}
+@media(prefers-reduced-motion:reduce){.creator-video-rail{animation:none;transform:none}}
