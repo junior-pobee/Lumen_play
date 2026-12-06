@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
@@ -44,6 +45,31 @@ function formatViews(value?: string) {
   const count = Number(value);
   if (!Number.isFinite(count)) return value;
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(count) + " views";
+}
+
+
+class CreatorPageBoundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: "" };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error: error?.message || "The creator area encountered an unexpected error." };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <section className="creator-platform">
+          <div className="empty-state">
+            <div className="empty-icon"><ShieldCheck size={25} /></div>
+            <h2>Creator area could not open</h2>
+            <p>{this.state.error}</p>
+            <button className="secondary-button" onClick={() => window.location.reload()}>Reload Lumen Play</button>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 function App() {
@@ -281,10 +307,10 @@ function App() {
               <div className="watch-note"><ShieldCheck size={16} /><span>Video playback is provided by YouTube's official embedded player. Creator and platform controls remain available in the player.</span></div>
               {selected.description && <div className="description-panel"><h3>About this video</h3><p>{selected.description}</p></div>}
             </section>
-          ) : section === "Downloads" ? (
-            <CreatorPlatform initialMode="downloads" />
-          ) : section === "Creators" ? (
-            <CreatorPlatform />
+          ) : section === "Downloads" || section === "Creators" ? (
+            <CreatorPageBoundary key={section}>
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} />
+            </CreatorPageBoundary>
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
