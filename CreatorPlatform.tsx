@@ -187,8 +187,6 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [comments, setComments] = useState<Record<string, any[]>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
-  const feedRailRef = useRef<HTMLDivElement | null>(null);
-  const feedPauseUntil = useRef(0);
   const [activeCreator, setActiveCreator] = useState<Creator | null>(null);
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlineUrl, setOfflineUrl] = useState("");
@@ -389,11 +387,6 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     await Promise.all(rows.map(video => loadComments(video.id)));
   }
 
-  useEffect(() => {
-    if (mode !== "feed") return;
-    feedPauseUntil.current = 0;
-  }, [mode, videos.length, activeCreator?.id]);
-
   async function loadComments(videoId: string) {
     const { data, count } = await supabase.from("video_comments").select("id,body,created_at,user_id,profiles(username,display_name)", { count: "exact" }).eq("video_id", videoId).order("created_at", { ascending: false }).limit(8);
     setComments(current => ({ ...current, [videoId]: data || [] }));
@@ -404,18 +397,6 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const opening = !openComments[videoId];
     setOpenComments(current => ({ ...current, [videoId]: opening }));
     if (opening) loadComments(videoId);
-  }
-
-  function pauseFeedForInteraction() {
-    feedPauseUntil.current = Date.now() + 1000;
-  }
-
-  function handleFeedWheel(event: React.WheelEvent<HTMLDivElement>) {
-    const rail = feedRailRef.current;
-    if (!rail) return;
-    event.preventDefault();
-    pauseFeedForInteraction();
-    rail.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
   }
 
   async function submitAuth(event: FormEvent) {
