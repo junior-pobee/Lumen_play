@@ -390,28 +390,8 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }
 
   useEffect(() => {
-    if (mode !== "feed" || !visibleVideos.length) return;
-    const rail = feedRailRef.current;
-    if (!rail) return;
-    const segmentWidth = rail.scrollWidth / 3;
-    rail.scrollLeft = segmentWidth;
-    let frame = 0;
-    let previous = 0;
-    const animate = (time: number) => {
-      const currentRail = feedRailRef.current;
-      if (currentRail) {
-        if (previous && Date.now() >= feedPauseUntil.current && !currentRail.matches(":hover")) {
-          currentRail.scrollLeft += Math.min((time - previous) * 0.035, 1.2);
-        }
-        const segment = currentRail.scrollWidth / 3;
-        if (segment > 0 && currentRail.scrollLeft >= segment * 2) currentRail.scrollLeft -= segment;
-        if (segment > 0 && currentRail.scrollLeft <= 0) currentRail.scrollLeft += segment;
-        previous = time;
-      }
-      frame = window.requestAnimationFrame(animate);
-    };
-    frame = window.requestAnimationFrame(animate);
-    return () => window.cancelAnimationFrame(frame);
+    if (mode !== "feed") return;
+    feedPauseUntil.current = 0;
   }, [mode, videos.length, activeCreator?.id]);
 
   async function loadComments(videoId: string) {
@@ -791,6 +771,13 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
 
   return (
     <section className="creator-platform">
+      {initialMode === "downloads" ? (
+        <div className="downloads-page-heading">
+          <div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / YOUR LIBRARY</div>
+          <h1>Downloads <span>Library.</span></h1>
+          <p>Your saved videos, stored on this device and ready for offline playback.</p>
+        </div>
+      ) : <>
       <div className="creator-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / CREATOR NETWORK</div><h1>Creator <span>Studio.</span></h1><p>Meet creators, publish your videos and build your audience.</p></div>
         {user && <button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button>}
@@ -802,7 +789,8 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
       </div>
-      {followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={() => { setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large">{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
+      </>}
+      {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={() => { setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large">{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
       {mode === "downloads" ? (
         <div className="offline-library">
@@ -836,14 +824,14 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
           {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={() => openCreator(creator)}><span className="creator-avatar-large">{creator.avatar_path ? <img src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large">{activeCreator.avatar_path ? <img src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
-          {mode === "feed" && <div className="creator-video-rail" ref={feedRailRef} onWheel={handleFeedWheel} onPointerDown={pauseFeedForInteraction} onTouchStart={pauseFeedForInteraction}>{[...visibleVideos, ...visibleVideos, ...visibleVideos].map((video, index) => <article className="creator-video-card" key={video.id + "-" + index}>
+          {mode === "feed" && <div className="creator-video-viewport"><div className="creator-video-rail">{visibleVideos.map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}<button className="creator-expand-video" onClick={() => setExpandedVideo(video)} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button></div>
             <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               {openComments[video.id] && <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>}
             </div>
-          </article>)}</div>}
+          </article>)}</div></div>}
           {expandedVideo && <div className="creator-expanded-overlay" onClick={() => setExpandedVideo(null)}><div className="creator-expanded-panel" onClick={event => event.stopPropagation()}><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div><button onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={18} /></button></div><video controls autoPlay playsInline src={expandedVideo.playbackUrl} /><p>{expandedVideo.description}</p></div></div>}
           {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
