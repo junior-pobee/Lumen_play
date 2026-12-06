@@ -61,6 +61,7 @@ function App() {
   const [startupVisible, setStartupVisible] = useState(true);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [chatTarget, setChatTarget] = useState<{ id: string; username: string; display_name: string; avatar_path?: string | null } | null>(null);
+  const [chatRequestId, setChatRequestId] = useState(0);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -285,7 +286,7 @@ function App() {
           ) : section === "Downloads" ? (
             <CreatorPlatform initialMode="downloads" />
           ) : section === "Creators" ? (
-            <CreatorPlatform onOpenChat={creator => { setChatTarget({ id: creator.id, username: creator.username, display_name: creator.display_name, avatar_path: creator.avatar_path }); selectSection("Chat"); }} />
+            <CreatorPlatform onOpenChat={creator => { setChatTarget({ id: creator.id, username: creator.username, display_name: creator.display_name, avatar_path: creator.avatar_path }); setChatRequestId(current => current + 1); selectSection("Chat"); }} />
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
@@ -325,7 +326,7 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
-          <ChatPlatform active={section === "Chat"} initialRecipient={chatTarget} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} />
+          <ChatPlatform active={section === "Chat"} initialRecipient={chatTarget} initialRecipientRequest={chatRequestId} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} />
           {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
