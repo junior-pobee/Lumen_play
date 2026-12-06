@@ -410,3 +410,10 @@ body{font-size:16px}
 .creator-profile-preview-card p{margin:4px 0;color:#718099;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .creator-profile-preview-card .outline-action{margin-top:18px}
 @media(max-width:760px){.creator-feed-heading{display:flex;flex-direction:column}.creator-feed-actions{width:100%}.creator-video-grid{grid-template-columns:minmax(0,1fr)}.creator-profile-preview{padding:14px}.creator-profile-preview-card{padding:30px 20px}}
+
+
+.creator-profile-video-rail{display:flex;align-items:stretch;gap:14px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 12px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.creator-profile-video-rail::-webkit-scrollbar{display:none}
+.creator-profile-video-rail>.creator-video-card{flex:0 0 clamp(270px,42vw,370px);width:clamp(270px,42vw,370px);max-width:86vw;scroll-snap-align:start}
+.creator-message-action{display:inline-flex!important;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:9px!important}
+@media(max-width:650px){.creator-profile-video-rail{gap:12px}.creator-profile-video-rail>.creator-video-card{flex-basis:84vw;width:84vw;max-width:84vw}}
