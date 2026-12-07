@@ -196,6 +196,11 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [showAllVideos, setShowAllVideos] = useState(false);
   const [activePlaybackId, setActivePlaybackId] = useState<string | null>(null);
   const [loadingPlaybackId, setLoadingPlaybackId] = useState<string | null>(null);
+  const [announcementTitle, setAnnouncementTitle] = useState("");
+  const [announcementBody, setAnnouncementBody] = useState("");
+  const [announcementBusy, setAnnouncementBusy] = useState(false);
+  const [announcementPopup, setAnnouncementPopup] = useState<{ id: string; title: string; body: string; created_at: string } | null>(null);
+  const [announcementNotice, setAnnouncementNotice] = useState("");
   const [feedPaused, setFeedPaused] = useState(false);
   const [feedTiming, setFeedTiming] = useState({ duration: 26, interval: 6.2 });
   const [profileActionCreator, setProfileActionCreator] = useState<Creator | null>(null);
@@ -310,6 +315,50 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const seenKey = "lumen-play-announcement-seen:" + user.id;
+    supabase.from("official_announcements").select("id,title,body,created_at").order("created_at", { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
+      if (!active || !data) return;
+      if (localStorage.getItem(seenKey) !== data.id) setAnnouncementPopup(data);
+    });
+    const channel = supabase.channel("lumen-official-announcements")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcements" }, payload => {
+        const announcement = payload.new as { id: string; title: string; body: string; created_at: string };
+        if (!announcement?.id) return;
+        setAnnouncementPopup(announcement);
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  async function publishOfficialAnnouncement(event: FormEvent) {
+    event.preventDefault();
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com") return;
+    const cleanTitle = announcementTitle.trim();
+    const cleanBody = announcementBody.trim();
+    if (!cleanTitle || !cleanBody || announcementBusy) return;
+    setAnnouncementBusy(true);
+    setAnnouncementNotice("");
+    const { error } = await supabase.from("official_announcements").insert({ title: cleanTitle, body: cleanBody, created_by: user.id });
+    if (error) setAnnouncementNotice(error.message);
+    else {
+      setAnnouncementTitle("");
+      setAnnouncementBody("");
+      setAnnouncementNotice("Official announcement published.");
+    }
+    setAnnouncementBusy(false);
+  }
+
+  function closeAnnouncementPopup() {
+    if (user?.id && announcementPopup?.id) localStorage.setItem("lumen-play-announcement-seen:" + user.id, announcementPopup.id);
+    setAnnouncementPopup(null);
+  }
 
   useEffect(() => {
     const channel = supabase.channel("creator-video-deletions")
@@ -956,6 +1005,16 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       </>}
       {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(person); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{person.avatar_path ? <img draggable={false} src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
+      {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
+        <div><span className="eyebrow">LUMEN PLAY ADMINISTRATOR</span><h2>Official announcements</h2><p>Publish an update that appears as a popup for signed-in Lumen Play users.</p></div>
+        <form onSubmit={publishOfficialAnnouncement}>
+          <input value={announcementTitle} onChange={event => setAnnouncementTitle(event.target.value)} maxLength={120} placeholder="Announcement title" required />
+          <textarea value={announcementBody} onChange={event => setAnnouncementBody(event.target.value)} maxLength={3000} placeholder="Write your official update…" required />
+          <button type="submit" disabled={announcementBusy}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
+        </form>
+        {announcementNotice && <small>{announcementNotice}</small>}
+      </section>}
+      {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><span className="eyebrow">OFFICIAL LUMEN PLAY UPDATE</span><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
       {mode === "downloads" ? (
         <div className="offline-library">
           <div className="creator-feed-heading"><h2>Offline library</h2><span>{offlineVideos.length} saved</span></div>
