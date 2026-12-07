@@ -956,7 +956,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }
 
   async function playCreatorVideo(video: CreatorVideo): Promise<string> {
-    if (activePlaybackId === video.id && video.playbackUrl) return;
+    if (activePlaybackId === video.id && video.playbackUrl) return video.playbackUrl;
     setLoadingPlaybackId(video.id);
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 3600);
     if (error || !data?.signedUrl) {
