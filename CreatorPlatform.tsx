@@ -30,6 +30,8 @@ type CreatorVideo = {
   title: string;
   description: string;
   storage_path: string;
+  thumbnail_path?: string | null;
+  thumbnailUrl?: string;
   mime_type: string;
   file_size: number;
   download_allowed: boolean;
@@ -515,7 +517,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }
 
   async function loadSharedVideo(videoId: string) {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
     if (error || !data) {
       setMessage(error?.message || "This shared post is unavailable or is no longer public.");
       return;
@@ -538,7 +540,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }
 
   async function loadFeed() {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
     if (error) {
       setMessage(error.message);
       return;
@@ -656,7 +658,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       setFollowing(!!follow);
       setFollowsYou(!!followsCurrentUser);
     }
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
     if (error) setMessage(error.message);
     const rows = (data || []).map((video: any) => ({ ...video, playbackUrl: "" }));
     setVideos(rows);
@@ -941,6 +943,20 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     }
   }
 
+  async function toggleCreatorVideoRail() {
+    if (showAllVideos) {
+      setShowAllVideos(false);
+      return;
+    }
+    const videosWithThumbnails = await Promise.all(visibleVideos.map(async video => {
+      if (!video.thumbnail_path || video.thumbnailUrl) return video;
+      const { data } = await supabase.storage.from(bucket).createSignedUrl(video.thumbnail_path, 3600);
+      return { ...video, thumbnailUrl: data?.signedUrl || "" };
+    }));
+    setVideos(current => current.map(video => videosWithThumbnails.find(item => item.id === video.id) || video));
+    setShowAllVideos(true);
+  }
+
   async function playCreatorVideo(video: CreatorVideo): Promise<string> {
     if (activePlaybackId === video.id && video.playbackUrl) return;
     setLoadingPlaybackId(video.id);
@@ -1045,12 +1061,12 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div className="creator-feed-video-section">
-            <div className="creator-feed-video-toggle"><button className="primary-button" onClick={() => setShowAllVideos(value => !value)}>{showAllVideos ? "Hide Videos" : "See All Videos"} <span>{visibleVideos.length}</span></button></div>
+            <div className="creator-feed-video-toggle"><button className="primary-button" onClick={() => void toggleCreatorVideoRail()}>{showAllVideos ? "Hide Videos" : "See All Videos"} <span>{visibleVideos.length}</span></button></div>
             {showAllVideos && <div ref={feedViewportRef} className="creator-video-viewport" onMouseEnter={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onMouseLeave={event => scheduleFeedResume(event.currentTarget)} onFocusCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onBlurCapture={event => scheduleFeedResume(event.currentTarget)} onInputCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchStart={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchEnd={event => scheduleFeedResume(event.currentTarget)} onPointerDown={event => { if (event.pointerType !== "mouse" || (event.target as HTMLElement).closest("button,video,input,a")) return; (event.currentTarget as HTMLDivElement).dataset.dragging = "1"; (event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId); (event.currentTarget as HTMLDivElement).dataset.dragStartX = String(event.clientX); (event.currentTarget as HTMLDivElement).dataset.dragStartScroll = String(event.currentTarget.scrollLeft); }} onPointerMove={event => { const viewport = event.currentTarget; if (viewport.dataset.dragging !== "1") return; const distance = event.clientX - Number(viewport.dataset.dragStartX || 0); if (Math.abs(distance) > 3) { viewport.scrollLeft = Number(viewport.dataset.dragStartScroll || 0) - distance; if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); } }} onPointerUp={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }} onPointerCancel={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }}>
               <div className={"creator-video-rail" + (feedPaused ? " is-paused" : "") + (visibleVideos.length < 2 ? " single-post" : "")}>
                 {visibleVideos.map(video => <article className="creator-video-card" key={video.id}>
                   <div className="creator-video-player">
-                    {video.playbackUrl && activePlaybackId === video.id ? <video controls autoPlay playsInline preload="none" src={video.playbackUrl} /> : <button className="creator-video-lazy-play" onClick={() => void playCreatorVideo(video)} disabled={loadingPlaybackId === video.id}><Play size={24} />{loadingPlaybackId === video.id ? "Loading…" : "Play video"}</button>}
+                    {video.playbackUrl && activePlaybackId === video.id ? <video controls autoPlay playsInline preload="none" src={video.playbackUrl} /> : <button className="creator-video-lazy-play" onClick={() => void playCreatorVideo(video)} disabled={loadingPlaybackId === video.id}>{video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" /> }<span><Play size={24} />{loadingPlaybackId === video.id ? "Loading…" : "Play video"}</span></button>}
                     <button className="creator-expand-video" onClick={async () => { const playbackUrl = video.playbackUrl && activePlaybackId === video.id ? video.playbackUrl : await playCreatorVideo(video); if (playbackUrl) setExpandedVideo({ ...video, playbackUrl }); }} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button>
                   </div>
                   <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? "…"}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
