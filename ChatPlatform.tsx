@@ -97,6 +97,61 @@ function messageTime(value: string) {
   return dayLabel(value) + " · " + timeLabel(value);
 }
 
+type ChatCacheRecord = { key: string; value: any; saved_at: number };
+
+function openChatCache(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("Offline chat storage is unavailable."));
+      return;
+    }
+    const request = indexedDB.open("lumen-play-chat-cache-v1", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("records")) request.result.createObjectStore("records", { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Offline chat storage could not be opened."));
+  });
+}
+
+async function readChatCache<T>(key: string): Promise<T | null> {
+  try {
+    const db = await openChatCache();
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction("records", "readonly").objectStore("records").get(key);
+      request.onsuccess = () => {
+        db.close();
+        resolve((request.result as ChatCacheRecord | undefined)?.value ?? null);
+      };
+      request.onerror = () => {
+        db.close();
+        reject(request.error);
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function writeChatCache(key: string, value: any): Promise<void> {
+  try {
+    const db = await openChatCache();
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction("records", "readwrite").objectStore("records").put({ key, value, saved_at: Date.now() } satisfies ChatCacheRecord);
+      request.onsuccess = () => {
+        db.close();
+        resolve();
+      };
+      request.onerror = () => {
+        db.close();
+        reject(request.error);
+      };
+    });
+  } catch {
+    return;
+  }
+}
+
 async function resolveMessageAttachments(rows: ChatMessage[]) {
   return Promise.all(rows.map(async message => {
     if (!message.attachment_path) return message;
@@ -187,6 +242,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       return;
     }
     shownNotificationIdsRef.current.clear();
+    void readChatCache<ConversationItem[]>("conversations:" + user.id).then(cached => {
+      if (cached) setConversations(cached);
+    });
     loadMyProfile();
     loadConversations();
   }, [user?.id]);
@@ -257,6 +315,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     }).filter((item: ConversationItem) => !item.historyDeletedAt);
     items.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
     setConversations(items);
+    void writeChatCache("conversations:" + user.id, items);
     const nextNotifications = items.flatMap(item => {
       const unread = unreadByConversation.get(item.conversation.id) || [];
       if (!unread.length) return [];
@@ -315,6 +374,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       state = { ...state, last_read_at: readAt };
     }
+    const cacheKey = "messages:" + user.id + ":" + conversationId;
+    const cachedMessages = await readChatCache<ChatMessage[]>(cacheKey);
+    if (cachedMessages?.length) {
+      setActiveConversation(conversation);
+      setActivePartner(partner);
+      setMessages(cachedMessages);
+      setOlderAvailable(cachedMessages.length >= 40);
+      shouldScrollToLatestRef.current = true;
+    }
     let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
     if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
     const { data: rows, error: messageError } = await query;
@@ -325,6 +393,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setActivePartner(partner);
     setShowChatHistory(false);
     setMessages(loaded);
+    void writeChatCache(cacheKey, loaded);
     setOlderAvailable(loaded.length === 40);
     setNotifications(current => current.filter(item => item.conversationId !== conversationId));
     setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
@@ -482,7 +551,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     } else if (data) {
       const [resolved] = await resolveMessageAttachments([data]);
       shouldScrollToLatestRef.current = true;
-      setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
+      setMessages(current => {
+        const next = current.some(item => item.id === resolved.id) ? current : [...current, resolved];
+        if (user?.id && activeConversationRef.current?.id === resolved.conversation_id) void writeChatCache("messages:" + user.id + ":" + resolved.conversation_id, next);
+        return next;
+      });
       setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: resolved } : item));
       setDraft("");
       setSelectedFile(null);
@@ -587,7 +660,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (state.data?.cleared_at) query = query.gt("created_at", state.data.cleared_at);
     const { data } = await query;
     const older = await resolveMessageAttachments((data || []).reverse());
-    setMessages(current => [...older, ...current]);
+    setMessages(current => {
+      const merged = [...older, ...current];
+      void writeChatCache("messages:" + user.id + ":" + activeConversation.id, merged);
+      return merged;
+    });
     setOlderAvailable(older.length === 40);
   }
 
@@ -915,7 +992,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         const incoming = payload.new as ChatMessage;
         void resolveMessageAttachments([incoming]).then(([resolved]) => {
           shouldScrollToLatestRef.current = true;
-          setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
+          setMessages(current => {
+        const next = current.some(item => item.id === resolved.id) ? current : [...current, resolved];
+        void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next);
+        return next;
+      });
         });
       })
       .on("postgres_changes", {
