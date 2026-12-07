@@ -153,11 +153,15 @@ async function writeChatCache(key: string, value: any): Promise<void> {
 }
 
 async function resolveMessageAttachments(rows: ChatMessage[]) {
-  return Promise.all(rows.map(async message => {
+  const paths = rows.filter(message => message.attachment_path).map(message => message.attachment_path as string);
+  if (!paths.length) return rows;
+  const { data, error } = await supabase.storage.from("chat-attachments").createSignedUrls(paths, 3600);
+  let attachmentIndex = 0;
+  return rows.map(message => {
     if (!message.attachment_path) return message;
-    const { data } = await supabase.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600);
-    return { ...message, attachment_url: data?.signedUrl || "" };
-  }));
+    const signed = data?.[attachmentIndex++];
+    return { ...message, attachment_url: error ? "" : signed?.signedUrl || "" };
+  });
 }
 
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
