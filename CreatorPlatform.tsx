@@ -520,13 +520,10 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       setMessage(error?.message || "This shared post is unavailable or is no longer public.");
       return;
     }
-    const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUrl(data.storage_path, 3600);
-    if (signedError || !signed?.signedUrl) {
-      setMessage(signedError?.message || "This video could not be opened.");
-      return;
-    }
     setActiveCreator(data.profiles as Creator);
-    setVideos([{ ...data, playbackUrl: signed.signedUrl, likes: 0, liked: false } as CreatorVideo]);
+    setVideos([{ ...data, playbackUrl: "", likes: 0, liked: false } as CreatorVideo]);
+    setShowAllVideos(false);
+    setActivePlaybackId(null);
     setMode("feed");
     setMessage("Shared Lumen Play post");
   }
