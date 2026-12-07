@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
@@ -107,7 +107,7 @@ function renderMessageBody(body: string) {
     try {
       const parsed = new URL(href);
       if (!["http:", "https:"].includes(parsed.protocol)) return part;
-      return <React.Fragment key={index}><a href={parsed.href} target="_blank" rel="noopener noreferrer">{address}</a>{trailing}</React.Fragment>;
+      return <Fragment key={index}><a href={parsed.href} target="_blank" rel="noopener noreferrer">{address}</a>{trailing}</Fragment>;
     } catch {
       return part;
     }
