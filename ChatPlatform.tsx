@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
   Clock3, Download, Eraser, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
-  Send, ShieldCheck, Trash2, UserRound, Video, VideoOff, X
+  Send, ShieldCheck, Square, Trash2, UserRound, Video, VideoOff, X
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
@@ -123,6 +123,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [draft, setDraft] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const audioRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioLimitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -382,6 +387,68 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setSearchResults(data || []);
     setSearching(false);
   }
+
+  async function startAudioRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setNotice("Audio recording is not supported by this browser.");
+      return;
+    }
+    if (!activeConversation || !user?.id || sending || selectedFile) return;
+    try {
+      setNotice("");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioStreamRef.current = stream;
+      const mimeType = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = event => {
+        if (event.data.size) audioChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach(track => track.stop());
+        audioStreamRef.current = null;
+        audioRecorderRef.current = null;
+        setIsRecordingAudio(false);
+        setNotice("Audio recording stopped because of a recording error.");
+      };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || "audio/webm";
+        const extension = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
+        const blob = new Blob(audioChunksRef.current, { type });
+        if (blob.size) setSelectedFile(new File([blob], "Lumen-voice-message-" + Date.now() + "." + extension, { type }));
+        audioChunksRef.current = [];
+        stream.getTracks().forEach(track => track.stop());
+        audioStreamRef.current = null;
+        audioRecorderRef.current = null;
+        setIsRecordingAudio(false);
+      };
+      audioRecorderRef.current = recorder;
+      recorder.start(1000);
+      setIsRecordingAudio(true);
+      audioLimitRef.current = setTimeout(() => {
+        if (audioRecorderRef.current?.state === "recording") audioRecorderRef.current.stop();
+      }, 180000);
+    } catch (error) {
+      audioStreamRef.current?.getTracks().forEach(track => track.stop());
+      audioStreamRef.current = null;
+      setIsRecordingAudio(false);
+      setNotice(error instanceof Error && error.name === "NotAllowedError" ? "Allow microphone access to record a voice message." : "Could not start audio recording. Please try again.");
+    }
+  }
+
+  function stopAudioRecording() {
+    if (audioLimitRef.current) clearTimeout(audioLimitRef.current);
+    audioLimitRef.current = null;
+    if (audioRecorderRef.current?.state === "recording") audioRecorderRef.current.stop();
+  }
+
+  useEffect(() => {
+    return () => {
+      if (audioLimitRef.current) clearTimeout(audioLimitRef.current);
+      if (audioRecorderRef.current?.state === "recording") audioRecorderRef.current.stop();
+      audioStreamRef.current?.getTracks().forEach(track => track.stop());
+    };
+  }, []);
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -944,16 +1011,17 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
                   return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
-                    <div className="chat-message-bubble">{message.body && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    <div className="chat-message-bubble">{message.body && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
                 <div ref={latestMessageRef} className="chat-latest-message-anchor" />
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
-                <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
-                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message..." onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile) void sendMessage(event as any); } }} />
-                <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending} aria-label="Send message"><Send size={17} /></button>
+                <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
+                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile) void sendMessage(event as any); } }} />
+                <button type="button" className={"chat-record-button" + (isRecordingAudio ? " recording" : "")} onClick={isRecordingAudio ? stopAudioRecording : startAudioRecording} disabled={sending || (!isRecordingAudio && !!selectedFile)} aria-label={isRecordingAudio ? "Stop recording" : "Record voice message"} title={isRecordingAudio ? "Stop recording" : "Record voice message"}>{isRecordingAudio ? <Square size={15} /> : <Mic size={17} />}</button>
+                <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending || isRecordingAudio} aria-label="Send message"><Send size={17} /></button>
               </form>
               {selectedFile && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {selectedFile.name}</span><button type="button" onClick={() => setSelectedFile(null)}><X size={13} /></button></div>}
               <div className="chat-composer-hint">{uploadingAttachment ? "Uploading attachment..." : "Attach images, videos or files · Enter to send · Shift + Enter for a new line"}</div>
