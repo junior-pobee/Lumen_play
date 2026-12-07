@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
@@ -97,6 +97,23 @@ function messageTime(value: string) {
   return dayLabel(value) + " · " + timeLabel(value);
 }
 
+function renderMessageBody(body: string) {
+  const parts = body.split(/((?:https?:\/\/|www\.)[^\s<]+)/gi);
+  return parts.map((part, index) => {
+    if (!/^(?:https?:\/\/|www\.)/i.test(part)) return part;
+    const trailing = part.match(/[),.!?;:]+$/)?.[0] || "";
+    const address = trailing ? part.slice(0, -trailing.length) : part;
+    const href = /^www\./i.test(address) ? "https://" + address : address;
+    try {
+      const parsed = new URL(href);
+      if (!["http:", "https:"].includes(parsed.protocol)) return part;
+      return <Fragment key={index}><a href={parsed.href} target="_blank" rel="noopener noreferrer">{address}</a>{trailing}</Fragment>;
+    } catch {
+      return part;
+    }
+  });
+}
+
 type ChatCacheRecord = { key: string; value: any; saved_at: number };
 
 function openChatCache(): Promise<IDBDatabase> {
@@ -153,11 +170,15 @@ async function writeChatCache(key: string, value: any): Promise<void> {
 }
 
 async function resolveMessageAttachments(rows: ChatMessage[]) {
-  return Promise.all(rows.map(async message => {
+  const paths = rows.filter(message => message.attachment_path).map(message => message.attachment_path as string);
+  if (!paths.length) return rows;
+  const { data, error } = await supabase.storage.from("chat-attachments").createSignedUrls(paths, 3600);
+  let attachmentIndex = 0;
+  return rows.map(message => {
     if (!message.attachment_path) return message;
-    const { data } = await supabase.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600);
-    return { ...message, attachment_url: data?.signedUrl || "" };
-  }));
+    const signed = data?.[attachmentIndex++];
+    return { ...message, attachment_url: error ? "" : signed?.signedUrl || "" };
+  });
 }
 
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
@@ -1117,7 +1138,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
                   return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
-                    <div className="chat-message-bubble">{message.body && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    <div className="chat-message-bubble">{message.body && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}

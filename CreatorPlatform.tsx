@@ -543,18 +543,27 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       setMessage(error.message);
       return;
     }
-    const rows = await Promise.all((data || []).map(async (video: any) => {
-      const [{ count }, { data: like }] = await Promise.all([
-        supabase.from("video_likes").select("id", { count: "exact", head: true }).eq("video_id", video.id),
-        user ? supabase.from("video_likes").select("id").eq("video_id", video.id).eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null })
-      ]);
-      return { ...video, playbackUrl: "", likes: count || 0, liked: !!like };
-    }));
+    const videoRows = data || [];
+    const statsResult = videoRows.length
+      ? await supabase.rpc("get_video_feed_stats", { p_video_ids: videoRows.map((video: any) => video.id) })
+      : { data: [], error: null };
+    if (statsResult.error) {
+      setMessage(statsResult.error.message);
+      return;
+    }
+    const stats = new Map((statsResult.data || []).map((item: any) => [item.video_id, item]));
+    const rows = videoRows.map((video: any) => {
+      const item = stats.get(video.id) as { like_count?: number; liked_by_user?: boolean; comment_count?: number } | undefined;
+      return { ...video, playbackUrl: "", likes: Number(item?.like_count || 0), liked: !!item?.liked_by_user };
+    });
     setVideos(rows);
     setShowAllVideos(false);
     setActivePlaybackId(null);
     setComments({});
-    setCommentCounts({});
+    setCommentCounts(Object.fromEntries(videoRows.map((video: any) => {
+      const item = stats.get(video.id) as { comment_count?: number } | undefined;
+      return [video.id, Number(item?.comment_count || 0)];
+    })));
     setOpenComments({});
   }
 
