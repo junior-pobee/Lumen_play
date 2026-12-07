@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, Trash2 } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
@@ -306,6 +306,21 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
     return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const channel = supabase.channel("creator-video-deletions")
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "videos" }, payload => {
+        const deletedId = String((payload.old as { id?: string })?.id || "");
+        if (!deletedId) return;
+        setVideos(current => current.filter(video => video.id !== deletedId));
+        setExpandedVideo(current => current?.id === deletedId ? null : current);
+        setComments(current => { const next = { ...current }; delete next[deletedId]; return next; });
+        setCommentCounts(current => { const next = { ...current }; delete next[deletedId]; return next; });
+        setOpenComments(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(deletedId + ":"))));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
   }, []);
 
   useEffect(() => {
@@ -734,6 +749,29 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     }
   }
 
+  async function deletePost(video: CreatorVideo) {
+    if (!user || video.user_id !== user.id || busy) return;
+    const confirmed = window.confirm("Delete this post permanently? It will disappear for everyone.");
+    if (!confirmed) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.from("videos").delete().eq("id", video.id).eq("user_id", user.id);
+      if (error) throw error;
+      setVideos(current => current.filter(item => item.id !== video.id));
+      setExpandedVideo(current => current?.id === video.id ? null : current);
+      setComments(current => { const next = { ...current }; delete next[video.id]; return next; });
+      setCommentCounts(current => { const next = { ...current }; delete next[video.id]; return next; });
+      setOpenComments(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(video.id + ":"))));
+      const { error: storageError } = await supabase.storage.from(bucket).remove([video.storage_path]);
+      setMessage(storageError ? "The post was deleted for everyone. Its video file could not be removed from storage." : "Your post has been deleted for everyone.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The post could not be deleted.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function addComment(videoId: string) {
     if (!user) {
       setMessage("Sign in to comment.");
@@ -936,7 +974,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div ref={feedViewportRef} className="creator-video-viewport" onMouseEnter={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onMouseLeave={event => scheduleFeedResume(event.currentTarget)} onFocusCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onBlurCapture={event => scheduleFeedResume(event.currentTarget)} onInputCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchStart={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchEnd={event => scheduleFeedResume(event.currentTarget)} onPointerDown={event => { if (event.pointerType !== "mouse" || (event.target as HTMLElement).closest("button,video,input,a")) return; (event.currentTarget as HTMLDivElement).dataset.dragging = "1"; (event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId); (event.currentTarget as HTMLDivElement).dataset.dragStartX = String(event.clientX); (event.currentTarget as HTMLDivElement).dataset.dragStartScroll = String(event.currentTarget.scrollLeft); }} onPointerMove={event => { const viewport = event.currentTarget; if (viewport.dataset.dragging !== "1") return; const distance = event.clientX - Number(viewport.dataset.dragStartX || 0); if (Math.abs(distance) > 3) { viewport.scrollLeft = Number(viewport.dataset.dragStartScroll || 0) - distance; if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); } }} onPointerUp={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }} onPointerCancel={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }}><div className={"creator-video-rail" + (feedPaused ? " is-paused" : "") + (visibleVideos.length < 2 ? " single-post" : "")}>{(visibleVideos.length > 1 ? [0, 1] : [0]).map(copyIndex => <div className="creator-video-set" key={copyIndex}>{visibleVideos.map(video => <article className="creator-video-card" key={video.id + "-" + copyIndex} data-feed-copy={copyIndex}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}<button className="creator-expand-video" onClick={() => setExpandedVideo(video)} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button></div>
-            <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id + ":" + copyIndex)} aria-expanded={!!openComments[video.id + ":" + copyIndex]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+            <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id + ":" + copyIndex)} aria-expanded={!!openComments[video.id + ":" + copyIndex]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               {openComments[video.id + ":" + copyIndex] && <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onFocus={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onChange={event => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); setCommentDrafts(current => ({ ...current, [video.id]: event.target.value })); }} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>}
