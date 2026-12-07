@@ -895,18 +895,19 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     }
   }
 
-  async function playCreatorVideo(video: CreatorVideo) {
+  async function playCreatorVideo(video: CreatorVideo): Promise<string> {
     if (activePlaybackId === video.id && video.playbackUrl) return;
     setLoadingPlaybackId(video.id);
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 3600);
     if (error || !data?.signedUrl) {
       setMessage(error?.message || "This video could not be opened.");
       setLoadingPlaybackId(null);
-      return;
+      return "";
     }
     setVideos(current => current.map(item => item.id === video.id ? { ...item, playbackUrl: data.signedUrl } : item));
     setActivePlaybackId(video.id);
     setLoadingPlaybackId(null);
+    return data.signedUrl;
   }
 
   const visibleVideos = useMemo(() => activeCreator ? videos.filter(video => video.user_id === activeCreator.id) : videos, [videos, activeCreator]);
@@ -994,7 +995,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
                 {visibleVideos.map(video => <article className="creator-video-card" key={video.id}>
                   <div className="creator-video-player">
                     {video.playbackUrl && activePlaybackId === video.id ? <video controls autoPlay playsInline preload="none" src={video.playbackUrl} /> : <button className="creator-video-lazy-play" onClick={() => void playCreatorVideo(video)} disabled={loadingPlaybackId === video.id}><Play size={24} />{loadingPlaybackId === video.id ? "Loading…" : "Play video"}</button>}
-                    <button className="creator-expand-video" onClick={() => { if (video.playbackUrl && activePlaybackId === video.id) setExpandedVideo(video); else void playCreatorVideo(video).then(() => setExpandedVideo({ ...video, playbackUrl: "" })); }} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button>
+                    <button className="creator-expand-video" onClick={async () => { const playbackUrl = video.playbackUrl && activePlaybackId === video.id ? video.playbackUrl : await playCreatorVideo(video); if (playbackUrl) setExpandedVideo({ ...video, playbackUrl }); }} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button>
                   </div>
                   <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? "…"}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
                     {openComments[video.id] && <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
