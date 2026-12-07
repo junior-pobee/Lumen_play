@@ -230,7 +230,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   }, []);
 
   useEffect(() => {
-    if (mode !== "feed" || !feedViewportRef.current) return;
+    if (mode !== "feed" || !showAllVideos || !feedViewportRef.current) return;
     const viewport = feedViewportRef.current;
     const updateTiming = () => {
       const parentWidth = viewport.parentElement?.clientWidth || viewport.clientWidth;
@@ -253,10 +253,10 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     const observer = new ResizeObserver(updateTiming);
     if (viewport.parentElement) observer.observe(viewport.parentElement);
     return () => observer.disconnect();
-  }, [mode, activeCreator?.id, videos]);
+  }, [mode, showAllVideos, activeCreator?.id, videos]);
 
   useEffect(() => {
-    if (mode !== "feed" || feedPaused || !feedViewportRef.current) return;
+    if (mode !== "feed" || !showAllVideos || feedPaused || !feedViewportRef.current) return;
     const postCount = activeCreator ? videos.filter(video => video.user_id === activeCreator.id).length : videos.length;
     if (postCount < 2) return;
     const viewport = feedViewportRef.current;
@@ -278,9 +278,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
         return;
       }
       if (previousTime) {
-        const sets = viewport.querySelectorAll<HTMLElement>(".creator-video-set");
-        const secondSet = sets[1];
-        const cycleEnd = secondSet ? secondSet.offsetLeft + secondSet.offsetWidth : 0;
+        const cycleEnd = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
         if (cycleEnd > 0) {
           viewport.scrollLeft += speed * Math.min((time - previousTime) / 1000, 0.05);
           if (viewport.scrollLeft >= cycleEnd) {
@@ -294,11 +292,11 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     };
     frame = window.requestAnimationFrame(move);
     return () => window.cancelAnimationFrame(frame);
-  }, [mode, feedPaused, videos, activeCreator?.id]);
+  }, [mode, showAllVideos, feedPaused, videos, activeCreator?.id]);
 
   useEffect(() => {
     const viewport = feedViewportRef.current;
-    if (mode !== "feed" || !viewport) return;
+    if (mode !== "feed" || !showAllVideos || !viewport) return;
     const handleWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
         event.preventDefault();
@@ -309,7 +307,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     };
     viewport.addEventListener("wheel", handleWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", handleWheel);
-  }, [mode]);
+  }, [mode, showAllVideos]);
 
 
   useEffect(() => {
