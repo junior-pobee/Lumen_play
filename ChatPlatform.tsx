@@ -202,6 +202,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const outboundChannelRef = useRef<any>(null);
   const outboundTargetRef = useRef("");
   const activeConversationRef = useRef<ConversationRow | null>(null);
+  const conversationsRef = useRef<ConversationItem[]>(conversations);
+  conversationsRef.current = conversations;
   const partnerRef = useRef<ChatUser | null>(null);
   const latestMessageRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToLatestRef = useRef(false);
@@ -942,7 +944,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const currentConversation = activeConversationRef.current;
       if (currentConversation?.id === incoming.conversation_id) {
         const readAt = new Date().toISOString();
-        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
         setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: readAt, unreadCount: 0 } : item));
         setNotifications(current => current.filter(item => item.conversationId !== incoming.conversation_id));
         setPopupQueue(current => current.filter(item => item.conversationId !== incoming.conversation_id));
@@ -960,7 +961,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       });
       if (!found) void loadConversations();
       else {
-        const known = conversations.find(item => item.conversation.id === incoming.conversation_id);
+        const known = conversationsRef.current.find(item => item.conversation.id === incoming.conversation_id);
         if (known) {
           const notification = { conversationId: incoming.conversation_id, partner: known.partner, message: incoming, count: (known.unreadCount || 0) + 1 };
           setNotifications(current => [notification, ...current.filter(item => item.conversationId !== incoming.conversation_id)]);
