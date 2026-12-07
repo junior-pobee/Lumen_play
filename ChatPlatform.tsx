@@ -483,9 +483,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const [resolved] = await resolveMessageAttachments([data]);
       shouldScrollToLatestRef.current = true;
       setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
+      setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: resolved } : item));
       setDraft("");
       setSelectedFile(null);
-      void loadConversations();
     }
     setSending(false);
     setUploadingAttachment(false);
@@ -503,7 +503,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (error && error.code !== "23505") setNotice(error.message);
     }
     setMessages(current => current.filter(item => item.id !== message.id));
-    void loadConversations();
+    setConversations(current => current.map(item => item.conversation.id === message.conversation_id && item.preview?.id === message.id ? { ...item, preview: undefined } : item));
   }
 
   async function clearConversation() {
@@ -862,12 +862,37 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, payload => {
       const incoming = payload.new as ChatMessage;
       if (incoming.sender_id === user.id) return;
-      if (active && activeConversationRef.current?.id === incoming.conversation_id) {
+      const currentConversation = activeConversationRef.current;
+      if (currentConversation?.id === incoming.conversation_id) {
         const readAt = new Date().toISOString();
-        void supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id).then(() => void loadConversations());
+        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+        setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: readAt, unreadCount: 0 } : item));
+        setNotifications(current => current.filter(item => item.conversationId !== incoming.conversation_id));
+        setPopupQueue(current => current.filter(item => item.conversationId !== incoming.conversation_id));
+        void supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id);
         return;
       }
-      void loadConversations();
+      let found = false;
+      setConversations(current => {
+        const next = current.map(item => {
+          if (item.conversation.id !== incoming.conversation_id) return item;
+          found = true;
+          return { ...item, preview: incoming, unreadCount: (item.unreadCount || 0) + 1 };
+        });
+        return next.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
+      });
+      if (!found) void loadConversations();
+      else {
+        const known = conversations.find(item => item.conversation.id === incoming.conversation_id);
+        if (known) {
+          const notification = { conversationId: incoming.conversation_id, partner: known.partner, message: incoming, count: (known.unreadCount || 0) + 1 };
+          setNotifications(current => [notification, ...current.filter(item => item.conversationId !== incoming.conversation_id)]);
+          if (!shownNotificationIdsRef.current.has(incoming.id)) {
+            shownNotificationIdsRef.current.add(incoming.id);
+            setPopupQueue(current => [...current, notification]);
+          }
+        }
+      }
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user?.id, active, loadConversations]);
@@ -892,7 +917,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           shouldScrollToLatestRef.current = true;
           setMessages(current => current.some(item => item.id === resolved.id) ? current : [...current, resolved]);
         });
-        void loadConversations();
       })
       .on("postgres_changes", {
         event: "DELETE",
@@ -902,7 +926,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       }, payload => {
         const removed = payload.old as ChatMessage;
         setMessages(current => current.filter(item => item.id !== removed.id));
-        void loadConversations();
+        setConversations(current => current.map(item => item.conversation.id === removed.conversation_id && item.preview?.id === removed.id ? { ...item, preview: undefined } : item));
       })
       .subscribe();
     return () => {
