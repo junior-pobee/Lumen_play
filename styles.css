@@ -603,3 +603,7 @@ body{font-size:16px}
 .creator-announcement-card p{color:#58677d;font-size:13px;line-height:1.75;white-space:pre-wrap}
 .creator-announcement-card small{display:block;margin:15px 0;color:#8a96a8;font-size:10px}
 .creator-announcement-card>button{width:100%;justify-self:stretch}
+
+.creator-video-lazy-play{position:relative;overflow:hidden}
+.creator-video-lazy-play>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88}
+.creator-video-lazy-play>span{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px;border-radius:12px;background:#101827a8}
