@@ -585,7 +585,7 @@ body{font-size:16px}
 .creator-video-lazy-play svg{width:48px;height:48px;padding:15px;border-radius:50%;background:#ffffff20}
 .creator-video-lazy-play:disabled{opacity:.7}
 .creator-feed-video-section .creator-video-viewport{overflow-x:auto!important;scrollbar-width:thin}
-.creator-feed-video-section .creator-video-rail{width:max-content!important;animation:none!important;transform:none!important}
+.creator-feed-video-section .creator-video-rail{width:max-content!important;padding-right:100vw!important;animation:none!important;transform:none!important}
 .creator-feed-video-section .creator-video-card{flex:0 0 var(--creator-card-width,320px)!important}
 
 .creator-admin-announcements{display:grid;gap:12px;margin:20px 0;padding:18px;border:1px solid #d7e1ef;border-radius:16px;background:#f8fbff}
