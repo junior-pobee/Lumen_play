@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, Trash2 } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, Trash2, ShieldCheck, BadgeCheck } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
@@ -171,7 +171,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [followList, setFollowList] = useState<Creator[]>([]);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
-  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads">(initialMode);
+  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "admin">(initialMode);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -203,6 +203,10 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [announcementBusy, setAnnouncementBusy] = useState(false);
   const [announcementPopup, setAnnouncementPopup] = useState<{ id: string; title: string; body: string; created_at: string } | null>(null);
   const [announcementNotice, setAnnouncementNotice] = useState("");
+  const [phoneLockOpen, setPhoneLockOpen] = useState(false);
+  const [phoneLock, setPhoneLock] = useState("");
+  const [phoneLockError, setPhoneLockError] = useState("");
+  const [phoneLockBusy, setPhoneLockBusy] = useState(false);
   const [feedPaused, setFeedPaused] = useState(false);
   const [feedTiming, setFeedTiming] = useState({ duration: 26, interval: 6.2 });
   const [profileActionCreator, setProfileActionCreator] = useState<Creator | null>(null);
@@ -337,22 +341,39 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     };
   }, [user?.id]);
 
-  async function publishOfficialAnnouncement(event: FormEvent) {
+  function requestAnnouncementVerification(event: FormEvent) {
     event.preventDefault();
-    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com") return;
-    const cleanTitle = announcementTitle.trim();
-    const cleanBody = announcementBody.trim();
-    if (!cleanTitle || !cleanBody || announcementBusy) return;
-    setAnnouncementBusy(true);
-    setAnnouncementNotice("");
-    const { error } = await supabase.from("official_announcements").insert({ title: cleanTitle, body: cleanBody, created_by: user.id });
-    if (error) setAnnouncementNotice(error.message);
-    else {
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !announcementTitle.trim() || !announcementBody.trim() || announcementBusy) return;
+    setPhoneLock("");
+    setPhoneLockError("");
+    setPhoneLockOpen(true);
+  }
+
+  async function confirmAnnouncementPublish(event: FormEvent) {
+    event.preventDefault();
+    if (!user?.email || user.email.toLowerCase() !== "emmanuelpobee112@gmail.com" || !phoneLock || phoneLockBusy) return;
+    setPhoneLockBusy(true);
+    setPhoneLockError("");
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: phoneLock });
+      if (authError || data.user?.id !== user.id) throw new Error("Phone Lock verification failed. Check the value and try again.");
+      const cleanTitle = announcementTitle.trim();
+      const cleanBody = announcementBody.trim();
+      if (!cleanTitle || !cleanBody) throw new Error("Add an announcement title and message first.");
+      setAnnouncementBusy(true);
+      const { error } = await supabase.from("official_announcements").insert({ title: cleanTitle, body: cleanBody, created_by: user.id });
+      if (error) throw error;
       setAnnouncementTitle("");
       setAnnouncementBody("");
       setAnnouncementNotice("Official announcement published.");
+      setPhoneLockOpen(false);
+      setPhoneLock("");
+    } catch (error) {
+      setPhoneLockError(error instanceof Error ? error.message : "Phone Lock verification failed.");
+    } finally {
+      setAnnouncementBusy(false);
+      setPhoneLockBusy(false);
     }
-    setAnnouncementBusy(false);
   }
 
   function closeAnnouncementPopup() {
@@ -1021,27 +1042,29 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
+        {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button className={mode === "admin" ? "selected" : ""} onClick={() => setMode("admin")}><ShieldCheck size={15} /> Admin</button>}
       </div>
       </>}
       {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(person); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{person.avatar_path ? <img draggable={false} src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
-      {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
-        <div><span className="eyebrow">LUMEN PLAY ADMINISTRATOR</span><h2>Official announcements</h2><p>Publish an update that appears as a popup for signed-in Lumen Play users.</p></div>
-        <form onSubmit={publishOfficialAnnouncement}>
+      {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
+        <div className="creator-admin-heading"><span className="lumen-verified-badge"><span>LP</span><BadgeCheck size={14} /> VERIFIED</span><span className="eyebrow">LUMEN PLAY ADMINISTRATOR</span><h2>Official announcements</h2><p>Publish an update that appears for signed-in Lumen Play users.</p></div>
+        <form onSubmit={requestAnnouncementVerification}>
           <input value={announcementTitle} onChange={event => setAnnouncementTitle(event.target.value)} maxLength={120} placeholder="Announcement title" required />
           <textarea value={announcementBody} onChange={event => setAnnouncementBody(event.target.value)} maxLength={3000} placeholder="Write your official update…" required />
           <button type="submit" disabled={announcementBusy}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
         </form>
         {announcementNotice && <small>{announcementNotice}</small>}
       </section>}
-      {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><span className="eyebrow">OFFICIAL LUMEN PLAY UPDATE</span><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
+      {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><BadgeCheck size={13} /> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
+      {phoneLockOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="phone-lock-title"><form className="phone-lock-card" onSubmit={confirmAnnouncementPublish}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ADMIN SECURITY CHECK</span><h2 id="phone-lock-title">Phone Lock</h2><p>Confirm your account access before publishing this official announcement.</p><label>Phone Lock<input type="password" autoComplete="current-password" value={phoneLock} onChange={event => setPhoneLock(event.target.value)} placeholder="Enter Phone Lock" required /></label>{phoneLockError && <small className="phone-lock-error">{phoneLockError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setPhoneLockOpen(false); setPhoneLock(""); setPhoneLockError(""); }}>Cancel</button><button type="submit" disabled={phoneLockBusy || !phoneLock}>{phoneLockBusy ? "Verifying…" : "Verify and publish"}</button></div></form></div>, document.body)}
       {mode === "downloads" ? (
         <div className="offline-library">
           <div className="creator-feed-heading"><h2>Offline library</h2><span>{offlineVideos.length} saved</span></div>
           {offlineUrl && <div className="offline-player"><div><b>{offlineTitle}</b><button onClick={() => { URL.revokeObjectURL(offlineUrl); setOfflineUrl(""); setOfflineTitle(""); }}><X size={15} /> Close</button></div><video controls autoPlay src={offlineUrl} /></div>}
           {offlineVideos.length ? <div className="offline-list">{offlineVideos.map(video => <article key={video.id} className="offline-item"><div><b>{video.title}</b><small>@{video.creator} · {formatSize(video.blob.size)}</small></div><button onClick={() => playOffline(video)}><Play size={14} /> Play</button><button onClick={() => deleteOffline(video.id)}><X size={14} /> Remove</button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Download size={24} /></div><h3>No offline videos yet</h3><p>Open a creator video and choose Download when the creator allows it. Saved videos remain available on this device.</p></div>}
         </div>
-      ) : !user && (mode === "upload" || mode === "profile") ? (
+      ) : mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" ? null : !user && (mode === "upload" || mode === "profile") ? (
         <div className="creator-auth-layout">
           <div className="creator-pitch"><Users size={28} /><h2>Your channel starts here.</h2><p>Create a Lumen Play account to publish videos, follow creators, like, comment and share your work.</p></div>
           <form className="creator-auth-card" onSubmit={submitAuth}>
@@ -1068,7 +1091,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div className="creator-feed-video-section">
-            <div className="creator-feed-video-toggle"><button className="primary-button" onClick={() => void toggleCreatorVideoRail()}>{showAllVideos ? "Hide Videos" : "See All Videos"} <span>{visibleVideos.length}</span></button></div>
+            <div className="creator-feed-video-toggle"><button className="primary-button creator-see-all-button" onClick={() => void toggleCreatorVideoRail()}><span className="creator-see-all-label">{showAllVideos ? "Hide Videos" : "See All Videos"}</span><span className="creator-see-all-count">{visibleVideos.length}</span><span className="creator-see-all-arrow">→</span></button></div>
             {showAllVideos && <div ref={feedViewportRef} className="creator-video-viewport" onMouseEnter={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onMouseLeave={event => scheduleFeedResume(event.currentTarget)} onFocusCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onBlurCapture={event => scheduleFeedResume(event.currentTarget)} onInputCapture={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchStart={() => { if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); }} onTouchEnd={event => scheduleFeedResume(event.currentTarget)} onPointerDown={event => { if (event.pointerType !== "mouse" || (event.target as HTMLElement).closest("button,video,input,a")) return; (event.currentTarget as HTMLDivElement).dataset.dragging = "1"; (event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId); (event.currentTarget as HTMLDivElement).dataset.dragStartX = String(event.clientX); (event.currentTarget as HTMLDivElement).dataset.dragStartScroll = String(event.currentTarget.scrollLeft); }} onPointerMove={event => { const viewport = event.currentTarget; if (viewport.dataset.dragging !== "1") return; const distance = event.clientX - Number(viewport.dataset.dragStartX || 0); if (Math.abs(distance) > 3) { viewport.scrollLeft = Number(viewport.dataset.dragStartScroll || 0) - distance; if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current); setFeedPaused(true); } }} onPointerUp={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }} onPointerCancel={event => { delete event.currentTarget.dataset.dragging; scheduleFeedResume(event.currentTarget); }}>
               <div className={"creator-video-rail" + (feedPaused ? " is-paused" : "") + (visibleVideos.length < 2 ? " single-post" : "")}>
                 {visibleVideos.map(video => <article className="creator-video-card" key={video.id}>
