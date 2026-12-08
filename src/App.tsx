@@ -263,7 +263,7 @@ function App() {
           </div>
         </header>
 
-        <div className="content-wrap">
+        <div className={"content-wrap " + (section === "Chat" ? "chat-content-wrap" : "")}>
           {selected ? (
             <section className="watch-view">
               <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to {section.toLowerCase()}</button>
