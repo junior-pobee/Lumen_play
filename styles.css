@@ -788,3 +788,5 @@ body{font-size:16px}
   .lumen-sticker-row button{width:40px;height:40px}
   .creator-upload-card{padding:11px}
 }
+
+.creator-publish-status{display:flex;align-items:center;gap:13px;width:100%;box-sizing:border-box;padding:14px 15px;border:1px solid #d9e4f4;border-radius:12px;background:linear-gradient(120deg,#f4f8ff,#faf9ff);color:#243b5b}.creator-publish-spinner{flex:0 0 23px;width:23px;height:23px;border:3px solid #d5e1f2;border-top-color:#3569b8;border-right-color:#7964ce;border-radius:50%;animation:creatorPublishSpin .8s linear infinite}.creator-publish-copy{display:grid;gap:5px;min-width:0;flex:1}.creator-publish-copy b{font-size:12px;line-height:1.4}.creator-publish-copy small{color:#64748b;font-size:10px;line-height:1.5}.creator-publish-copy .upload-progress{margin-top:4px;width:100%}@keyframes creatorPublishSpin{to{transform:rotate(360deg)}}@media(max-width:480px){.creator-publish-status{padding:12px;gap:10px}.creator-publish-copy b{font-size:11px}.creator-publish-copy small{font-size:9px}}
