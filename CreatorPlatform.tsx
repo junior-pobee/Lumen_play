@@ -207,6 +207,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   const recorderChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+
+  const editorUrlRef = useRef("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setAppInstalled(standalone);
@@ -228,10 +233,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
       window.removeEventListener("appinstalled", handleInstalled);
     };
   }, []);
-  const editorUrlRef = useRef("");
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, any[]>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
@@ -904,7 +905,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isChrome = /chrome|crios/i.test(navigator.userAgent) && !/edg|opr/i.test(navigator.userAgent);
     setMessage(isIOS
-      ? "To install Lumen Play on iPhone or iPad, tap Share in Safari, then choose Add to Home Screen.
+      ? "To install Lumen Play on iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen."
       : isChrome
         ? "To install Lumen Play, open your browser menu and choose Install app or Add to Home screen."
         : "To install Lumen Play, open this page in Chrome or your browser’s menu and choose Install app or Add to Home screen.");
