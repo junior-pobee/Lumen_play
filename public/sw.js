@@ -1,4 +1,4 @@
-const CACHE_NAME = "lumen-play-shell-v1";
+const CACHE_NAME = "lumen-play-shell-v2";
 const APP_ROOT = "/Lumen_play/";
 const BLOCKED_PATHS = ["/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/"];
 
@@ -43,16 +43,15 @@ self.addEventListener("fetch", event => {
 
   if (url.pathname.startsWith(APP_ROOT) && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
-      caches.match(request).then(cached => {
-        if (cached) return cached;
-        return fetch(request).then(response => {
+      fetch(request)
+        .then(response => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
           }
           return response;
-        });
-      })
+        })
+        .catch(() => caches.match(request))
     );
   }
 });
