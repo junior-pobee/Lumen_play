@@ -22,8 +22,14 @@
     <script type="module" src="/main.tsx"></script>
     <script>
       if ("serviceWorker" in navigator) {
+        let reloading = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (reloading) return;
+          reloading = true;
+          window.location.reload();
+        });
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("/Lumen_play/sw.js", { scope: "/Lumen_play/" }).catch(() => {});
+          navigator.serviceWorker.register("/Lumen_play/sw.js", { scope: "/Lumen_play/", updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
         });
       }
     </script>
