@@ -187,6 +187,22 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   const [description, setDescription] = useState("");
   const [downloadAllowed, setDownloadAllowed] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [studioCaption, setStudioCaption] = useState("");
+  const [studioText, setStudioText] = useState("");
+  const [studioSticker, setStudioSticker] = useState("✨");
+  const [studioFilter, setStudioFilter] = useState("none");
+  const [musicFile, setMusicFile] = useState<File | null>(null);
+  const [studioRendering, setStudioRendering] = useState(false);
+  const [studioError, setStudioError] = useState("");
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const editorVideoRef = useRef<HTMLVideoElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const editorUrlRef = useRef("");
   const [uploadProgress, setUploadProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -987,6 +1003,186 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
     }
   }
 
+  async function openCamera() {
+    setStudioError("");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setStudioError("Live recording is not supported in this browser. Try the latest Chrome browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true });
+      setCameraStream(stream);
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+        await cameraVideoRef.current.play();
+      }
+    } catch (error) {
+      setStudioError(error instanceof Error ? error.message : "Camera access was not granted. Check your browser permissions.");
+    }
+  }
+
+  function stopCamera() {
+    cameraStream?.getTracks().forEach(track => track.stop());
+    setCameraStream(null);
+    setRecording(false);
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    recordingTimerRef.current = null;
+  }
+
+  function startRecording() {
+    if (!cameraStream || recording) return;
+    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    const recorder = new MediaRecorder(cameraStream, mimeType ? { mimeType } : undefined);
+    recorderChunksRef.current = [];
+    recorder.ondataavailable = event => { if (event.data.size) recorderChunksRef.current.push(event.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(recorderChunksRef.current, { type: recorder.mimeType || "video/webm" });
+      const recorded = new File([blob], "lumen-play-recording-" + Date.now() + ".webm", { type: blob.type });
+      setFile(recorded);
+      setStudioCaption("");
+      setStudioText("");
+      setStudioError("");
+      stopCamera();
+    };
+    recorderRef.current = recorder;
+    recorder.start(500);
+    setRecording(true);
+    setRecordingSeconds(0);
+    recordingTimerRef.current = setInterval(() => setRecordingSeconds(value => {
+      if (value >= 179) {
+        recorderRef.current?.stop();
+        return 180;
+      }
+      return value + 1;
+    }), 1000);
+  }
+
+  function stopRecording() {
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  }
+
+  function clearStudioFile() {
+    setFile(null);
+    setMusicFile(null);
+    setStudioCaption("");
+    setStudioText("");
+    setStudioSticker("✨");
+    setStudioFilter("none");
+    if (editorUrlRef.current) URL.revokeObjectURL(editorUrlRef.current);
+    editorUrlRef.current = "";
+  }
+
+  async function renderStudioEdits(): Promise<File> {
+    const video = editorVideoRef.current;
+    if (!video || !file) throw new Error("Choose or record a video before editing.");
+    if (video.readyState < 2) await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("The video preview could not be loaded."));
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(video.videoWidth || 1280, 1920);
+    canvas.height = Math.min(video.videoHeight || 720, 1920);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Video editing is not available in this browser.");
+    const canvasStream = canvas.captureStream(30);
+    const sourceStream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
+    sourceStream?.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+    let musicElement: HTMLAudioElement | null = null;
+    let musicStream: MediaStream | null = null;
+    if (musicFile) {
+      musicElement = new Audio(URL.createObjectURL(musicFile));
+      musicElement.loop = true;
+      musicElement.volume = 0.65;
+      const capture = (musicElement as HTMLAudioElement & { captureStream?: () => MediaStream }).captureStream;
+      if (capture) {
+        musicStream = capture.call(musicElement);
+        musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+      }
+      await musicElement.play().catch(() => undefined);
+    }
+    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    const output = new MediaRecorder(canvasStream, mimeType ? { mimeType } : undefined);
+    const chunks: Blob[] = [];
+    output.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const finished = new Promise<Blob>((resolve, reject) => {
+      output.onerror = () => reject(new Error("The edited video could not be rendered."));
+      output.onstop = () => resolve(new Blob(chunks, { type: output.mimeType || "video/webm" }));
+    });
+    const drawFrame = () => {
+      if (video.paused || video.ended) return;
+      context.filter = studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none";
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      context.filter = "none";
+      const scale = canvas.width / 720;
+      if (studioSticker) {
+        context.font = Math.round(58 * scale) + "px sans-serif";
+        context.textAlign = "right";
+        context.fillText(studioSticker, canvas.width - 28 * scale, 72 * scale);
+      }
+      if (studioText.trim()) {
+        context.font = "bold " + Math.round(34 * scale) + "px sans-serif";
+        context.textAlign = "center";
+        context.lineWidth = 5 * scale;
+        context.strokeStyle = "#111827";
+        context.fillStyle = "#ffffff";
+        context.strokeText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
+        context.fillText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
+      }
+      if (studioCaption.trim()) {
+        context.font = "bold " + Math.round(29 * scale) + "px sans-serif";
+        context.textAlign = "center";
+        context.lineWidth = 6 * scale;
+        context.strokeStyle = "#111827";
+        context.fillStyle = "#ffffff";
+        context.strokeText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
+        context.fillText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
+      }
+      requestAnimationFrame(drawFrame);
+    };
+    setStudioRendering(true);
+    video.currentTime = 0;
+    await video.play();
+    output.start(500);
+    drawFrame();
+    await new Promise<void>(resolve => { video.onended = () => resolve(); });
+    if (output.state === "recording") output.stop();
+    const blob = await finished;
+    canvasStream.getTracks().forEach(track => track.stop());
+    sourceStream?.getTracks().forEach(track => track.stop());
+    musicStream?.getTracks().forEach(track => track.stop());
+    if (musicElement) {
+      musicElement.pause();
+      URL.revokeObjectURL(musicElement.src);
+    }
+    video.pause();
+    setStudioRendering(false);
+    return new File([blob], "lumen-play-edited-" + Date.now() + ".webm", { type: blob.type });
+  }
+
+  async function applyStudioEdits() {
+    if (!file || studioRendering) return;
+    try {
+      setStudioError("");
+      const edited = await renderStudioEdits();
+      setFile(edited);
+      setStudioCaption("");
+      setStudioText("");
+      setMusicFile(null);
+      setStudioFilter("none");
+      if (editorUrlRef.current) URL.revokeObjectURL(editorUrlRef.current);
+      editorUrlRef.current = URL.createObjectURL(edited);
+    } catch (error) {
+      setStudioError(error instanceof Error ? error.message : "The edits could not be applied.");
+      setStudioRendering(false);
+    }
+  }
+
+  useEffect(() => () => {
+    cameraStream?.getTracks().forEach(track => track.stop());
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    if (editorUrlRef.current) URL.revokeObjectURL(editorUrlRef.current);
+  }, [cameraStream]);
+
   async function publishVideo(event: FormEvent) {
     event.preventDefault();
     if (!user) return setMessage("Sign in before uploading.");
@@ -1020,6 +1216,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
       setTitle("");
       setDescription("");
       setFile(null);
+      setMusicFile(null);
+      setStudioCaption("");
+      setStudioText("");
+      setStudioFilter("none");
       setDownloadAllowed(false);
       setUploadProgress(100);
       setMessage("Your video is now published.");
@@ -1198,15 +1398,31 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         </div>
       ) : (
         <>
-          {mode === "upload" && <form className="creator-upload-card" onSubmit={publishVideo}>
-            <div className="upload-card-title"><UploadCloud size={22} /><div><h2>Publish a video</h2><p>Upload your own video or content you have permission to distribute.</p></div></div>
-            <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
-            <label>Description<textarea rows={4} maxLength={5000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell viewers what this video is about" /></label>
-            <label className="file-drop"><UploadCloud size={24} /><b>{file ? file.name : "Choose a video file"}</b><span>MP4, WebM or MOV · maximum 200 MB</span><input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            <label className="download-consent"><input type="checkbox" checked={downloadAllowed} onChange={event => setDownloadAllowed(event.target.checked)} /> Allow viewers to download this video</label>
-            {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
-            <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
-          </form>}
+          {mode === "upload" && <section className="creator-upload-card lumen-video-studio">
+            <div className="upload-card-title"><Camera size={22} /><div><h2>Create a video</h2><p>Record with your camera or select a video, then edit it before publishing.</p></div></div>
+            {!file && <div className="lumen-studio-source">
+              {!cameraStream ? <><button type="button" className="lumen-studio-record" onClick={() => void openCamera()}><Camera size={20} /><b>Record a live video</b><span>Use your phone or computer camera</span></button><label className="file-drop"><UploadCloud size={24} /><b>Choose an existing video</b><span>MP4, WebM or MOV · maximum 200 MB</span><input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" onChange={event => setFile(event.target.files?.[0] || null)} /></label></> : <div className="lumen-camera-stage"><video ref={cameraVideoRef} autoPlay muted playsInline /><div className="lumen-camera-controls"><span>{recording ? "● Recording · " + Math.floor(recordingSeconds / 60) + ":" + String(recordingSeconds % 60).padStart(2,"0") : "Camera ready"}</span>{recording ? <button type="button" className="lumen-record-stop" onClick={stopRecording}>Stop recording</button> : <button type="button" className="lumen-record-start" onClick={startRecording}>Start recording</button>}<button type="button" className="lumen-camera-cancel" onClick={stopCamera}>Close camera</button></div><small>Maximum recording length: 3 minutes</small></div>}
+            </div>}
+            {file && <div className="lumen-studio-editor">
+              <div className="lumen-studio-preview"><video ref={editorVideoRef} key={file.name + file.size} src={editorUrlRef.current || URL.createObjectURL(file)} controls playsInline /><div className="lumen-studio-overlay">{studioSticker && <span>{studioSticker}</span>}{studioText && <b>{studioText}</b>}{studioCaption && <small>{studioCaption}</small>}</div></div>
+              <div className="lumen-studio-editor-head"><b>Video editor</b><span>{formatSize(file.size)}</span></div>
+              <label>Caption<input value={studioCaption} onChange={event => setStudioCaption(event.target.value)} maxLength={180} placeholder="Add a caption to your video" /></label>
+              <label>Text overlay<input value={studioText} onChange={event => setStudioText(event.target.value)} maxLength={100} placeholder="Add text on screen" /></label>
+              <div className="lumen-studio-tool"><b>Stickers</b><div className="lumen-sticker-row">{["✨","🔥","❤️","😂","🎉","⭐","🌍","🚀","💯","🎬","💡","👏"].map(sticker => <button type="button" className={studioSticker === sticker ? "selected" : ""} key={sticker} onClick={() => setStudioSticker(studioSticker === sticker ? "" : sticker)}>{sticker}</button>)}</div></div>
+              <div className="lumen-studio-tool"><b>Visual filters</b><div className="lumen-filter-row">{[{id:"none",label:"Original"},{id:"warm",label:"Warm"},{id:"mono",label:"B&W"},{id:"cool",label:"Cool"},{id:"vivid",label:"Vivid"}].map(filter => <button type="button" key={filter.id} className={studioFilter === filter.id ? "selected" : ""} onClick={() => setStudioFilter(filter.id)}>{filter.label}</button>)}</div></div>
+              <label className="lumen-music-picker">Add music or sound<input type="file" accept="audio/*" onChange={event => setMusicFile(event.target.files?.[0] || null)} /><span>{musicFile ? musicFile.name : "Choose an audio track from your device"}</span></label>
+              {studioError && <small className="lumen-studio-error">{studioError}</small>}
+              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={() => void applyStudioEdits()} disabled={studioRendering}>{studioRendering ? "Rendering edits…" : "Apply edits"}</button></div>
+            </div>}
+            <form onSubmit={publishVideo}>
+              <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
+              <label>Description<textarea rows={4} maxLength={5000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell viewers what this video is about" /></label>
+              <label className="download-consent"><input type="checkbox" checked={downloadAllowed} onChange={event => setDownloadAllowed(event.target.checked)} /> Allow viewers to download this video</label>
+              {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
+              <button className="primary-action" disabled={busy || !file || studioRendering}>{busy ? "Publishing..." : "Publish video"}</button>
+            </form>
+            {studioError && !file && <small className="lumen-studio-error">{studioError}</small>}
+          </section>}
           {mode === "profile" && profile && <div className="creator-profile-card"><button type="button" className="creator-avatar-large" onClick={() => onOpenProfile?.(profile)}>{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</button><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><div className={"creator-account-status " + (profile.is_deactivated ? "deactivated" : "active")}><b>{profile.is_deactivated ? "Account deactivated" : "Account active"}</b><span>{profile.is_deactivated ? "Your account is hidden from Explore and creator searches. Your videos, messages, followers and profile data are safely preserved." : "Your creator account is visible in Explore and creator searches, even when you sign out."}</span>{profile.is_deactivated ? <button type="button" className="primary-action" onClick={() => void reactivateAccount()} disabled={deactivationBusy}>{deactivationBusy ? "Reactivating…" : "Reactivate account"}</button> : <button type="button" className="outline-action" onClick={openDeactivationDialog}>Deactivate account</button>}</div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value.toLowerCase())} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /><small className="auth-field-hint">Your username is unique. Use 3–24 letters, numbers or underscores. Changes update your public profile across devices.</small></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} type="search" aria-label="Search creators by name or username" placeholder="Search by creator name or @username..." /><button>Search</button></form><div className="creator-results">{exploreLoading ? <div className="empty-state"><span className="loader-ring" /><p>Finding creators…</p></div> : creators.length ? creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(creator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small className={"creator-online-status " + (creator.is_online ? "online" : "")}>{creator.is_online ? "Online" : "Offline"}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>) : <div className="empty-state"><div className="empty-icon"><Users size={24} /></div><h3>No creators found</h3><p>Try another name or username, or check back when more people join Lumen Play.</p></div>}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(activeCreator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
