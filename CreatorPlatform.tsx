@@ -433,12 +433,20 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   useEffect(() => {
-    const applyStatus = (person: Creator) => ({ ...person, is_online: onlineUserIds.includes(person.id) });
-    setCreators(current => current.map(applyStatus));
-    setFollowList(current => current.map(applyStatus));
-    setActiveCreator(current => current ? applyStatus(current) : current);
-    setProfile(current => current ? applyStatus(current) : current);
-  }, [onlineUserIds, creators.length, followList.length, activeCreator?.id, profile?.id]);
+    const applyList = (current: Creator[]) => {
+      let changed = false;
+      const next = current.map(person => {
+        const is_online = onlineUserIds.includes(person.id);
+        if (person.is_online !== is_online) changed = true;
+        return person.is_online === is_online ? person : { ...person, is_online };
+      });
+      return changed ? next : current;
+    };
+    setCreators(applyList);
+    setFollowList(applyList);
+    setActiveCreator(current => current ? { ...current, is_online: onlineUserIds.includes(current.id) } : current);
+    setProfile(current => current ? { ...current, is_online: onlineUserIds.includes(current.id) } : current);
+  }, [onlineUserIds, creators.map(person => person.id).join("|"), followList.map(person => person.id).join("|"), activeCreator?.id, profile?.id]);
 
   useEffect(() => {
     const channel = supabase.channel("creator-video-deletions")
