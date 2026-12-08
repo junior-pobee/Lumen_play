@@ -69,6 +69,23 @@ function App() {
   }, [saved]);
 
   useEffect(() => {
+    if (!profilePopup?.id) {
+      setProfileFollowing(false);
+      return;
+    }
+    let cancelled = false;
+    async function loadProfileFollowState() {
+      setProfileFollowing(false);
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user || auth.user.id === profilePopup.id) return;
+      const { data } = await supabase.from("creator_follows").select("follower_id").eq("follower_id", auth.user.id).eq("creator_id", profilePopup.id).maybeSingle();
+      if (!cancelled) setProfileFollowing(!!data);
+    }
+    void loadProfileFollowState();
+    return () => { cancelled = true; };
+  }, [profilePopup?.id]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(0, 60)));
   }, [history]);
 
@@ -287,7 +304,7 @@ function App() {
           ) : section === "Downloads" ? (
             <CreatorPlatform initialMode="downloads" />
           ) : section === "Creators" ? (
-            <CreatorPlatform onOpenChat={creator => { setChatTarget({ id: creator.id, username: creator.username, display_name: creator.display_name, avatar_path: creator.avatar_path }); setChatRequestId(current => current + 1); selectSection("Chat"); }} />
+            <CreatorPlatform onOpenChat={creator => { setChatTarget({ id: creator.id, username: creator.username, display_name: creator.display_name, avatar_path: creator.avatar_path }); setChatRequestId(current => current + 1); selectSection("Chat"); }} onOpenProfile={person => setProfilePopup(person)} />
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
