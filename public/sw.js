@@ -1,11 +1,14 @@
-const CACHE_NAME = "lumen-play-shell-v4";
+const CACHE_NAME = "lumen-play-shell-v5";
 const APP_ROOT = "/Lumen_play/";
 const BLOCKED_PATHS = ["/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.add(APP_ROOT))
+    fetch(APP_ROOT, { cache: "no-store" })
+      .then(response => {
+        if (!response.ok) throw new Error("App shell update failed");
+        return caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, response));
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -28,7 +31,7 @@ self.addEventListener("fetch", event => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
@@ -43,7 +46,7 @@ self.addEventListener("fetch", event => {
 
   if (url.pathname.startsWith(APP_ROOT) && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
