@@ -506,20 +506,18 @@ body{font-size:16px}
 
 .chat-content-wrap{width:100%;max-width:none}
 @media(max-width:760px){
-  .main-area:has(.chat-content-wrap){width:100%;margin-left:0}
-  .chat-content-wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
-  .chat-content-wrap>.chat-platform{display:block;width:100%!important;max-width:none!important;margin:0!important;padding:0 0 16px!important}
+  .main-area:has(.chat-content-wrap){width:100%;margin-left:0;padding:0}
+  .chat-content-wrap{display:block;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+  .chat-content-wrap>.chat-platform{position:relative!important;left:50%!important;transform:translateX(-50%)!important;display:block!important;width:100vw!important;min-width:100vw!important;max-width:100vw!important;margin:0!important;padding:0 0 16px!important}
   .chat-content-wrap>.chat-platform>.chat-heading{width:auto!important;margin:12px 12px 14px!important}
-  .chat-content-wrap>.chat-platform>.chat-layout{display:grid;width:100%!important;max-width:none!important;margin:0!important;border-left:0!important;border-right:0!important;border-radius:0!important;box-shadow:none!important}
-  .chat-content-wrap>.chat-platform>.chat-layout>.chat-sidebar,
-  .chat-content-wrap>.chat-platform>.chat-layout>.chat-panel{width:100%!important;max-width:none!important;min-width:0!important}
+  .chat-content-wrap>.chat-platform>.chat-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;min-width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;border-left:0!important;border-right:0!important;border-radius:0!important;box-shadow:none!important}
+  .chat-content-wrap .chat-sidebar,.chat-content-wrap .chat-panel{width:100%!important;min-width:0!important;max-width:none!important}
+  .chat-content-wrap .chat-thread-header,.chat-content-wrap .chat-thread-options,.chat-content-wrap .chat-messages,.chat-content-wrap .chat-composer{width:auto!important;max-width:none!important}
   .chat-content-wrap .chat-panel-active{border-radius:0!important}
-  .chat-content-wrap .chat-thread-header{width:100%!important;min-width:0!important}
-  .chat-content-wrap .chat-messages{width:100%!important;min-width:0!important;max-width:none!important}
-  .chat-content-wrap .chat-composer{width:auto!important;max-width:none!important}
 }
 @media(max-width:380px){
   .chat-content-wrap>.chat-platform>.chat-heading{margin-left:9px!important;margin-right:9px!important}
   .chat-content-wrap .chat-thread-person{min-width:0!important}
-  .chat-content-wrap .chat-thread-person>span:last-child{min-width:0!important}
+  .chat-content-wrap .chat-thread-actions{gap:3px!important}
+  .chat-content-wrap .chat-thread-actions button{width:28px!important;height:28px!important}
 }
