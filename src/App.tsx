@@ -356,7 +356,54 @@ function App() {
           {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
-      {profilePopup && <div className="creator-profile-preview" role="dialog" aria-modal="true" onClick={() => setProfilePopup(null)}><div className="creator-profile-preview-card lumen-global-profile" onClick={event => event.stopPropagation()}><button className="creator-profile-preview-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button><div className="creator-profile-preview-avatar">{profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /> : (profilePopup.display_name || profilePopup.username || "L").slice(0,1).toUpperCase()}</div><h2>{profilePopup.display_name || profilePopup.username}</h2><p>@{profilePopup.username}</p><p>{profilePopup.bio || "Lumen Play creator"}</p><div className="lumen-profile-socials">{profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noreferrer"><Globe size={16}/> Website</a>}{profilePopup.social_links?.instagram && <a href={/^https?:\/\//i.test(profilePopup.social_links.instagram) ? profilePopup.social_links.instagram : "https://instagram.com/" + profilePopup.social_links.instagram.replace(/^@/,"")} target="_blank" rel="noreferrer"><Instagram size={16}/> Instagram</a>}{profilePopup.social_links?.tiktok && <a href={/^https?:\/\//i.test(profilePopup.social_links.tiktok) ? profilePopup.social_links.tiktok : "https://tiktok.com/@" + profilePopup.social_links.tiktok.replace(/^@/,"")} target="_blank" rel="noreferrer">TikTok</a>}{profilePopup.social_links?.youtube && <a href={/^https?:\/\//i.test(profilePopup.social_links.youtube) ? profilePopup.social_links.youtube : "https://youtube.com/@" + profilePopup.social_links.youtube.replace(/^@/,"")} target="_blank" rel="noreferrer">YouTube</a>}{profilePopup.social_links?.linkedin && <a href={/^https?:\/\//i.test(profilePopup.social_links.linkedin) ? profilePopup.social_links.linkedin : "https://linkedin.com/in/" + profilePopup.social_links.linkedin.replace(/^@/,"")} target="_blank" rel="noreferrer"><Linkedin size={16}/> LinkedIn</a>}</div><div className="lumen-profile-actions">{<button className="outline-action" disabled={profileBusy} onClick={async () => { const { data } = await supabase.auth.getUser(); if (!data.user) return; if (data.user.id === profilePopup.id) return; setProfileBusy(true); if (profileFollowing) { const result = await supabase.from("creator_follows").delete().eq("follower_id", data.user.id).eq("creator_id", profilePopup.id); if (!result.error) setProfileFollowing(false); } else { const result = await supabase.from("creator_follows").upsert({ follower_id: data.user.id, creator_id: profilePopup.id }, { onConflict: "follower_id,creator_id", ignoreDuplicates: true }); if (!result.error) { setProfileFollowing(true); await supabase.from("creator_notifications").insert({ recipient_id: profilePopup.id, actor_id: data.user.id, notification_type: "follow" }); } } setProfileBusy(false); }}><UserPlus size={16}/>{profileFollowing ? "Following" : "Follow"}</button>}<button className="primary-action" onClick={() => { setChatTarget({ id: profilePopup.id, username: profilePopup.username, display_name: profilePopup.display_name, avatar_path: profilePopup.avatar_path }); setChatRequestId(value => value + 1); setProfilePopup(null); selectSection("Chat"); }}><MessageCircle size={16}/> Message</button></div></div></div>}
+      {profilePopup && (
+        <div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile" onClick={() => setProfilePopup(null)}>
+          <section className="creator-profile-preview-card lumen-global-profile" onClick={event => event.stopPropagation()}>
+            <button type="button" className="creator-profile-preview-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button>
+            <div className="creator-profile-preview-avatar">
+              {profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt={profilePopup.display_name || profilePopup.username || "Creator"} /> : (profilePopup.display_name || profilePopup.username || "L").slice(0, 1).toUpperCase()}
+            </div>
+            <h2>{profilePopup.display_name || profilePopup.username || "Lumen Play creator"}</h2>
+            <p>@{profilePopup.username || "creator"}</p>
+            <p>{profilePopup.bio || "Lumen Play creator"}</p>
+            <div className="lumen-profile-socials">
+              {profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noopener noreferrer"><Globe size={16} /> Website</a>}
+              {profilePopup.social_links?.instagram && <a href={/^https?:\/\//i.test(profilePopup.social_links.instagram) ? profilePopup.social_links.instagram : "https://instagram.com/" + profilePopup.social_links.instagram.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Instagram size={16} /> Instagram</a>}
+              {profilePopup.social_links?.tiktok && <a href={/^https?:\/\//i.test(profilePopup.social_links.tiktok) ? profilePopup.social_links.tiktok : "https://tiktok.com/@" + profilePopup.social_links.tiktok.replace(/^@/, "")} target="_blank" rel="noopener noreferrer">TikTok</a>}
+              {profilePopup.social_links?.youtube && <a href={/^https?:\/\//i.test(profilePopup.social_links.youtube) ? profilePopup.social_links.youtube : "https://youtube.com/@" + profilePopup.social_links.youtube.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Youtube size={16} /> YouTube</a>}
+              {profilePopup.social_links?.linkedin && <a href={/^https?:\/\//i.test(profilePopup.social_links.linkedin) ? profilePopup.social_links.linkedin : "https://linkedin.com/in/" + profilePopup.social_links.linkedin.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Linkedin size={16} /> LinkedIn</a>}
+            </div>
+            <div className="lumen-profile-actions">
+              <button type="button" className="lumen-follow-action" disabled={profileBusy} onClick={async () => {
+                const { data: auth } = await supabase.auth.getUser();
+                if (!auth.user) { setError("Sign in to follow creators."); return; }
+                if (auth.user.id === profilePopup.id) return;
+                setProfileBusy(true);
+                try {
+                  if (profileFollowing) {
+                    const result = await supabase.from("creator_follows").delete().eq("follower_id", auth.user.id).eq("creator_id", profilePopup.id);
+                    if (result.error) throw result.error;
+                    setProfileFollowing(false);
+                  } else {
+                    const result = await supabase.from("creator_follows").upsert({ follower_id: auth.user.id, creator_id: profilePopup.id }, { onConflict: "follower_id,creator_id", ignoreDuplicates: true });
+                    if (result.error) throw result.error;
+                    setProfileFollowing(true);
+                    await supabase.from("creator_notifications").insert({ recipient_id: profilePopup.id, actor_id: auth.user.id, notification_type: "follow" });
+                  }
+                } catch (followError) {
+                  setError(followError instanceof Error ? followError.message : "Unable to update this follow.");
+                } finally { setProfileBusy(false); }
+              }}><UserPlus size={16} />{profileFollowing ? "Following" : "Follow"}</button>
+              <button type="button" className="primary-action lumen-message-action" onClick={() => {
+                setChatTarget({ id: profilePopup.id, username: profilePopup.username || "creator", display_name: profilePopup.display_name || profilePopup.username || "Creator", avatar_path: profilePopup.avatar_path });
+                setChatRequestId(value => value + 1);
+                setProfilePopup(null);
+                selectSection("Chat");
+              }}><MessageCircle size={16} /> Message</button>
+            </div>
+          </section>
+        </div>
+      )}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
     </div>
