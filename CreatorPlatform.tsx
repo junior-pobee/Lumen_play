@@ -678,7 +678,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   }
 
   async function signOut() {
-    if (user?.id) await supabase.from("profiles").update({ is_online: false }).eq("id", user.id);
+    if (user?.id) await supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
     setMessage("You have signed out.");
   }
@@ -693,8 +693,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         const cleanTerm = term.trim().replace(/^@/, "");
         const pattern = "%" + cleanTerm + "%";
         const [usernameResult, nameResult] = await Promise.all([
-          supabase.from("profiles").select(columns).eq("is_online", true).ilike("username", pattern).limit(100),
-          supabase.from("profiles").select(columns).eq("is_online", true).ilike("display_name", pattern).limit(100)
+          supabase.from("profiles").select(columns).eq("is_signed_in", true).ilike("username", pattern).limit(100),
+          supabase.from("profiles").select(columns).eq("is_signed_in", true).ilike("display_name", pattern).limit(100)
         ]);
         if (usernameResult.error) throw usernameResult.error;
         if (nameResult.error) throw nameResult.error;
@@ -702,7 +702,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         for (const person of [...(usernameResult.data || []), ...(nameResult.data || [])]) unique.set(person.id, person as Creator);
         people = Array.from(unique.values());
       } else {
-        const { data, error } = await supabase.from("profiles").select(columns).eq("is_online", true).limit(100);
+        const { data, error } = await supabase.from("profiles").select(columns).eq("is_signed_in", true).limit(100);
         if (error) throw error;
         people = (data || []) as Creator[];
       }
