@@ -94,6 +94,7 @@ function App() {
   const [profilePopupFollowers, setProfilePopupFollowers] = useState(0);
   const [profilePopupFollowingCount, setProfilePopupFollowingCount] = useState(0);
   const [profilePopupBusy, setProfilePopupBusy] = useState(false);
+  const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -126,6 +127,7 @@ function App() {
       setProfilePopup(data as PublicProfile);
       const { data: auth } = await supabase.auth.getUser();
       const currentUserId = auth.user?.id;
+      setProfilePopupIsOwn(currentUserId === profileId);
       const [followers, followingTotal, relation] = await Promise.all([
         supabase.from("creator_follows").select("follower_id", { count: "exact", head: true }).eq("creator_id", profileId),
         supabase.from("creator_follows").select("creator_id", { count: "exact", head: true }).eq("follower_id", profileId),
@@ -172,7 +174,7 @@ function App() {
   }
 
   function messageFromProfilePopup() {
-    if (!profilePopup) return;
+    if (!profilePopup || profilePopupIsOwn) return;
     setChatTargetProfileId(profilePopup.id);
     setProfilePopup(null);
     setSection("Chat");
@@ -436,8 +438,8 @@ function App() {
           <p className="lumen-profile-popup-bio">{profilePopup.bio || "Lumen Play creator"}</p>
           <div className="lumen-profile-popup-stats"><span><b>{profilePopupFollowers}</b> Followers</span><span><b>{profilePopupFollowingCount}</b> Following</span></div>
           <div className="lumen-profile-popup-actions">
-            <button onClick={() => void toggleProfilePopupFollow()} disabled={profilePopupBusy}>{profilePopupFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}</button>
-            <button onClick={messageFromProfilePopup}><MessageCircle size={16} /> Message</button>
+            <button onClick={() => void toggleProfilePopupFollow()} disabled={profilePopupBusy || profilePopupIsOwn}>{profilePopupFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}</button>
+            <button onClick={messageFromProfilePopup} disabled={profilePopupIsOwn}><MessageCircle size={16} /> Message</button>
           </div>
           <div className="lumen-profile-popup-links">
             {profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Website</a>}
