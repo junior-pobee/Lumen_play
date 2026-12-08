@@ -23,7 +23,7 @@ type Video = {
 };
 
 type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
-type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null };
+type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
@@ -98,6 +98,32 @@ function App() {
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session?.user?.id) {
+        void supabase.from("profiles").update({ is_online: true }).eq("id", data.session.user.id);
+      }
+    });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user?.id) {
+        const userId = session.user.id;
+        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: true }).eq("id", userId); }, 0);
+      }
+    });
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    const channel = supabase.channel("lumen-profile-online-status")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+        const row = payload.new as { id: string; is_online?: boolean };
+        setProfilePopup(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
   }, [saved]);
 
@@ -121,7 +147,7 @@ function App() {
     setProfilePopup(null);
     setProfilePopupLoading(true);
     try {
-      const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", profileId).maybeSingle();
+      const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online").eq("id", profileId).maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("This profile is no longer available.");
       setProfilePopup(data as PublicProfile);
@@ -434,7 +460,7 @@ function App() {
           <button className="lumen-profile-popup-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button>
           <div className="lumen-profile-popup-avatar">{profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /> : (profilePopup.display_name || profilePopup.username).slice(0, 1).toUpperCase()}</div>
           <h2>{profilePopup.display_name || profilePopup.username}</h2>
-          <span className="lumen-profile-popup-username">@{profilePopup.username}</span>
+          <span className="lumen-profile-popup-username">@{profilePopup.username}</span><span className={"lumen-profile-popup-status " + (profilePopup.is_online ? "online" : "")}><i />{profilePopup.is_online ? "Online" : "Offline"}</span>
           <p className="lumen-profile-popup-bio">{profilePopup.bio || "Lumen Play creator"}</p>
           <div className="lumen-profile-popup-stats"><span><b>{profilePopupFollowers}</b> Followers</span><span><b>{profilePopupFollowingCount}</b> Following</span></div>
           <div className="lumen-profile-popup-actions">
