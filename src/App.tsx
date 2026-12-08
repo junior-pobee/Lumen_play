@@ -40,6 +40,33 @@ function readStored<T>(key: string, fallback: T): T {
   }
 }
 
+function getProfileSocialUrl(value: string, platform: "website" | "instagram" | "tiktok" | "youtube" | "linkedin") {
+  const clean = value.trim();
+  if (!clean) return "";
+  const base: Record<string, string> = {
+    instagram: "https://www.instagram.com/",
+    tiktok: "https://www.tiktok.com/@",
+    youtube: "https://www.youtube.com/@",
+    linkedin: "https://www.linkedin.com/in/"
+  };
+  if (platform === "website") {
+    try {
+      const url = new URL(/^https?:\/\//i.test(clean) ? clean : "https://" + clean);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    } catch { return ""; }
+  }
+  const handle = clean.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  try {
+    const url = new URL(/^https?:\/\//i.test(clean) ? clean : base[platform] + handle);
+    const allowed = platform === "instagram" ? ["instagram.com", "www.instagram.com"] : platform === "tiktok" ? ["tiktok.com", "www.tiktok.com", "m.tiktok.com"] : platform === "youtube" ? ["youtube.com", "www.youtube.com", "m.youtube.com"] : ["linkedin.com", "www.linkedin.com"];
+    if (!allowed.includes(url.hostname.toLowerCase())) return base[platform] + handle;
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (!parts.length) return base[platform] + handle;
+    const host = platform === "instagram" ? "www.instagram.com" : platform === "tiktok" ? "www.tiktok.com" : platform === "youtube" ? "www.youtube.com" : "www.linkedin.com";
+    return "https://" + host + "/" + parts.join("/") + (platform === "tiktok" ? "" : "/");
+  } catch { return base[platform] + handle; }
+}
+
 function formatViews(value?: string) {
   if (!value) return "YouTube";
   const count = Number(value);
@@ -367,11 +394,11 @@ function App() {
             <p>@{profilePopup.username || "creator"}</p>
             <p>{profilePopup.bio || "Lumen Play creator"}</p>
             <div className="lumen-profile-socials">
-              {profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noopener noreferrer"><Globe size={16} /> Website</a>}
-              {profilePopup.social_links?.instagram && <a href={/^https?:\/\//i.test(profilePopup.social_links.instagram) ? profilePopup.social_links.instagram : "https://instagram.com/" + profilePopup.social_links.instagram.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Instagram size={16} /> Instagram</a>}
-              {profilePopup.social_links?.tiktok && <a href={/^https?:\/\//i.test(profilePopup.social_links.tiktok) ? profilePopup.social_links.tiktok : "https://tiktok.com/@" + profilePopup.social_links.tiktok.replace(/^@/, "")} target="_blank" rel="noopener noreferrer">TikTok</a>}
-              {profilePopup.social_links?.youtube && <a href={/^https?:\/\//i.test(profilePopup.social_links.youtube) ? profilePopup.social_links.youtube : "https://youtube.com/@" + profilePopup.social_links.youtube.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Youtube size={16} /> YouTube</a>}
-              {profilePopup.social_links?.linkedin && <a href={/^https?:\/\//i.test(profilePopup.social_links.linkedin) ? profilePopup.social_links.linkedin : "https://linkedin.com/in/" + profilePopup.social_links.linkedin.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Linkedin size={16} /> LinkedIn</a>}
+              {profilePopup.website && <a href={getProfileSocialUrl(profilePopup.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={16} /> Website</a>}
+              {profilePopup.social_links?.instagram && <a href={getProfileSocialUrl(profilePopup.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={16} /> Instagram</a>}
+              {profilePopup.social_links?.tiktok && <a href={getProfileSocialUrl(profilePopup.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}
+              {profilePopup.social_links?.youtube && <a href={getProfileSocialUrl(profilePopup.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={16} /> YouTube</a>}
+              {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={16} /> LinkedIn</a>}
             </div>
             <div className="lumen-profile-actions">
               <button type="button" className="lumen-follow-action" disabled={profileBusy} onClick={async () => {

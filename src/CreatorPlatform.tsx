@@ -14,13 +14,28 @@ function getAvatarUrl(path?: string | null) {
 function getSocialUrl(value: string, platform: "website" | "instagram" | "tiktok" | "youtube" | "linkedin") {
   const clean = value.trim();
   if (!clean) return "";
-  if (/^https?:\/\//i.test(clean)) return clean;
+  const base: Record<string, string> = {
+    instagram: "https://www.instagram.com/",
+    tiktok: "https://www.tiktok.com/@",
+    youtube: "https://www.youtube.com/@",
+    linkedin: "https://www.linkedin.com/in/"
+  };
+  if (platform === "website") {
+    try {
+      const url = new URL(/^https?:\/\//i.test(clean) ? clean : "https://" + clean);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    } catch { return ""; }
+  }
   const handle = clean.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
-  if (platform === "website") return "https://" + handle;
-  if (platform === "instagram") return "https://www.instagram.com/" + handle;
-  if (platform === "tiktok") return "https://www.tiktok.com/@" + handle;
-  if (platform === "youtube") return "https://www.youtube.com/@" + handle;
-  return "https://www.linkedin.com/in/" + handle;
+  try {
+    const url = new URL(/^https?:\/\//i.test(clean) ? clean : base[platform] + handle);
+    const allowed = platform === "instagram" ? ["instagram.com", "www.instagram.com"] : platform === "tiktok" ? ["tiktok.com", "www.tiktok.com", "m.tiktok.com"] : platform === "youtube" ? ["youtube.com", "www.youtube.com", "m.youtube.com"] : ["linkedin.com", "www.linkedin.com"];
+    if (!allowed.includes(url.hostname.toLowerCase())) return base[platform] + handle;
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (!parts.length) return base[platform] + handle;
+    const host = platform === "instagram" ? "www.instagram.com" : platform === "tiktok" ? "www.tiktok.com" : platform === "youtube" ? "www.youtube.com" : "www.linkedin.com";
+    return "https://" + host + "/" + parts.join("/") + (platform === "tiktok" ? "" : "/");
+  } catch { return base[platform] + handle; }
 }
 
 type CreatorVideo = {
