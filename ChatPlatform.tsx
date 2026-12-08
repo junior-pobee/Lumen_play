@@ -1087,7 +1087,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function signOut() {
     await cleanupCall();
-    if (user?.id) await supabase.from("profiles").update({ is_online: false }).eq("id", user.id);
+    if (user?.id) await supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
   }
 
