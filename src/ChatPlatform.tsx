@@ -143,6 +143,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const userChannelRef = useRef<any>(null);
   const outboundChannelRef = useRef<any>(null);
   const outboundTargetRef = useRef("");
+  const outboundChannelReadyRef = useRef<Promise<void> | null>(null);
   const activeConversationRef = useRef<ConversationRow | null>(null);
   const partnerRef = useRef<ChatUser | null>(null);
   const latestMessageRef = useRef<HTMLDivElement | null>(null);
@@ -556,20 +557,41 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   async function getOutboundChannel(targetId: string) {
-    if (outboundChannelRef.current && outboundTargetRef.current === targetId) return outboundChannelRef.current;
+    if (outboundChannelRef.current && outboundTargetRef.current === targetId) {
+      if (outboundChannelReadyRef.current) await outboundChannelReadyRef.current;
+      return outboundChannelRef.current;
+    }
     if (outboundChannelRef.current) await supabase.removeChannel(outboundChannelRef.current);
+    outboundChannelRef.current = null;
+    outboundChannelReadyRef.current = null;
+    outboundTargetRef.current = targetId;
     const channel = supabase.channel("lumen-user-call:" + targetId, {
       config: { private: true, broadcast: { ack: false, self: false } }
     });
     outboundChannelRef.current = channel;
-    outboundTargetRef.current = targetId;
-    await new Promise<void>((resolve, reject) => {
-      channel.subscribe((status: string, error: Error | null) => {
-        if (status === "SUBSCRIBED") resolve();
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") reject(error || new Error("Call signalling could not connect."));
-      });
+    let resolveReady!: () => void;
+    let rejectReady!: (error: Error) => void;
+    const ready = new Promise<void>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
     });
-    return channel;
+    outboundChannelReadyRef.current = ready;
+    channel.subscribe((status: string, error: Error | null) => {
+      if (status === "SUBSCRIBED") resolveReady();
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") rejectReady(error || new Error("Call signalling could not connect."));
+    });
+    try {
+      await ready;
+      return channel;
+    } catch (error) {
+      if (outboundChannelRef.current === channel) {
+        outboundChannelRef.current = null;
+        outboundChannelReadyRef.current = null;
+        outboundTargetRef.current = "";
+      }
+      await supabase.removeChannel(channel);
+      throw error;
+    }
   }
 
   async function sendCallSignal(targetId: string, signal: Omit<CallSignal, "from" | "to">) {
@@ -585,12 +607,16 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function createPeer(targetId: string, callId: string, mediaType: "audio" | "video", stream: MediaStream) {
     const peer = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" }
+      ],
+      iceCandidatePoolSize: 4
     });
     peerRef.current = peer;
     for (const track of stream.getTracks()) peer.addTrack(track, stream);
     peer.onicecandidate = event => {
-      if (event.candidate) {
+      if (event.candidate && callIdRef.current === callId) {
         void sendCallSignal(targetId, {
           type: "ice",
           callId,
@@ -602,6 +628,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     peer.ontrack = event => {
       const streamValue = event.streams[0] || new MediaStream([event.track]);
       setRemoteStream(streamValue);
+    };
+    peer.oniceconnectionstatechange = () => {
+      if (peer.iceConnectionState === "failed") setCallMessage("The network could not find a direct media route. A TURN relay is needed on restrictive networks.");
+      if (peer.iceConnectionState === "disconnected") setCallMessage("Call connection interrupted. Trying to reconnect...");
+      if (peer.iceConnectionState === "connected" || peer.iceConnectionState === "completed") setCallMessage("");
     };
     peer.onconnectionstatechange = () => {
       if (peer.connectionState === "connected") {
@@ -710,9 +741,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     pendingIceRef.current = [];
     incomingOfferRef.current = null;
     if (outboundChannelRef.current) {
-      await supabase.removeChannel(outboundChannelRef.current);
+      const channel = outboundChannelRef.current;
       outboundChannelRef.current = null;
+      outboundChannelReadyRef.current = null;
       outboundTargetRef.current = "";
+      await supabase.removeChannel(channel);
     }
   }
 
@@ -867,12 +900,21 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }, [messages]);
 
   useEffect(() => {
-    if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
-  }, [localStream]);
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+      void localVideoRef.current.play().catch(() => undefined);
+    }
+  }, [localStream, callMediaType, callState]);
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) remoteVideoRef.current.srcObject = remoteStream;
-    if (remoteAudioRef.current && remoteStream) remoteAudioRef.current.srcObject = remoteStream;
-  }, [remoteStream]);
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+      void remoteVideoRef.current.play().catch(() => setCallMessage("Tap the video to enable playback on this device."));
+    }
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      void remoteAudioRef.current.play().catch(() => setCallMessage("Tap the call screen once to enable audio playback."));
+    }
+  }, [remoteStream, callMediaType, callState]);
 
   async function signOut() {
     await cleanupCall();
