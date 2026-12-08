@@ -521,3 +521,4 @@ body{font-size:16px}
   .chat-content-wrap .chat-thread-actions{gap:3px!important}
   .chat-content-wrap .chat-thread-actions button{width:28px!important;height:28px!important}
 }
+\n.lumen-global-profile .lumen-profile-socials{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:14px 0}.lumen-global-profile .lumen-profile-socials a{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:11px;font-weight:700;text-decoration:none}.lumen-global-profile .lumen-profile-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:12px}.lumen-global-profile .primary-action{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:0;border-radius:10px;background:#3569b8;color:#fff;font-weight:800}\n
