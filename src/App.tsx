@@ -76,7 +76,12 @@ function App() {
     let cancelled = false;
     async function loadProfileFollowState() {
       setProfileFollowing(false);
-      const { data: auth } = await supabase.auth.getUser();
+      const [{ data: auth }, { data: fullProfile }] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", profilePopup.id).maybeSingle()
+      ]);
+      if (cancelled) return;
+      if (fullProfile) setProfilePopup((current: any) => current?.id === profilePopup.id ? { ...current, ...fullProfile } : current);
       if (!auth.user || auth.user.id === profilePopup.id) return;
       const { data } = await supabase.from("creator_follows").select("follower_id").eq("follower_id", auth.user.id).eq("creator_id", profilePopup.id).maybeSingle();
       if (!cancelled) setProfileFollowing(!!data);
