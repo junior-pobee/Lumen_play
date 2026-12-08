@@ -51,6 +51,7 @@ type Creator = {
   website?: string | null;
   social_links?: Record<string, string> | null;
   is_online?: boolean;
+  is_deactivated?: boolean;
 };
 
 type OfflineVideo = {
@@ -210,6 +211,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   const [phoneLock, setPhoneLock] = useState("");
   const [phoneLockError, setPhoneLockError] = useState("");
   const [phoneLockBusy, setPhoneLockBusy] = useState(false);
+  const [deactivationOpen, setDeactivationOpen] = useState(false);
+  const [deactivationPassword, setDeactivationPassword] = useState("");
+  const [deactivationError, setDeactivationError] = useState("");
+  const [deactivationBusy, setDeactivationBusy] = useState(false);
   const [feedPaused, setFeedPaused] = useState(false);
   const [feedTiming, setFeedTiming] = useState({ duration: 26, interval: 6.2 });
   const [profileActionCreator, setProfileActionCreator] = useState<Creator | null>(null);
@@ -540,7 +545,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
 
   async function loadProfile() {
     if (!user) return;
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", user.id).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").eq("id", user.id).maybeSingle();
     if (error) setMessage(error.message);
     setProfile(data);
     setEditUsername(data?.username || "");
@@ -569,7 +574,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   }
 
   async function loadSharedCreator(creatorName: string) {
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("username", creatorName.toLowerCase()).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").eq("username", creatorName.toLowerCase()).eq("is_deactivated", false).maybeSingle();
     if (error || !data) {
       setMessage(error?.message || "This creator profile could not be found.");
       return;
@@ -668,7 +673,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
       if (authMode === "signup" && !result.data.session) {
         setMessage("Your account request was accepted. Follow the email instructions if confirmation is required.");
       } else {
-        setMessage("You're signed in.");
+        const { data: accountState, error: accountStateError } = await supabase.from("profiles").select("is_deactivated").eq("id", result.data.user.id).maybeSingle();
+        if (accountStateError) throw accountStateError;
+        setMessage(accountState?.is_deactivated ? "You're signed in. Your creator account is deactivated and hidden until you reactivate it from My profile." : "You're signed in.");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "We could not complete this request. Check your connection and try again.");
@@ -687,14 +694,14 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
     setExploreLoading(true);
     setMessage("");
     try {
-      const columns = "id,username,display_name,bio,avatar_path,website,social_links,is_online";
+      const columns = "id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated";
       let people: Creator[] = [];
       if (term.trim()) {
         const cleanTerm = term.trim().replace(/^@/, "");
         const pattern = "%" + cleanTerm + "%";
         const [usernameResult, nameResult] = await Promise.all([
-          supabase.from("profiles").select(columns).eq("is_signed_in", true).ilike("username", pattern).limit(100),
-          supabase.from("profiles").select(columns).eq("is_signed_in", true).ilike("display_name", pattern).limit(100)
+          supabase.from("profiles").select(columns).eq("is_deactivated", false).ilike("username", pattern).limit(100),
+          supabase.from("profiles").select(columns).eq("is_deactivated", false).ilike("display_name", pattern).limit(100)
         ]);
         if (usernameResult.error) throw usernameResult.error;
         if (nameResult.error) throw nameResult.error;
@@ -702,7 +709,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         for (const person of [...(usernameResult.data || []), ...(nameResult.data || [])]) unique.set(person.id, person as Creator);
         people = Array.from(unique.values());
       } else {
-        const { data, error } = await supabase.from("profiles").select(columns).eq("is_signed_in", true).limit(100);
+        const { data, error } = await supabase.from("profiles").select(columns).eq("is_deactivated", false).limit(100);
         if (error) throw error;
         people = (data || []) as Creator[];
       }
@@ -775,6 +782,52 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         const notification = await supabase.from("creator_notifications").insert({ recipient_id: activeCreator.id, actor_id: user.id, notification_type: "follow" });
         if (notification.error) setMessage("You followed this creator, but the follow notification could not be sent.");
       }
+    }
+  }
+
+  function openDeactivationDialog() {
+    setDeactivationPassword("");
+    setDeactivationError("");
+    setDeactivationOpen(true);
+  }
+
+  async function confirmAccountDeactivation(event: FormEvent) {
+    event.preventDefault();
+    if (!user?.email || !deactivationPassword || deactivationBusy) return;
+    setDeactivationBusy(true);
+    setDeactivationError("");
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: deactivationPassword });
+      if (authError || data.user?.id !== user.id) throw new Error("Password verification failed. Check your password and try again.");
+      const { data: updated, error } = await supabase.from("profiles").update({ is_deactivated: true, is_online: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
+      if (error) throw error;
+      setProfile(updated as Creator);
+      setCreators(current => current.filter(person => person.id !== user.id));
+      setActiveCreator(current => current?.id === user.id ? null : current);
+      setDeactivationOpen(false);
+      setDeactivationPassword("");
+      setMessage("Your account is deactivated. Your videos, messages, followers and profile data are preserved. Sign in anytime and reactivate from My profile.");
+    } catch (error) {
+      setDeactivationError(error instanceof Error ? error.message : "Your account could not be deactivated. Please try again.");
+    } finally {
+      setDeactivationBusy(false);
+    }
+  }
+
+  async function reactivateAccount() {
+    if (!user?.id || deactivationBusy) return;
+    setDeactivationBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = await supabase.from("profiles").update({ is_deactivated: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
+      if (error) throw error;
+      setProfile(data as Creator);
+      setMessage("Your creator account is active again and visible in Explore and searches.");
+      if (mode === "creators") await loadCreators(search);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Your account could not be reactivated. Please try again.");
+    } finally {
+      setDeactivationBusy(false);
     }
   }
 
@@ -1123,6 +1176,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         {announcementNotice && <small>{announcementNotice}</small>}
       </section>}
       {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><BadgeCheck size={13} /> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
+      {deactivationOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-deactivate-title"><form className="phone-lock-card" onSubmit={confirmAccountDeactivation}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="creator-deactivate-title">Deactivate account?</h2><p>Your account will disappear from Explore and searches. Your videos, messages, followers and profile information will remain saved. You can sign in later and reactivate it.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deactivationPassword} onChange={event => setDeactivationPassword(event.target.value)} placeholder="Enter your password" required /></label>{deactivationError && <small className="phone-lock-error">{deactivationError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeactivationOpen(false)}>Cancel</button><button type="submit" disabled={deactivationBusy}>{deactivationBusy ? "Verifying…" : "Confirm deactivation"}</button></div></form></div>, document.body)}
       {phoneLockOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="phone-lock-title"><form className="phone-lock-card" onSubmit={confirmAnnouncementPublish}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ADMIN SECURITY CHECK</span><h2 id="phone-lock-title">Phone Lock</h2><p>Confirm your account access before publishing this official announcement.</p><label>Phone Lock<input type="password" autoComplete="current-password" value={phoneLock} onChange={event => setPhoneLock(event.target.value)} placeholder="Enter Phone Lock" required /></label>{phoneLockError && <small className="phone-lock-error">{phoneLockError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setPhoneLockOpen(false); setPhoneLock(""); setPhoneLockError(""); }}>Cancel</button><button type="submit" disabled={phoneLockBusy || !phoneLock}>{phoneLockBusy ? "Verifying…" : "Verify and publish"}</button></div></form></div>, document.body)}
       {mode === "downloads" ? (
         <div className="offline-library">
@@ -1153,7 +1207,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
             {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
             <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
           </form>}
-          {mode === "profile" && profile && <div className="creator-profile-card"><button type="button" className="creator-avatar-large" onClick={() => onOpenProfile?.(profile)}>{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</button><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value.toLowerCase())} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /><small className="auth-field-hint">Your username is unique. Use 3–24 letters, numbers or underscores. Changes update your public profile across devices.</small></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
+          {mode === "profile" && profile && <div className="creator-profile-card"><button type="button" className="creator-avatar-large" onClick={() => onOpenProfile?.(profile)}>{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</button><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><div className={"creator-account-status " + (profile.is_deactivated ? "deactivated" : "active")}><b>{profile.is_deactivated ? "Account deactivated" : "Account active"}</b><span>{profile.is_deactivated ? "Your account is hidden from Explore and creator searches. Your videos, messages, followers and profile data are safely preserved." : "Your creator account is visible in Explore and creator searches, even when you sign out."}</span>{profile.is_deactivated ? <button type="button" className="primary-action" onClick={() => void reactivateAccount()} disabled={deactivationBusy}>{deactivationBusy ? "Reactivating…" : "Reactivate account"}</button> : <button type="button" className="outline-action" onClick={openDeactivationDialog}>Deactivate account</button>}</div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value.toLowerCase())} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /><small className="auth-field-hint">Your username is unique. Use 3–24 letters, numbers or underscores. Changes update your public profile across devices.</small></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
           {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} type="search" aria-label="Search creators by name or username" placeholder="Search by creator name or @username..." /><button>Search</button></form><div className="creator-results">{exploreLoading ? <div className="empty-state"><span className="loader-ring" /><p>Finding creators…</p></div> : creators.length ? creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(creator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small className={"creator-online-status " + (creator.is_online ? "online" : "")}>{creator.is_online ? "Online" : "Offline"}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>) : <div className="empty-state"><div className="empty-icon"><Users size={24} /></div><h3>No creators found</h3><p>Try another name or username, or check back when more people join Lumen Play.</p></div>}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(activeCreator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div className="creator-feed-video-section">
