@@ -76,6 +76,9 @@ type Props = {
   onOpenCreators: () => void;
   onUnreadCount?: (count: number) => void;
   onNavigateChat?: () => void;
+  onOpenProfile?: (profile: ChatUser) => void;
+  targetProfileId?: string | null;
+  onTargetProfileOpened?: () => void;
 };
 
 function avatarUrl(path?: string | null) {
@@ -181,7 +184,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   });
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -459,6 +462,17 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setShowChatHistory(false);
     setBusy(false);
   }
+
+  useEffect(() => {
+    if (!active || !targetProfileId || !user?.id) return;
+    let cancelled = false;
+    supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", targetProfileId).maybeSingle().then(({ data }) => {
+      if (cancelled) return;
+      if (data) void openWithUser(data as ChatUser);
+      onTargetProfileOpened?.();
+    });
+    return () => { cancelled = true; };
+  }, [active, targetProfileId, user?.id]);
 
   async function searchUsers(event: FormEvent) {
     event.preventDefault();
@@ -1104,11 +1118,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
             <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
           <button type="button" className="chat-history-link" onClick={() => setShowChatHistory(value => !value)}>Chat history</button>
-          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
+          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
           {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
             {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
-              <span className="chat-avatar">{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
+              <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
               <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
             </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
