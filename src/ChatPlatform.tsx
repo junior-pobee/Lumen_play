@@ -73,7 +73,7 @@ type IncomingCall = {
 
 type Props = {
   active?: boolean;
-  onOpenCreators: () => void;
+  onOpenCreators: () => void;\n  onOpenProfile?: (person: ChatUser) => void;
   onUnreadCount?: (count: number) => void;
   onNavigateChat?: () => void;
   initialRecipient?: ChatUser | null;
@@ -107,7 +107,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   }));
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, initialRecipient, initialRecipientRequest }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onOpenProfile, onUnreadCount, onNavigateChat, initialRecipient, initialRecipientRequest }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -963,7 +963,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
             <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
           <button type="button" className="chat-history-link" onClick={() => setShowChatHistory(value => !value)}>Chat history</button>
-          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar">{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
+          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar" onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
           {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
             {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
@@ -981,7 +981,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           ) : (
             <>
               <header className="chat-thread-header">
-                <div className="chat-thread-person"><span className="chat-avatar">{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small></span></div>
+                <div className="chat-thread-person"><span className="chat-avatar" onClick={() => activePartner && onOpenProfile?.(activePartner)}>{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small></span></div>
                 <div className="chat-thread-actions">
                   <button onClick={closeConversation} disabled={callState !== "idle"} title="Close chat and return to your conversations"><ArrowLeft size={17} /></button>
                   <button onClick={() => startCall("audio")} disabled={callState !== "idle"} title="Audio call"><Phone size={17} /></button>
