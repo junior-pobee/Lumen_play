@@ -99,15 +99,23 @@ function App() {
 
   useEffect(() => {
     let active = true;
+    let currentUserId: string | null = null;
     supabase.auth.getSession().then(({ data }) => {
       if (active && data.session?.user?.id) {
-        void supabase.from("profiles").update({ is_online: true }).eq("id", data.session.user.id);
+        currentUserId = data.session.user.id;
+        void supabase.from("profiles").update({ is_online: true, is_signed_in: true }).eq("id", currentUserId);
       }
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session?.user?.id) {
+        currentUserId = session.user.id;
         const userId = session.user.id;
-        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: true }).eq("id", userId); }, 0);
+        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: true, is_signed_in: true }).eq("id", userId); }, 0);
+      }
+      if (event === "SIGNED_OUT" && currentUserId) {
+        const userId = currentUserId;
+        currentUserId = null;
+        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", userId); }, 0);
       }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
