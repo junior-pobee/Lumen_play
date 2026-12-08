@@ -237,6 +237,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   const editorUrlRef = useRef("");
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [publishStage, setPublishStage] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -1266,6 +1267,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         }
       };
       setStudioRendering(true);
+      setPublishStage("Preparing your edited video…");
       video.pause();
       if (video.currentTime > 0.05) {
         await new Promise<void>((resolve, reject) => {
@@ -1362,13 +1364,16 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setBusy(true);
     setMessage("");
     setUploadProgress(0);
+    setPublishStage("Getting your post ready…");
     try {
       const hasEdits = Boolean(studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none" || musicFile);
       const uploadFile = hasEdits ? await renderStudioEdits() : file;
+      setPublishStage("Uploading your video…");
       const path = user.id + "/" + crypto.randomUUID() + "-" + uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) throw new Error("Your session expired. Sign in again.");
       await uploadWithProgress(uploadFile, path, sessionData.session.access_token, setUploadProgress);
+      setPublishStage("Finishing your post…");
       const { error } = await supabase.from("videos").insert({
         user_id: user.id,
         title: title.trim(),
@@ -1400,6 +1405,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setMessage(error instanceof Error ? error.message : "The upload could not be completed.");
     } finally {
       setBusy(false);
+      setPublishStage("");
     }
   }
 
@@ -1589,7 +1595,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
               <label>Description<textarea rows={4} maxLength={5000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell viewers what this video is about" /></label>
               <label className="download-consent"><input type="checkbox" checked={downloadAllowed} onChange={event => setDownloadAllowed(event.target.checked)} /> Allow viewers to download this video</label>
-              {busy && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /><small>{uploadProgress}% uploaded</small></div>}
+              {busy && <div className="creator-publish-status" role="status" aria-live="polite"><span className="creator-publish-spinner" /><div className="creator-publish-copy"><b>{publishStage || "Publishing your video…"}</b><small>{publishStage.includes("Uploading") ? uploadProgress + "% uploaded" : publishStage.includes("Preparing") ? "Applying your edits and preparing the final video. Please keep this page open." : "Please keep this page open while Lumen Play finishes."}</small>{publishStage.includes("Uploading") && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /></div>}</div></div>}
               <button className="primary-action" disabled={busy || !file || studioRendering}>{busy ? "Publishing..." : "Publish video"}</button>
             </form>
             {studioError && !file && <small className="lumen-studio-error">{studioError}</small>}
