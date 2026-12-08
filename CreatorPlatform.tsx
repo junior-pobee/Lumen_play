@@ -407,6 +407,19 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   }
 
   useEffect(() => {
+    const channel = supabase.channel("lumen-creator-online-status")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+        const row = payload.new as Creator;
+        setCreators(current => current.map(person => person.id === row.id ? { ...person, is_online: !!row.is_online } : person));
+        setFollowList(current => current.map(person => person.id === row.id ? { ...person, is_online: !!row.is_online } : person));
+        setActiveCreator(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
+        setProfile(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
     const channel = supabase.channel("creator-video-deletions")
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "videos" }, payload => {
         const deletedId = String((payload.old as { id?: string })?.id || "");
