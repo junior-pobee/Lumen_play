@@ -33,6 +33,40 @@ const STORAGE_KEYS = {
 
 const categories = ["All", "Technology", "Education", "Music", "Gaming", "Science", "Travel", "Documentary"];
 
+function getProfileSocialUrl(value: string, platform: "website" | "instagram" | "tiktok" | "youtube" | "linkedin") {
+  const clean = value.trim().replace(/^@(?=https?:)/i, "");
+  if (!clean) return "";
+  const bases: Record<string, string> = {
+    instagram: "https://www.instagram.com/",
+    tiktok: "https://www.tiktok.com/@",
+    youtube: "https://www.youtube.com/@",
+    linkedin: "https://www.linkedin.com/in/"
+  };
+  if (platform === "website") {
+    try {
+      const url = new URL(/^https?:\/\//i.test(clean) ? clean : "https://" + clean);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    } catch { return ""; }
+  }
+  const domain = platform + ".com/";
+  const lastDomainIndex = clean.toLowerCase().lastIndexOf(domain);
+  let candidate = lastDomainIndex >= 0 ? "https://www." + platform + ".com/" + clean.slice(lastDomainIndex + domain.length) : clean;
+  candidate = candidate.replace(/^https?:\/(?!\/)/i, "https://");
+  if (!/^https?:\/\//i.test(candidate)) candidate = bases[platform] + candidate.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  try {
+    const url = new URL(candidate);
+    const allowed = platform === "instagram" ? ["instagram.com", "www.instagram.com", "m.instagram.com"] : platform === "tiktok" ? ["tiktok.com", "www.tiktok.com", "m.tiktok.com"] : platform === "youtube" ? ["youtube.com", "www.youtube.com", "m.youtube.com"] : ["linkedin.com", "www.linkedin.com"];
+    if (!allowed.includes(url.hostname.toLowerCase())) return "";
+    const path = url.pathname.split("/").filter(Boolean);
+    if (!path.length) return "";
+    const handle = path.join("/");
+    const host = platform === "instagram" ? "www.instagram.com" : platform === "tiktok" ? "www.tiktok.com" : platform === "youtube" ? "www.youtube.com" : "www.linkedin.com";
+    return "https://" + host + "/" + handle + (platform === "tiktok" ? "" : "/");
+  } catch {
+    return "";
+  }
+}
+
 function readStored<T>(key: string, fallback: T): T {
   try {
     const value = localStorage.getItem(key);
@@ -515,11 +549,11 @@ function App() {
             <button onClick={messageFromProfilePopup} disabled={profilePopupIsOwn}><MessageCircle size={16} /> Message</button>
           </div>
           <div className="lumen-profile-popup-links">
-            {profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Website</a>}
-            {profilePopup.social_links?.instagram && <a href={"https://www.instagram.com/" + profilePopup.social_links.instagram.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Instagram size={15} /> Instagram</a>}
-            {profilePopup.social_links?.tiktok && <a href={"https://www.tiktok.com/@" + profilePopup.social_links.tiktok.replace(/^@/, "")} target="_blank" rel="noopener noreferrer">TikTok</a>}
-            {profilePopup.social_links?.youtube && <a href={"https://www.youtube.com/@" + profilePopup.social_links.youtube.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
-            {profilePopup.social_links?.linkedin && <a href={"https://www.linkedin.com/in/" + profilePopup.social_links.linkedin.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
+            {profilePopup.website && <a href={getProfileSocialUrl(profilePopup.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Website</a>}
+            {profilePopup.social_links?.instagram && <a href={getProfileSocialUrl(profilePopup.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={15} /> Instagram</a>}
+            {profilePopup.social_links?.tiktok && <a href={getProfileSocialUrl(profilePopup.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}
+            {profilePopup.social_links?.youtube && <a href={getProfileSocialUrl(profilePopup.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
+            {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
           </div>
         </div>
       </div>}
