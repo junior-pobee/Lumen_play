@@ -659,3 +659,6 @@ body{font-size:16px}
 .chat-panel-active{height:min(88dvh,1100px)!important;min-height:max(680px,calc(100dvh - 190px))!important;max-height:none!important}
 .chat-panel-active .chat-messages{flex:1 1 0%!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important}
 @media(max-width:650px){.chat-panel-active{height:min(86dvh,1000px)!important;min-height:max(620px,calc(100dvh - 210px))!important}.chat-panel-active .chat-messages{min-height:0!important;max-height:none!important}}
+
+.chat-panel-active .chat-messages{overscroll-behavior-y:auto!important;overscroll-behavior:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
+.chat-panel-active{overscroll-behavior-y:auto!important}
