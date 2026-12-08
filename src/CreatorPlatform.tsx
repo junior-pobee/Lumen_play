@@ -12,9 +12,15 @@ function getAvatarUrl(path?: string | null) {
 }
 
 function getSocialUrl(value: string, platform: "website" | "instagram" | "tiktok" | "youtube" | "linkedin") {
-  const clean = value.trim().replace(/^@(?=https?:\/\/)/i, "");
+  const clean = value.trim().replace(/^@(?=https?:)/i, "");
   if (!clean) return "";
-  const base: Record<string, string> = {
+  const hosts: Record<string, string> = {
+    instagram: "www.instagram.com",
+    tiktok: "www.tiktok.com",
+    youtube: "www.youtube.com",
+    linkedin: "www.linkedin.com"
+  };
+  const bases: Record<string, string> = {
     instagram: "https://www.instagram.com/",
     tiktok: "https://www.tiktok.com/@",
     youtube: "https://www.youtube.com/@",
@@ -26,18 +32,20 @@ function getSocialUrl(value: string, platform: "website" | "instagram" | "tiktok
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
     } catch { return ""; }
   }
-  const embedded = clean.match(/https?:\/{1,2}(?:www\.|m\.)?(?:instagram|tiktok|youtube|linkedin)\.com\/[^\s]+/i);
-  const candidate = embedded?.[0] || clean;
-  const handle = candidate.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  const escaped = platform === "youtube" ? "youtube\\.com" : platform === "instagram" ? "instagram\\.com" : platform === "tiktok" ? "tiktok\\.com" : "linkedin\\.com";
+  const matches = [...clean.matchAll(new RegExp("https?:/{1,2}(?:www\\.|m\\.)?" + escaped + "/[^\\s]*", "ig"))];
+  let candidate = matches.length ? matches[matches.length - 1][0] : clean;
+  candidate = candidate.replace(/^@(?=https?:)/i, "").replace(/^https?:\/(?!\/)/i, match => match + "/");
   try {
-    const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : base[platform] + handle);
+    const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : bases[platform] + candidate.replace(/^@/, "").replace(/^\/+|\/+$/g, ""));
     const allowed = platform === "instagram" ? ["instagram.com", "www.instagram.com"] : platform === "tiktok" ? ["tiktok.com", "www.tiktok.com", "m.tiktok.com"] : platform === "youtube" ? ["youtube.com", "www.youtube.com", "m.youtube.com"] : ["linkedin.com", "www.linkedin.com"];
-    if (!allowed.includes(url.hostname.toLowerCase())) return base[platform] + handle;
+    if (!allowed.includes(url.hostname.toLowerCase())) return bases[platform] + candidate.replace(/^@/, "");
     const path = url.pathname.split("/").filter(Boolean);
-    if (!path.length) return base[platform] + handle;
-    const host = platform === "instagram" ? "www.instagram.com" : platform === "tiktok" ? "www.tiktok.com" : platform === "youtube" ? "www.youtube.com" : "www.linkedin.com";
-    return "https://" + host + "/" + path.join("/") + (platform === "tiktok" ? "" : "/");
-  } catch { return base[platform] + handle; }
+    if (!path.length) return bases[platform] + candidate.replace(/^@/, "");
+    return "https://" + hosts[platform] + "/" + path.join("/") + (platform === "tiktok" ? "" : "/");
+  } catch {
+    return bases[platform] + candidate.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  }
 }
 
 type CreatorVideo = {
@@ -619,7 +627,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat, onOp
     if (!user) return;
     setBusy(true);
     setMessage("");
-    const socialLinks = { instagram: editInstagram.trim(), tiktok: editTikTok.trim(), youtube: editYouTube.trim(), linkedin: editLinkedIn.trim() };
+    const socialLinks = { instagram: getSocialUrl(editInstagram, "instagram"), tiktok: getSocialUrl(editTikTok, "tiktok"), youtube: getSocialUrl(editYouTube, "youtube"), linkedin: getSocialUrl(editLinkedIn, "linkedin") };
     try {
       const { data, error } = await supabase.from("profiles").update({ display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
       if (error) throw error;
