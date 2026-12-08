@@ -12,6 +12,7 @@ type ChatUser = {
   username: string;
   display_name: string;
   avatar_path?: string | null;
+  is_online?: boolean;
 };
 
 type ConversationRow = {
@@ -241,6 +242,19 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   callStateRef.current = callState;
 
   useEffect(() => {
+    const channel = supabase.channel("lumen-chat-online-status")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+        const row = payload.new as { id: string; is_online?: boolean };
+        const isOnline = !!row.is_online;
+        setSearchResults(current => current.map(person => person.id === row.id ? { ...person, is_online: isOnline } : person));
+        setConversations(current => current.map(item => item.partner.id === row.id ? { ...item, partner: { ...item.partner, is_online: isOnline } } : item));
+        setActivePartner(current => current?.id === row.id ? { ...current, is_online: isOnline } : current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
     let alive = true;
     supabase.auth.getSession().then(({ data }) => {
       if (alive) setUser(data.session?.user ?? null);
@@ -285,7 +299,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   const loadMyProfile = useCallback(async () => {
     if (!user?.id) return;
-    const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", user.id).maybeSingle();
+    const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", user.id).maybeSingle();
     setMyProfile(data || null);
   }, [user?.id]);
 
@@ -1073,6 +1087,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function signOut() {
     await cleanupCall();
+    if (user?.id) await supabase.from("profiles").update({ is_online: false }).eq("id", user.id);
     await supabase.auth.signOut();
   }
 
@@ -1118,12 +1133,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
             <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
           <button type="button" className="chat-history-link" onClick={() => setShowChatHistory(value => !value)}>Chat history</button>
-          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small></span><MessageCircle size={17} /></button>)}</div>}
+          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small>@{person.username}</small><small className={"chat-online-status " + (person.is_online ? "online" : "")}>{person.is_online ? "Online" : "Offline"}</small></span><MessageCircle size={17} /></button>)}</div>}
           {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
             {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
               <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
-              <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
+              <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className={"chat-online-status " + (item.partner.is_online ? "online" : "")}>{item.partner.is_online ? "Online" : "Offline"}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
             </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
             {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
@@ -1136,7 +1151,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           ) : (
             <>
               <header className="chat-thread-header">
-                <div className="chat-thread-person"><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={() => onOpenProfile?.(activePartner)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenProfile?.(activePartner); } }}>{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small></span></div>
+                <div className="chat-thread-person"><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={() => onOpenProfile?.(activePartner)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenProfile?.(activePartner); } }}>{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small>@{activePartner.username}</small><small className={"chat-online-status " + (activePartner.is_online ? "online" : "")}>{activePartner.is_online ? "Online" : "Offline"}</small></span></div>
                 <div className="chat-thread-actions">
                   <button onClick={closeConversation} disabled={callState !== "idle"} title="Close chat and return to your conversations"><ArrowLeft size={17} /></button>
                   <button onClick={() => startCall("audio")} disabled={callState !== "idle"} title="Audio call"><Phone size={17} /></button>
