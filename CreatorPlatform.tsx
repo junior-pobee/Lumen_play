@@ -1204,7 +1204,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
     event.preventDefault();
     if (!user) return setMessage("Sign in before uploading.");
     if (!file) return setMessage("Choose a video file first.");
-    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) return setMessage("Choose an MP4, WebM or MOV video.");
+    if (!/^video\/(mp4|webm|quicktime)(;|$)/i.test(file.type)) return setMessage("Choose an MP4, WebM or MOV video.");
     if (file.size > 200 * 1024 * 1024) return setMessage("This file is larger than the 200 MB upload limit.");
     if (!title.trim()) return setMessage("Add a title for your video.");
     setBusy(true);
