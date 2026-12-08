@@ -243,11 +243,31 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   callStateRef.current = callState;
 
   useEffect(() => {
-    const isOnline = (id: string) => onlineUserIds.includes(id);
-    setSearchResults(current => current.map(person => ({ ...person, is_online: isOnline(person.id) })));
-    setConversations(current => current.map(item => ({ ...item, partner: { ...item.partner, is_online: isOnline(item.partner.id) } })));
-    setActivePartner(current => current ? { ...current, is_online: isOnline(current.id) } : current);
-  }, [onlineUserIds, searchResults.length, conversations.length, activePartner?.id]);
+    const applyPeople = (current: ChatUser[]) => {
+      let changed = false;
+      const next = current.map(person => {
+        const is_online = onlineUserIds.includes(person.id);
+        if (person.is_online !== is_online) changed = true;
+        return person.is_online === is_online ? person : { ...person, is_online };
+      });
+      return changed ? next : current;
+    };
+    setSearchResults(applyPeople);
+    setConversations(current => {
+      let changed = false;
+      const next = current.map(item => {
+        const is_online = onlineUserIds.includes(item.partner.id);
+        if (item.partner.is_online !== is_online) changed = true;
+        return item.partner.is_online === is_online ? item : { ...item, partner: { ...item.partner, is_online } };
+      });
+      return changed ? next : current;
+    });
+    setActivePartner(current => {
+      if (!current) return current;
+      const is_online = onlineUserIds.includes(current.id);
+      return current.is_online === is_online ? current : { ...current, is_online };
+    });
+  }, [onlineUserIds, searchResults.map(person => person.id).join("|"), conversations.map(item => item.partner.id).join("|"), activePartner?.id]);
 
   useEffect(() => {
     let alive = true;
