@@ -1147,88 +1147,145 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   async function renderStudioEdits(): Promise<File> {
     const video = editorVideoRef.current;
     if (!video || !file) throw new Error("Choose or record a video before editing.");
-    if (video.readyState < 2) await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error("The video preview could not be loaded."));
-    });
+    if (!MediaRecorder.isTypeSupported("video/webm")) throw new Error("Video rendering is not supported in this browser. Try the latest Chrome browser.");
+    if (video.readyState < 2) {
+      await new Promise<void>((resolve, reject) => {
+        const onReady = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("The video preview could not be loaded.")); };
+        const cleanup = () => {
+          video.removeEventListener("loadeddata", onReady);
+          video.removeEventListener("error", onError);
+        };
+        video.addEventListener("loadeddata", onReady, { once: true });
+        video.addEventListener("error", onError, { once: true });
+        video.load();
+      });
+    }
+    const sourceWidth = video.videoWidth || 1280;
+    const sourceHeight = video.videoHeight || 720;
+    const scaleFactor = Math.min(1, 1280 / Math.max(sourceWidth, sourceHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.min(video.videoWidth || 1280, 1920);
-    canvas.height = Math.min(video.videoHeight || 720, 1920);
-    const context = canvas.getContext("2d");
+    canvas.width = Math.max(2, Math.round(sourceWidth * scaleFactor / 2) * 2);
+    canvas.height = Math.max(2, Math.round(sourceHeight * scaleFactor / 2) * 2);
+    const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Video editing is not available in this browser.");
-    const canvasStream = canvas.captureStream(30);
-    const sourceStream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
-    sourceStream?.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+    const canvasStream = canvas.captureStream(24);
+    let sourceStream: MediaStream | null = null;
     let musicElement: HTMLAudioElement | null = null;
     let musicStream: MediaStream | null = null;
-    if (musicFile) {
-      musicElement = new Audio(URL.createObjectURL(musicFile));
-      musicElement.loop = true;
-      musicElement.volume = 0.65;
-      const capture = (musicElement as HTMLAudioElement & { captureStream?: () => MediaStream }).captureStream;
-      if (capture) {
-        musicStream = capture.call(musicElement);
-        musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+    let musicUrl = "";
+    let animationFrame = 0;
+    let renderTimer: ReturnType<typeof setTimeout> | null = null;
+    let output: MediaRecorder | null = null;
+    let completed = false;
+    try {
+      const captureVideo = video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+      const captureSource = captureVideo.captureStream || captureVideo.mozCaptureStream;
+      if (captureSource) {
+        sourceStream = captureSource.call(video);
+        sourceStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
       }
-      await musicElement.play().catch(() => undefined);
+      if (musicFile) {
+        musicUrl = URL.createObjectURL(musicFile);
+        musicElement = new Audio(musicUrl);
+        musicElement.loop = true;
+        musicElement.volume = 0.65;
+        const audioCapture = musicElement as HTMLAudioElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+        const captureAudio = audioCapture.captureStream || audioCapture.mozCaptureStream;
+        if (captureAudio) {
+          musicStream = captureAudio.call(musicElement);
+          musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+          await musicElement.play().catch(() => undefined);
+        }
+      }
+      const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 3500000 } : { videoBitsPerSecond: 3500000 });
+      const chunks: Blob[] = [];
+      const finished = new Promise<Blob>((resolve, reject) => {
+        output!.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
+        output!.onerror = () => reject(new Error("The edited video could not be rendered. Please try a shorter video or a lower-resolution recording."));
+        output!.onstop = () => {
+          const blob = new Blob(chunks, { type: output!.mimeType || "video/webm" });
+          if (blob.size) resolve(blob);
+          else reject(new Error("The edited video was empty. Please try applying the edits again."));
+        };
+      });
+      const filter = studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none";
+      const drawFrame = () => {
+        if (completed || video.paused || video.ended) {
+          if (!completed && output?.state === "recording") {
+            completed = true;
+            output.stop();
+          }
+          return;
+        }
+        context.filter = filter;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        context.filter = "none";
+        const scale = canvas.width / 720;
+        if (studioSticker) {
+          context.font = Math.round(58 * scale) + "px sans-serif";
+          context.textAlign = "right";
+          context.fillText(studioSticker, canvas.width - 28 * scale, 72 * scale);
+        }
+        if (studioText.trim()) {
+          context.font = "bold " + Math.round(34 * scale) + "px sans-serif";
+          context.textAlign = "center";
+          context.lineWidth = 5 * scale;
+          context.strokeStyle = "#111827";
+          context.fillStyle = "#ffffff";
+          context.strokeText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
+          context.fillText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
+        }
+        if (studioCaption.trim()) {
+          context.font = "bold " + Math.round(29 * scale) + "px sans-serif";
+          context.textAlign = "center";
+          context.lineWidth = 6 * scale;
+          context.strokeStyle = "#111827";
+          context.fillStyle = "#ffffff";
+          context.strokeText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
+          context.fillText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
+        }
+        animationFrame = window.requestAnimationFrame(drawFrame);
+      };
+      setStudioRendering(true);
+      video.pause();
+      video.currentTime = 0;
+      await new Promise<void>((resolve, reject) => {
+        if (video.readyState >= 2 && video.currentTime === 0) return resolve();
+        const onSeeked = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("The video could not be prepared for rendering.")); };
+        const cleanup = () => {
+          video.removeEventListener("seeked", onSeeked);
+          video.removeEventListener("error", onError);
+        };
+        video.addEventListener("seeked", onSeeked, { once: true });
+        video.addEventListener("error", onError, { once: true });
+      });
+      output.start(500);
+      await video.play();
+      drawFrame();
+      const durationLimit = Math.max(30000, Math.min(240000, ((Number.isFinite(video.duration) ? video.duration : 180) + 20) * 1000));
+      const result = await Promise.race([
+        finished,
+        new Promise<Blob>((_, reject) => {
+          renderTimer = setTimeout(() => reject(new Error("Rendering took too long on this device. Try a shorter video or a lower-resolution recording.")), durationLimit);
+        })
+      ]);
+      return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: result.type || "video/webm" });
+    } finally {
+      completed = true;
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      if (renderTimer) clearTimeout(renderTimer);
+      if (output?.state === "recording") output.stop();
+      canvasStream.getTracks().forEach(track => track.stop());
+      sourceStream?.getTracks().forEach(track => track.stop());
+      musicStream?.getTracks().forEach(track => track.stop());
+      if (musicElement) musicElement.pause();
+      if (musicUrl) URL.revokeObjectURL(musicUrl);
+      video.pause();
+      setStudioRendering(false);
     }
-    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    const output = new MediaRecorder(canvasStream, mimeType ? { mimeType } : undefined);
-    const chunks: Blob[] = [];
-    output.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    const finished = new Promise<Blob>((resolve, reject) => {
-      output.onerror = () => reject(new Error("The edited video could not be rendered."));
-      output.onstop = () => resolve(new Blob(chunks, { type: output.mimeType || "video/webm" }));
-    });
-    const drawFrame = () => {
-      if (video.paused || video.ended) return;
-      context.filter = studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none";
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      context.filter = "none";
-      const scale = canvas.width / 720;
-      if (studioSticker) {
-        context.font = Math.round(58 * scale) + "px sans-serif";
-        context.textAlign = "right";
-        context.fillText(studioSticker, canvas.width - 28 * scale, 72 * scale);
-      }
-      if (studioText.trim()) {
-        context.font = "bold " + Math.round(34 * scale) + "px sans-serif";
-        context.textAlign = "center";
-        context.lineWidth = 5 * scale;
-        context.strokeStyle = "#111827";
-        context.fillStyle = "#ffffff";
-        context.strokeText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
-        context.fillText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
-      }
-      if (studioCaption.trim()) {
-        context.font = "bold " + Math.round(29 * scale) + "px sans-serif";
-        context.textAlign = "center";
-        context.lineWidth = 6 * scale;
-        context.strokeStyle = "#111827";
-        context.fillStyle = "#ffffff";
-        context.strokeText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
-        context.fillText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
-      }
-      requestAnimationFrame(drawFrame);
-    };
-    setStudioRendering(true);
-    video.currentTime = 0;
-    await video.play();
-    output.start(500);
-    drawFrame();
-    await new Promise<void>(resolve => { video.onended = () => resolve(); });
-    if (output.state === "recording") output.stop();
-    const blob = await finished;
-    canvasStream.getTracks().forEach(track => track.stop());
-    sourceStream?.getTracks().forEach(track => track.stop());
-    musicStream?.getTracks().forEach(track => track.stop());
-    if (musicElement) {
-      musicElement.pause();
-      URL.revokeObjectURL(musicElement.src);
-    }
-    video.pause();
-    setStudioRendering(false);
-    return new File([blob], "lumen-play-edited-" + Date.now() + ".webm", { type: blob.type });
   }
 
   async function applyStudioEdits() {
