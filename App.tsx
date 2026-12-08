@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
+import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
-  TrendingUp, Youtube
+  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck
 } from "lucide-react";
 
 type Video = {
@@ -22,6 +23,7 @@ type Video = {
 };
 
 type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
+type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
@@ -86,6 +88,13 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [startupVisible, setStartupVisible] = useState(true);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
+  const [profilePopupLoading, setProfilePopupLoading] = useState(false);
+  const [profilePopupFollowing, setProfilePopupFollowing] = useState(false);
+  const [profilePopupFollowers, setProfilePopupFollowers] = useState(0);
+  const [profilePopupFollowingCount, setProfilePopupFollowingCount] = useState(0);
+  const [profilePopupBusy, setProfilePopupBusy] = useState(false);
+  const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -106,6 +115,69 @@ function App() {
       loadTrending();
     }
   }, []);
+
+  async function openProfilePopup(profileId: string) {
+    setProfilePopup(null);
+    setProfilePopupLoading(true);
+    try {
+      const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").eq("id", profileId).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("This profile is no longer available.");
+      setProfilePopup(data as PublicProfile);
+      const { data: auth } = await supabase.auth.getUser();
+      const currentUserId = auth.user?.id;
+      const [followers, followingTotal, relation] = await Promise.all([
+        supabase.from("creator_follows").select("follower_id", { count: "exact", head: true }).eq("creator_id", profileId),
+        supabase.from("creator_follows").select("creator_id", { count: "exact", head: true }).eq("follower_id", profileId),
+        currentUserId && currentUserId !== profileId ? supabase.from("creator_follows").select("follower_id").eq("follower_id", currentUserId).eq("creator_id", profileId).maybeSingle() : Promise.resolve({ data: null })
+      ]);
+      setProfilePopupFollowers(followers.count || 0);
+      setProfilePopupFollowingCount(followingTotal.count || 0);
+      setProfilePopupFollowing(!!relation.data);
+    } catch (error) {
+      setProfilePopup(null);
+      window.alert(error instanceof Error ? error.message : "This profile could not be opened.");
+    } finally {
+      setProfilePopupLoading(false);
+    }
+  }
+
+  async function toggleProfilePopupFollow() {
+    if (!profilePopup || profilePopupBusy) return;
+    const { data: auth } = await supabase.auth.getUser();
+    const currentUserId = auth.user?.id;
+    if (!currentUserId) { window.alert("Sign in to follow creators."); return; }
+    if (currentUserId === profilePopup.id) return;
+    setProfilePopupBusy(true);
+    try {
+      if (profilePopupFollowing) {
+        const { error } = await supabase.from("creator_follows").delete().eq("follower_id", currentUserId).eq("creator_id", profilePopup.id);
+        if (error) throw error;
+        setProfilePopupFollowing(false);
+        setProfilePopupFollowers(value => Math.max(0, value - 1));
+      } else {
+        const { data, error } = await supabase.from("creator_follows").upsert({ follower_id: currentUserId, creator_id: profilePopup.id }, { onConflict: "follower_id,creator_id", ignoreDuplicates: true }).select("follower_id");
+        if (error) throw error;
+        if (data?.length) {
+          setProfilePopupFollowing(true);
+          setProfilePopupFollowers(value => value + 1);
+          await supabase.from("creator_notifications").insert({ recipient_id: profilePopup.id, actor_id: currentUserId, notification_type: "follow" });
+        }
+      }
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Your follow action could not be completed.");
+    } finally {
+      setProfilePopupBusy(false);
+    }
+  }
+
+  function messageFromProfilePopup() {
+    if (!profilePopup) return;
+    setChatTargetProfileId(profilePopup.id);
+    setProfilePopup(null);
+    setSection("Chat");
+    setMobileMenu(false);
+  }
 
   const isSaved = (video: Video) => saved.some(item => item.id === video.id);
 
@@ -309,7 +381,7 @@ function App() {
             </section>
           ) : section === "Downloads" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} />
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} />
             </CreatorPageBoundary>
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
@@ -350,10 +422,32 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
-          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} />
+          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} />
           {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
+      {profilePopupLoading && <div className="lumen-profile-popup-overlay" role="status"><div className="lumen-profile-popup-card"><span className="loader-ring" /><p>Opening profile…</p></div></div>}
+      {profilePopup && <div className="lumen-profile-popup-overlay" role="dialog" aria-modal="true" aria-label="Creator profile" onClick={() => setProfilePopup(null)}>
+        <div className="lumen-profile-popup-card" onClick={event => event.stopPropagation()}>
+          <button className="lumen-profile-popup-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button>
+          <div className="lumen-profile-popup-avatar">{profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /> : (profilePopup.display_name || profilePopup.username).slice(0, 1).toUpperCase()}</div>
+          <h2>{profilePopup.display_name || profilePopup.username}</h2>
+          <span className="lumen-profile-popup-username">@{profilePopup.username}</span>
+          <p className="lumen-profile-popup-bio">{profilePopup.bio || "Lumen Play creator"}</p>
+          <div className="lumen-profile-popup-stats"><span><b>{profilePopupFollowers}</b> Followers</span><span><b>{profilePopupFollowingCount}</b> Following</span></div>
+          <div className="lumen-profile-popup-actions">
+            <button onClick={() => void toggleProfilePopupFollow()} disabled={profilePopupBusy}>{profilePopupFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}</button>
+            <button onClick={messageFromProfilePopup}><MessageCircle size={16} /> Message</button>
+          </div>
+          <div className="lumen-profile-popup-links">
+            {profilePopup.website && <a href={/^https?:\/\//i.test(profilePopup.website) ? profilePopup.website : "https://" + profilePopup.website} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Website</a>}
+            {profilePopup.social_links?.instagram && <a href={"https://www.instagram.com/" + profilePopup.social_links.instagram.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Instagram size={15} /> Instagram</a>}
+            {profilePopup.social_links?.tiktok && <a href={"https://www.tiktok.com/@" + profilePopup.social_links.tiktok.replace(/^@/, "")} target="_blank" rel="noopener noreferrer">TikTok</a>}
+            {profilePopup.social_links?.youtube && <a href={"https://www.youtube.com/@" + profilePopup.social_links.youtube.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
+            {profilePopup.social_links?.linkedin && <a href={"https://www.linkedin.com/in/" + profilePopup.social_links.linkedin.replace(/^@/, "")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
+          </div>
+        </div>
+      </div>}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
     </div>
