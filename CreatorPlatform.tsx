@@ -744,7 +744,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function signOut() {
-    if (user?.id) await supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", user.id);
+    if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
     setMessage("You have signed out.");
   }
