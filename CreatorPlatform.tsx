@@ -155,7 +155,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
   });
 }
 
-export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void }) {
+export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onlineUserIds = [] }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onlineUserIds?: string[] }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Creator | null>(null);
   const [installAvailable, setInstallAvailable] = useState(false);
@@ -433,17 +433,12 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   }
 
   useEffect(() => {
-    const channel = supabase.channel("lumen-creator-online-status")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
-        const row = payload.new as Creator;
-        setCreators(current => current.map(person => person.id === row.id ? { ...person, is_online: !!row.is_online } : person));
-        setFollowList(current => current.map(person => person.id === row.id ? { ...person, is_online: !!row.is_online } : person));
-        setActiveCreator(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
-        setProfile(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    const applyStatus = (person: Creator) => ({ ...person, is_online: onlineUserIds.includes(person.id) });
+    setCreators(current => current.map(applyStatus));
+    setFollowList(current => current.map(applyStatus));
+    setActiveCreator(current => current ? applyStatus(current) : current);
+    setProfile(current => current ? applyStatus(current) : current);
+  }, [onlineUserIds, creators.length, followList.length, activeCreator?.id, profile?.id]);
 
   useEffect(() => {
     const channel = supabase.channel("creator-video-deletions")
