@@ -662,3 +662,24 @@ body{font-size:16px}
 
 .chat-panel-active .chat-messages{overscroll-behavior-y:auto!important;overscroll-behavior:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
 .chat-panel-active{overscroll-behavior-y:auto!important}
+
+.lumen-profile-popup-overlay{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:18px;background:#07101dc9;backdrop-filter:blur(13px);overflow:auto}
+.lumen-profile-popup-card{position:relative;width:min(100%,470px);max-height:min(88dvh,760px);overflow:auto;display:flex;flex-direction:column;align-items:center;padding:34px 26px 26px;border:1px solid #ffffffb0;border-radius:26px;background:linear-gradient(145deg,#fff,#f1f5fc);box-shadow:0 28px 90px #07101d55;text-align:center}
+.lumen-profile-popup-close{position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border:1px solid #dce5f1;border-radius:50%;background:#fff;color:#52637a}
+.lumen-profile-popup-avatar{width:clamp(112px,28vw,154px);height:clamp(112px,28vw,154px);display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#e8eff9;color:#315f9d;font-size:52px;font-weight:900;box-shadow:0 14px 38px #1c3d6825}
+.lumen-profile-popup-avatar img{width:100%;height:100%;object-fit:cover}
+.lumen-profile-popup-card h2{margin:18px 0 3px;color:#182337;font-size:25px;overflow-wrap:anywhere}
+.lumen-profile-popup-username{color:#718098;font-size:12px}
+.lumen-profile-popup-bio{max-width:390px;margin:14px 0;color:#53647d;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.lumen-profile-popup-stats{display:flex;justify-content:center;gap:30px;margin:9px 0 18px;color:#64738a;font-size:12px}
+.lumen-profile-popup-stats span{display:grid;gap:3px}
+.lumen-profile-popup-stats b{color:#1e2e45;font-size:18px}
+.lumen-profile-popup-actions{display:flex;width:100%;gap:10px}
+.lumen-profile-popup-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:12px;background:linear-gradient(120deg,#244f82,#3569b8);color:#fff;font-size:12px;font-weight:850}
+.lumen-profile-popup-actions button+button{border:1px solid #d5dfed;background:#edf3fb;color:#28558f}
+.lumen-profile-popup-actions button:disabled{opacity:.6}
+.lumen-profile-popup-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:17px}
+.lumen-profile-popup-links a{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid #dce4f0;border-radius:999px;background:#fff;color:#315e99;font-size:11px;font-weight:800;text-decoration:none}
+.chat-profile-trigger{cursor:pointer}
+.chat-profile-trigger:focus-visible{outline:2px solid #3569b8;outline-offset:3px}
+@media(max-width:480px){.lumen-profile-popup-card{padding:30px 18px 20px;border-radius:21px}.lumen-profile-popup-actions{gap:8px}.lumen-profile-popup-actions button{font-size:11px}}
