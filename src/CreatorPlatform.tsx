@@ -12,7 +12,7 @@ function getAvatarUrl(path?: string | null) {
 }
 
 function getSocialUrl(value: string, platform: "website" | "instagram" | "tiktok" | "youtube" | "linkedin") {
-  const clean = value.trim();
+  const clean = value.trim().replace(/^@(?=https?:\/\/)/i, "");
   if (!clean) return "";
   const base: Record<string, string> = {
     instagram: "https://www.instagram.com/",
@@ -26,15 +26,17 @@ function getSocialUrl(value: string, platform: "website" | "instagram" | "tiktok
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
     } catch { return ""; }
   }
-  const handle = clean.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  const embedded = clean.match(/https?:\/{1,2}(?:www\.|m\.)?(?:instagram|tiktok|youtube|linkedin)\.com\/[^\s]+/i);
+  const candidate = embedded?.[0] || clean;
+  const handle = candidate.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
   try {
-    const url = new URL(/^https?:\/\//i.test(clean) ? clean : base[platform] + handle);
+    const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : base[platform] + handle);
     const allowed = platform === "instagram" ? ["instagram.com", "www.instagram.com"] : platform === "tiktok" ? ["tiktok.com", "www.tiktok.com", "m.tiktok.com"] : platform === "youtube" ? ["youtube.com", "www.youtube.com", "m.youtube.com"] : ["linkedin.com", "www.linkedin.com"];
     if (!allowed.includes(url.hostname.toLowerCase())) return base[platform] + handle;
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (!parts.length) return base[platform] + handle;
+    const path = url.pathname.split("/").filter(Boolean);
+    if (!path.length) return base[platform] + handle;
     const host = platform === "instagram" ? "www.instagram.com" : platform === "tiktok" ? "www.tiktok.com" : platform === "youtube" ? "www.youtube.com" : "www.linkedin.com";
-    return "https://" + host + "/" + parts.join("/") + (platform === "tiktok" ? "" : "/");
+    return "https://" + host + "/" + path.join("/") + (platform === "tiktok" ? "" : "/");
   } catch { return base[platform] + handle; }
 }
 
