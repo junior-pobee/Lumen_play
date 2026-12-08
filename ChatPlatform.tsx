@@ -535,7 +535,13 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         const type = recorder.mimeType || "audio/webm";
         const extension = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
         const blob = new Blob(audioChunksRef.current, { type });
-        if (blob.size) setSelectedFile(new File([blob], "Lumen-voice-message-" + Date.now() + "." + extension, { type }));
+        if (blob.size > 0) {
+          const voiceFile = new File([blob], "Lumen-voice-message-" + Date.now() + "." + extension, { type });
+          setSelectedFile(voiceFile);
+          setNotice("Voice message ready. Tap Send to send it, or add text first.");
+        } else {
+          setNotice("No audio was captured. Please record again.");
+        }
         audioChunksRef.current = [];
         stream.getTracks().forEach(track => track.stop());
         audioStreamRef.current = null;
@@ -546,7 +552,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       recorder.start(1000);
       setIsRecordingAudio(true);
       audioLimitRef.current = setTimeout(() => {
-        if (audioRecorderRef.current?.state === "recording") audioRecorderRef.current.stop();
+        if (audioRecorderRef.current?.state === "recording") {
+      try { audioRecorderRef.current.requestData(); } catch {}
+      audioRecorderRef.current.stop();
+    }
       }, 180000);
     } catch (error) {
       audioStreamRef.current?.getTracks().forEach(track => track.stop());
