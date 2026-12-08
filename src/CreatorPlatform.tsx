@@ -808,7 +808,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat }: { 
       </div>
       <div className="creator-tabs">
         <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Videos</button>
-        <button className={mode === "creators" ? "selected" : ""} onClick={() => setMode("creators")}><Users size={15} /> Creators</button>
+        <button className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").order("created_at", { ascending: false }).limit(100).then(({ data, error }) => { if (error) setMessage(error.message); else setCreators((data || []).filter(person => person.id !== user?.id) as Creator[]); }); }}><Users size={15} /> Explore</button>
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
