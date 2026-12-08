@@ -854,7 +854,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
         if (lookupError) throw lookupError;
         if (existing) throw new Error("That username is already taken. Choose another one.");
       }
-      const { data, error } = await supabase.from("profiles").update({ username: cleanUsername, display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links").single();
+      const { data, error } = await supabase.from("profiles").update({ username: cleanUsername, display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
       if (error) {
         if (error.code === "23505") throw new Error("That username is already taken. Choose another one.");
         throw error;
