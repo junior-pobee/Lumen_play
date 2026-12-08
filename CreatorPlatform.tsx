@@ -1175,20 +1175,21 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     canvas.height = Math.max(2, Math.round(sourceHeight * scaleFactor / 2) * 2);
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Video editing is not available in this browser.");
-    const canvasStream = canvas.captureStream(15);
+    const canvasStream = canvas.captureStream(24);
     let sourceStream: MediaStream | null = null;
     let musicElement: HTMLAudioElement | null = null;
     let musicStream: MediaStream | null = null;
     let musicUrl = "";
-    let drawTimer: ReturnType<typeof setInterval> | null = null;
+    let drawFrameId = 0;
+    let lastFrameAt = 0;
     let renderTimer: ReturnType<typeof setTimeout> | null = null;
     let output: MediaRecorder | null = null;
     let stopped = false;
     const stopOutput = () => {
       if (stopped) return;
       stopped = true;
-      if (drawTimer) clearInterval(drawTimer);
-      drawTimer = null;
+      if (drawFrameId) cancelAnimationFrame(drawFrameId);
+      drawFrameId = 0;
       if (output?.state === "recording") output.stop();
     };
     try {
@@ -1285,7 +1286,18 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       drawFrame();
       output.start(1000);
       video.addEventListener("ended", stopOutput, { once: true });
-      drawTimer = setInterval(drawFrame, 67);
+      const renderFrames = (timestamp: number) => {
+        if (stopped || video.ended) {
+          stopOutput();
+          return;
+        }
+        if (timestamp - lastFrameAt >= 1000 / 24) {
+          drawFrame();
+          lastFrameAt = timestamp;
+        }
+        drawFrameId = requestAnimationFrame(renderFrames);
+      };
+      drawFrameId = requestAnimationFrame(renderFrames);
       await video.play();
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 180;
       const durationLimit = Math.max(30000, Math.min(240000, (duration + 30) * 1000));
@@ -1300,7 +1312,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: "video/webm" });
     } finally {
       stopOutput();
-      if (drawTimer) clearInterval(drawTimer);
+      if (drawFrameId) cancelAnimationFrame(drawFrameId);
       if (renderTimer) clearTimeout(renderTimer);
       canvasStream.getTracks().forEach(track => track.stop());
       sourceStream?.getTracks().forEach(track => track.stop());
@@ -1623,7 +1635,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           </div>}
           {profileActionCreator && createPortal(<div className="creator-profile-action-overlay" role="dialog" aria-modal="true" onClick={() => { suppressProfileClick.current = false; setProfileActionCreator(null); }}><div className="creator-profile-action-card" onClick={event => event.stopPropagation()}><div><b>{profileActionCreator.display_name || profileActionCreator.username}</b><small>@{profileActionCreator.username}</small></div><button onClick={() => { suppressProfileClick.current = false; setProfilePreview(profileActionCreator); setProfileActionCreator(null); }}><Eye size={17} /> Preview profile</button></div></div>, document.body)}
           {profilePreview && createPortal(<div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile preview" onClick={() => setProfilePreview(null)}><div className="creator-profile-preview-card" onClick={event => event.stopPropagation()}><div className="creator-profile-preview-avatar">{profilePreview.avatar_path ? <img draggable={false} onContextMenu={event => event.preventDefault()} src={getAvatarUrl(profilePreview.avatar_path)} alt="" /> : (profilePreview.display_name || profilePreview.username).slice(0, 1).toUpperCase()}</div><h2>{profilePreview.display_name || profilePreview.username}</h2><p>@{profilePreview.username}</p><p>{profilePreview.bio || "Lumen Play creator"}</p><div className="creator-profile-preview-links">{profilePreview.website && <a href={getSocialUrl(profilePreview.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}{profilePreview.social_links?.instagram && <a href={getSocialHref(profilePreview.social_links.instagram, "instagram")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Instagram size={14} /> Instagram</a>}{profilePreview.social_links?.tiktok && <a href={getSocialHref(profilePreview.social_links.tiktok, "tiktok")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer">TikTok</a>}{profilePreview.social_links?.youtube && <a href={getSocialHref(profilePreview.social_links.youtube, "youtube")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Youtube size={14} /> YouTube</a>}{profilePreview.social_links?.linkedin && <a href={getSocialHref(profilePreview.social_links.linkedin, "linkedin")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Linkedin size={14} /> LinkedIn</a>}</div><span className="creator-profile-preview-hint">Tap outside to close</span></div></div>, document.body)}
-          {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button className="text-action" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><video controls autoPlay playsInline src={expandedVideo.playbackUrl} /><p>{expandedVideo.description}</p></div></div>, document.body)}
+          {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button type="button" className="creator-expanded-delete" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><video controls autoPlay playsInline src={expandedVideo.playbackUrl} /><p>{expandedVideo.description}</p></div></div>, document.body)}
           {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
             <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
