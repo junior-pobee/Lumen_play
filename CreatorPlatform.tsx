@@ -1147,43 +1147,59 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   async function renderStudioEdits(): Promise<File> {
     const video = editorVideoRef.current;
     if (!video || !file) throw new Error("Choose or record a video before editing.");
-    if (!MediaRecorder.isTypeSupported("video/webm")) throw new Error("Video rendering is not supported in this browser. Try the latest Chrome browser.");
+    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream || !MediaRecorder.isTypeSupported("video/webm")) throw new Error("Video rendering is not supported in this browser. Try the latest Chrome browser.");
+    let readyTimer: ReturnType<typeof setTimeout> | null = null;
     if (video.readyState < 2) {
       await new Promise<void>((resolve, reject) => {
-        const onReady = () => { cleanup(); resolve(); };
-        const onError = () => { cleanup(); reject(new Error("The video preview could not be loaded.")); };
         const cleanup = () => {
           video.removeEventListener("loadeddata", onReady);
+          video.removeEventListener("canplay", onReady);
           video.removeEventListener("error", onError);
+          if (readyTimer) clearTimeout(readyTimer);
         };
+        const onReady = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("The video preview could not be loaded. Try selecting the video again.")); };
         video.addEventListener("loadeddata", onReady, { once: true });
+        video.addEventListener("canplay", onReady, { once: true });
         video.addEventListener("error", onError, { once: true });
+        readyTimer = setTimeout(() => { cleanup(); reject(new Error("The video is taking too long to load. Try a smaller video.")); }, 15000);
         video.load();
       });
     }
     const sourceWidth = video.videoWidth || 1280;
     const sourceHeight = video.videoHeight || 720;
-    const scaleFactor = Math.min(1, 1280 / Math.max(sourceWidth, sourceHeight));
+    const scaleFactor = Math.min(1, 720 / Math.max(sourceWidth, sourceHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(2, Math.round(sourceWidth * scaleFactor / 2) * 2);
     canvas.height = Math.max(2, Math.round(sourceHeight * scaleFactor / 2) * 2);
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Video editing is not available in this browser.");
-    const canvasStream = canvas.captureStream(24);
+    const canvasStream = canvas.captureStream(15);
     let sourceStream: MediaStream | null = null;
     let musicElement: HTMLAudioElement | null = null;
     let musicStream: MediaStream | null = null;
     let musicUrl = "";
-    let animationFrame = 0;
+    let drawTimer: ReturnType<typeof setInterval> | null = null;
     let renderTimer: ReturnType<typeof setTimeout> | null = null;
     let output: MediaRecorder | null = null;
-    let completed = false;
+    let stopped = false;
+    const stopOutput = () => {
+      if (stopped) return;
+      stopped = true;
+      if (drawTimer) clearInterval(drawTimer);
+      drawTimer = null;
+      if (output?.state === "recording") output.stop();
+    };
     try {
       const captureVideo = video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
       const captureSource = captureVideo.captureStream || captureVideo.mozCaptureStream;
       if (captureSource) {
-        sourceStream = captureSource.call(video);
-        sourceStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+        try {
+          sourceStream = captureSource.call(video);
+          sourceStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+        } catch {
+          sourceStream = null;
+        }
       }
       if (musicFile) {
         musicUrl = URL.createObjectURL(musicFile);
@@ -1193,17 +1209,21 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         const audioCapture = musicElement as HTMLAudioElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
         const captureAudio = audioCapture.captureStream || audioCapture.mozCaptureStream;
         if (captureAudio) {
-          musicStream = captureAudio.call(musicElement);
-          musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
-          await musicElement.play().catch(() => undefined);
+          try {
+            musicStream = captureAudio.call(musicElement);
+            musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+            await musicElement.play().catch(() => undefined);
+          } catch {
+            musicStream = null;
+          }
         }
       }
       const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 3500000 } : { videoBitsPerSecond: 3500000 });
+      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 1600000 } : { videoBitsPerSecond: 1600000 });
       const chunks: Blob[] = [];
       const finished = new Promise<Blob>((resolve, reject) => {
         output!.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
-        output!.onerror = () => reject(new Error("The edited video could not be rendered. Please try a shorter video or a lower-resolution recording."));
+        output!.onerror = () => reject(new Error("The edited video could not be rendered. Try a shorter video or remove the music track."));
         output!.onstop = () => {
           const blob = new Blob(chunks, { type: output!.mimeType || "video/webm" });
           if (blob.size) resolve(blob);
@@ -1212,13 +1232,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       });
       const filter = studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none";
       const drawFrame = () => {
-        if (completed || video.paused || video.ended) {
-          if (!completed && output?.state === "recording") {
-            completed = true;
-            output.stop();
-          }
+        if (stopped || video.ended) {
+          stopOutput();
           return;
         }
+        if (video.readyState < 2) return;
         context.filter = filter;
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         context.filter = "none";
@@ -1246,38 +1264,42 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           context.strokeText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
           context.fillText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
         }
-        animationFrame = window.requestAnimationFrame(drawFrame);
       };
       setStudioRendering(true);
       video.pause();
-      video.currentTime = 0;
-      await new Promise<void>((resolve, reject) => {
-        if (video.readyState >= 2 && video.currentTime === 0) return resolve();
-        const onSeeked = () => { cleanup(); resolve(); };
-        const onError = () => { cleanup(); reject(new Error("The video could not be prepared for rendering.")); };
-        const cleanup = () => {
-          video.removeEventListener("seeked", onSeeked);
-          video.removeEventListener("error", onError);
-        };
-        video.addEventListener("seeked", onSeeked, { once: true });
-        video.addEventListener("error", onError, { once: true });
-      });
-      output.start(500);
-      await video.play();
+      if (video.currentTime > 0.05) {
+        await new Promise<void>((resolve, reject) => {
+          const onSeeked = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("The video could not be prepared for rendering.")); };
+          const cleanup = () => {
+            video.removeEventListener("seeked", onSeeked);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          video.currentTime = 0;
+        });
+      }
       drawFrame();
-      const durationLimit = Math.max(30000, Math.min(240000, ((Number.isFinite(video.duration) ? video.duration : 180) + 20) * 1000));
+      output.start(1000);
+      video.addEventListener("ended", stopOutput, { once: true });
+      drawTimer = setInterval(drawFrame, 67);
+      await video.play();
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 180;
+      const durationLimit = Math.max(30000, Math.min(240000, (duration + 30) * 1000));
+      renderTimer = setTimeout(stopOutput, durationLimit);
       const result = await Promise.race([
         finished,
         new Promise<Blob>((_, reject) => {
-          renderTimer = setTimeout(() => reject(new Error("Rendering took too long on this device. Try a shorter video or a lower-resolution recording.")), durationLimit);
+          const checkTimer = setTimeout(() => reject(new Error("Rendering could not finish on this device. Try a shorter video.")), durationLimit + 5000);
+          finished.then(() => clearTimeout(checkTimer), () => clearTimeout(checkTimer));
         })
       ]);
       return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: "video/webm" });
     } finally {
-      completed = true;
-      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      stopOutput();
+      if (drawTimer) clearInterval(drawTimer);
       if (renderTimer) clearTimeout(renderTimer);
-      if (output?.state === "recording") output.stop();
       canvasStream.getTracks().forEach(track => track.stop());
       sourceStream?.getTracks().forEach(track => track.stop());
       musicStream?.getTracks().forEach(track => track.stop());
@@ -1286,6 +1308,18 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       video.pause();
       setStudioRendering(false);
     }
+  }
+
+  function downloadStudioVideo() {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name || "lumen-play-video.webm";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function applyStudioEdits() {
@@ -1557,7 +1591,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <div className="lumen-studio-tool"><b>Visual filters</b><div className="lumen-filter-row">{[{id:"none",label:"Original"},{id:"warm",label:"Warm"},{id:"mono",label:"B&W"},{id:"cool",label:"Cool"},{id:"vivid",label:"Vivid"}].map(filter => <button type="button" key={filter.id} className={studioFilter === filter.id ? "selected" : ""} onClick={() => setStudioFilter(filter.id)}>{filter.label}</button>)}</div></div>
               <label className="lumen-music-picker">Add music or sound<input type="file" accept="audio/*" onChange={event => setMusicFile(event.target.files?.[0] || null)} /><span>{musicFile ? musicFile.name : "Choose an audio track from your device"}</span></label>
               {studioError && <small className="lumen-studio-error">{studioError}</small>}
-              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={() => void applyStudioEdits()} disabled={studioRendering}>{studioRendering ? "Rendering edits…" : "Apply edits"}</button></div>
+              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={downloadStudioVideo} disabled={studioRendering || !file}><Download size={15} /> Download video</button><button type="button" className="outline-action" onClick={() => void applyStudioEdits()} disabled={studioRendering}>{studioRendering ? "Rendering edits…" : "Apply edits"}</button></div>
             </div>}
             <form onSubmit={publishVideo}>
               <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
