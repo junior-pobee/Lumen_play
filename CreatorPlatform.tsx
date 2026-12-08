@@ -222,7 +222,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [studioCaption, setStudioCaption] = useState("");
   const [studioText, setStudioText] = useState("");
-  const [studioSticker, setStudioSticker] = useState("✨");
+  const [studioSticker, setStudioSticker] = useState("");
   const [studioFilter, setStudioFilter] = useState("none");
   const [musicFile, setMusicFile] = useState<File | null>(null);
   const [studioRendering, setStudioRendering] = useState(false);
@@ -1138,7 +1138,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setMusicFile(null);
     setStudioCaption("");
     setStudioText("");
-    setStudioSticker("✨");
+    setStudioSticker("");
     setStudioFilter("none");
     if (editorUrlRef.current) URL.revokeObjectURL(editorUrlRef.current);
     editorUrlRef.current = "";
@@ -1310,32 +1310,22 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     }
   }
 
-  function downloadStudioVideo() {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = file.name || "lumen-play-video.webm";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function applyStudioEdits() {
+  async function downloadStudioVideo() {
     if (!file || studioRendering) return;
     try {
       setStudioError("");
-      const edited = await renderStudioEdits();
-      setFile(edited);
-      setStudioCaption("");
-      setStudioText("");
-      setMusicFile(null);
-      setStudioFilter("none");
-      setStudioPreviewUrl("");
+      const hasEdits = Boolean(studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none" || musicFile);
+      const downloadFile = hasEdits ? await renderStudioEdits() : file;
+      const url = URL.createObjectURL(downloadFile);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = downloadFile.name || "lumen-play-video.webm";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      setStudioError(error instanceof Error ? error.message : "The edits could not be applied.");
-      setStudioRendering(false);
+      setStudioError(error instanceof Error ? error.message : "The edited video could not be downloaded.");
     }
   }
 
@@ -1372,18 +1362,20 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setBusy(true);
     setMessage("");
     setUploadProgress(0);
-    const path = user.id + "/" + crypto.randomUUID() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     try {
+      const hasEdits = Boolean(studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none" || musicFile);
+      const uploadFile = hasEdits ? await renderStudioEdits() : file;
+      const path = user.id + "/" + crypto.randomUUID() + "-" + uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) throw new Error("Your session expired. Sign in again.");
-      await uploadWithProgress(file, path, sessionData.session.access_token, setUploadProgress);
+      await uploadWithProgress(uploadFile, path, sessionData.session.access_token, setUploadProgress);
       const { error } = await supabase.from("videos").insert({
         user_id: user.id,
         title: title.trim(),
         description: description.trim(),
         storage_path: path,
-        mime_type: (file.type || "video/mp4").split(";")[0].trim().toLowerCase(),
-        file_size: file.size,
+        mime_type: (uploadFile.type || "video/mp4").split(";")[0].trim().toLowerCase(),
+        file_size: uploadFile.size,
         download_allowed: downloadAllowed,
         visibility: "public",
         status: "published"
@@ -1591,7 +1583,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <div className="lumen-studio-tool"><b>Visual filters</b><div className="lumen-filter-row">{[{id:"none",label:"Original"},{id:"warm",label:"Warm"},{id:"mono",label:"B&W"},{id:"cool",label:"Cool"},{id:"vivid",label:"Vivid"}].map(filter => <button type="button" key={filter.id} className={studioFilter === filter.id ? "selected" : ""} onClick={() => setStudioFilter(filter.id)}>{filter.label}</button>)}</div></div>
               <label className="lumen-music-picker">Add music or sound<input type="file" accept="audio/*" onChange={event => setMusicFile(event.target.files?.[0] || null)} /><span>{musicFile ? musicFile.name : "Choose an audio track from your device"}</span></label>
               {studioError && <small className="lumen-studio-error">{studioError}</small>}
-              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={downloadStudioVideo} disabled={studioRendering || !file}><Download size={15} /> Download video</button><button type="button" className="outline-action" onClick={() => void applyStudioEdits()} disabled={studioRendering}>{studioRendering ? "Rendering edits…" : "Apply edits"}</button></div>
+              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={() => void downloadStudioVideo()} disabled={studioRendering || !file}><Download size={15} /> {studioRendering ? "Preparing edited video…" : "Download edited video"}</button><span className="lumen-studio-auto-note">Edits apply automatically to the preview and are included when you download or publish.</span></div>
             </div>}
             <form onSubmit={publishVideo}>
               <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
