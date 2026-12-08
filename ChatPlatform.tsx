@@ -321,7 +321,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const ids = rows.map((row: ConversationRow) => row.id);
     const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
     const [profilesResult, statesResult, messagesResult] = await Promise.all([
-      supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", partnerIds),
+      supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").in("id", partnerIds),
       supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at,last_read_at,history_deleted_at").eq("user_id", user.id).in("conversation_id", ids),
       supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(200)
     ]);
@@ -381,7 +381,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     }
     let partner = knownPartner;
     if (!partner) {
-      const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", partnerId).maybeSingle();
+      const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", partnerId).maybeSingle();
       partner = data || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
     }
     const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at,last_read_at,history_deleted_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
@@ -480,7 +480,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!active || !targetProfileId || !user?.id) return;
     let cancelled = false;
-    supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", targetProfileId).maybeSingle().then(({ data }) => {
+    supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", targetProfileId).maybeSingle().then(({ data }) => {
       if (cancelled) return;
       if (data) void openWithUser(data as ChatUser);
       onTargetProfileOpened?.();
@@ -499,7 +499,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setNotice("");
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,username,display_name,avatar_path")
+      .select("id,username,display_name,avatar_path,is_online")
       .ilike("username", "%" + term + "%")
       .neq("id", user.id)
       .limit(12);
@@ -954,7 +954,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       setCallMediaType(signal.mediaType || "audio");
       setCallState("incoming");
       const { data: conversation } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", signal.conversationId).maybeSingle();
-      const { data: profile } = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", signal.from).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", signal.from).maybeSingle();
       if (conversation && profile) await openConversationById(conversation.id, profile.id, profile);
     } else if (signal.type === "answer" && signal.callId === callIdRef.current && peerRef.current && signal.description) {
       await peerRef.current.setRemoteDescription(signal.description);
