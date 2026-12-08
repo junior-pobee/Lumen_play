@@ -693,3 +693,10 @@ body{font-size:16px}
 .creator-profile-card>.creator-avatar-large{display:block!important;flex:0 0 76px!important;width:76px!important;height:76px!important;min-width:76px!important;min-height:76px!important;max-width:76px!important;max-height:76px!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;padding:0!important;line-height:0!important}
 .creator-profile-card>.creator-avatar-large img,.creator-avatar-large>img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:50%!important;padding:0!important;margin:0!important}
 .creator-profile-preview-avatar img,.lumen-profile-popup-avatar img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important;border-radius:50%!important}
+
+.lumen-profile-popup-status,.chat-online-status,.creator-online-status{display:inline-flex;align-items:center;gap:6px;color:#77849a;font-size:10px;font-weight:700}
+.lumen-profile-popup-status i{width:8px;height:8px;display:inline-block;border-radius:50%;background:#9aa5b4}
+.lumen-profile-popup-status.online,.chat-online-status.online,.creator-online-status.online{color:#168653}
+.lumen-profile-popup-status.online i{background:#20b875;box-shadow:0 0 0 3px #20b87520}
+.chat-online-status,.creator-online-status{font-size:9px;line-height:1.3}
+.chat-online-status.online:before,.creator-online-status.online:before{content:"";width:6px;height:6px;display:inline-block;border-radius:50%;background:#20b875}
