@@ -97,39 +97,78 @@ function App() {
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
 
+  const [presenceUserId, setPresenceUserId] = useState<string | null>(null);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+
   useEffect(() => {
     let active = true;
     let currentUserId: string | null = null;
     supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session?.user?.id) {
-        currentUserId = data.session.user.id;
-        void supabase.from("profiles").update({ is_online: true, is_signed_in: true }).eq("id", currentUserId);
-      }
+      if (!active) return;
+      currentUserId = data.session?.user?.id || null;
+      setPresenceUserId(currentUserId);
+      if (currentUserId) void supabase.from("profiles").update({ is_signed_in: true }).eq("id", currentUserId);
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user?.id) {
-        currentUserId = session.user.id;
-        const userId = session.user.id;
-        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: true, is_signed_in: true }).eq("id", userId); }, 0);
+      const nextUserId = session?.user?.id || null;
+      if (event === "SIGNED_IN" && nextUserId) {
+        currentUserId = nextUserId;
+        setPresenceUserId(nextUserId);
+        window.setTimeout(() => { void supabase.from("profiles").update({ is_signed_in: true }).eq("id", nextUserId); }, 0);
       }
-      if (event === "SIGNED_OUT" && currentUserId) {
-        const userId = currentUserId;
+      if (event === "SIGNED_OUT") {
+        const previousUserId = currentUserId;
         currentUserId = null;
-        window.setTimeout(() => { void supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", userId); }, 0);
+        setPresenceUserId(null);
+        if (previousUserId) window.setTimeout(() => { void supabase.from("profiles").update({ is_signed_in: false }).eq("id", previousUserId); }, 0);
       }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
-    const channel = supabase.channel("lumen-profile-online-status")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
-        const row = payload.new as { id: string; is_online?: boolean };
-        setProfilePopup(current => current?.id === row.id ? { ...current, is_online: !!row.is_online } : current);
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    if (!presenceUserId) {
+      setOnlineUserIds([]);
+      return;
+    }
+    const channel = supabase.channel("lumen-play-presence-v1");
+    const syncOnlineUsers = () => {
+      const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
+      const ids = new Set<string>();
+      Object.values(state).forEach(entries => entries.forEach(entry => {
+        if (entry.user_id) ids.add(entry.user_id);
+      }));
+      setOnlineUserIds(Array.from(ids));
+    };
+    channel
+      .on("presence", { event: "sync" }, syncOnlineUsers)
+      .on("presence", { event: "join" }, syncOnlineUsers)
+      .on("presence", { event: "leave" }, syncOnlineUsers)
+      .subscribe(status => {
+        if (status === "SUBSCRIBED" && document.visibilityState === "visible") {
+          void channel.track({ user_id: presenceUserId, active: true });
+        }
+        syncOnlineUsers();
+      });
+    const updateVisibility = () => {
+      if (document.visibilityState === "visible") void channel.track({ user_id: presenceUserId, active: true });
+      else void channel.untrack();
+      syncOnlineUsers();
+    };
+    const leavePage = () => { void channel.untrack(); };
+    document.addEventListener("visibilitychange", updateVisibility);
+    window.addEventListener("pagehide", leavePage);
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("pagehide", leavePage);
+      void channel.untrack();
+      void supabase.removeChannel(channel);
+    };
+  }, [presenceUserId]);
+
+  useEffect(() => {
+    setProfilePopup(current => current ? { ...current, is_online: onlineUserIds.includes(current.id) } : current);
+  }, [onlineUserIds]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -417,7 +456,7 @@ function App() {
             </section>
           ) : section === "Downloads" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} />
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} />
             </CreatorPageBoundary>
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
@@ -458,7 +497,7 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
-          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} />
+          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} onlineUserIds={onlineUserIds} />
           {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
