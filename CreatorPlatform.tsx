@@ -172,7 +172,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
     xhr.open("POST", SUPABASE_URL + "/storage/v1/object/" + bucket + "/" + path.split("/").map(encodeURIComponent).join("/"));
     xhr.setRequestHeader("Authorization", "Bearer " + token);
     xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
-    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("Content-Type", (file.type || "application/octet-stream").split(";")[0].trim().toLowerCase());
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
     };
@@ -1109,7 +1109,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     recorder.ondataavailable = event => { if (event.data.size) recorderChunksRef.current.push(event.data); };
     recorder.onstop = () => {
       const blob = new Blob(recorderChunksRef.current, { type: recorder.mimeType || "video/webm" });
-      const recorded = new File([blob], "lumen-play-recording-" + Date.now() + ".webm", { type: blob.type });
+      const recorded = new File([blob], "lumen-play-recording-" + Date.now() + ".webm", { type: "video/webm" });
       setFile(recorded);
       setStudioCaption("");
       setStudioText("");
@@ -1272,7 +1272,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           renderTimer = setTimeout(() => reject(new Error("Rendering took too long on this device. Try a shorter video or a lower-resolution recording.")), durationLimit);
         })
       ]);
-      return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: result.type || "video/webm" });
+      return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: "video/webm" });
     } finally {
       completed = true;
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
@@ -1348,7 +1348,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         title: title.trim(),
         description: description.trim(),
         storage_path: path,
-        mime_type: file.type,
+        mime_type: (file.type || "video/mp4").split(";")[0].trim().toLowerCase(),
         file_size: file.size,
         download_allowed: downloadAllowed,
         visibility: "public",
