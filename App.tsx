@@ -130,9 +130,30 @@ function App() {
   const [profilePopupBusy, setProfilePopupBusy] = useState(false);
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [appInstalled, setAppInstalled] = useState(false);
 
   const [presenceUserId, setPresenceUserId] = useState<string | null>(null);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setAppInstalled(standalone);
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const handleInstalled = () => {
+      setInstallPrompt(null);
+      setAppInstalled(true);
+    };
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -490,7 +511,7 @@ function App() {
             </section>
           ) : section === "Downloads" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} />
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
           ) : section === "Chat" ? null : section === "Home" ? (
             <>
