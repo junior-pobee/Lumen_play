@@ -197,6 +197,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
   const [musicFile, setMusicFile] = useState<File | null>(null);
   const [studioRendering, setStudioRendering] = useState(false);
   const [studioError, setStudioError] = useState("");
+  const [studioPreviewUrl, setStudioPreviewUrl] = useState("");
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const editorVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -1169,13 +1170,29 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
       setStudioText("");
       setMusicFile(null);
       setStudioFilter("none");
-      if (editorUrlRef.current) URL.revokeObjectURL(editorUrlRef.current);
-      editorUrlRef.current = URL.createObjectURL(edited);
+      setStudioPreviewUrl("");
     } catch (error) {
       setStudioError(error instanceof Error ? error.message : "The edits could not be applied.");
       setStudioRendering(false);
     }
   }
+
+  useEffect(() => {
+    if (!cameraStream || !cameraVideoRef.current) return;
+    cameraVideoRef.current.srcObject = cameraStream;
+    void cameraVideoRef.current.play().catch(() => undefined);
+  }, [cameraStream]);
+
+  useEffect(() => {
+    if (!file) {
+      setStudioPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    editorUrlRef.current = url;
+    setStudioPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useEffect(() => () => {
     cameraStream?.getTracks().forEach(track => track.stop());
@@ -1404,7 +1421,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile }:
               {!cameraStream ? <><button type="button" className="lumen-studio-record" onClick={() => void openCamera()}><Camera size={20} /><b>Record a live video</b><span>Use your phone or computer camera</span></button><label className="file-drop"><UploadCloud size={24} /><b>Choose an existing video</b><span>MP4, WebM or MOV · maximum 200 MB</span><input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" onChange={event => setFile(event.target.files?.[0] || null)} /></label></> : <div className="lumen-camera-stage"><video ref={cameraVideoRef} autoPlay muted playsInline /><div className="lumen-camera-controls"><span>{recording ? "● Recording · " + Math.floor(recordingSeconds / 60) + ":" + String(recordingSeconds % 60).padStart(2,"0") : "Camera ready"}</span>{recording ? <button type="button" className="lumen-record-stop" onClick={stopRecording}>Stop recording</button> : <button type="button" className="lumen-record-start" onClick={startRecording}>Start recording</button>}<button type="button" className="lumen-camera-cancel" onClick={stopCamera}>Close camera</button></div><small>Maximum recording length: 3 minutes</small></div>}
             </div>}
             {file && <div className="lumen-studio-editor">
-              <div className="lumen-studio-preview"><video ref={editorVideoRef} key={file.name + file.size} src={editorUrlRef.current || URL.createObjectURL(file)} controls playsInline /><div className="lumen-studio-overlay">{studioSticker && <span>{studioSticker}</span>}{studioText && <b>{studioText}</b>}{studioCaption && <small>{studioCaption}</small>}</div></div>
+              <div className="lumen-studio-preview"><video ref={editorVideoRef} key={file.name + file.size} src={studioPreviewUrl} controls playsInline style={{ filter: studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none" }} /><div className="lumen-studio-overlay">{studioSticker && <span>{studioSticker}</span>}{studioText && <b>{studioText}</b>}{studioCaption && <small>{studioCaption}</small>}</div></div>
               <div className="lumen-studio-editor-head"><b>Video editor</b><span>{formatSize(file.size)}</span></div>
               <label>Caption<input value={studioCaption} onChange={event => setStudioCaption(event.target.value)} maxLength={180} placeholder="Add a caption to your video" /></label>
               <label>Text overlay<input value={studioText} onChange={event => setStudioText(event.target.value)} maxLength={100} placeholder="Add text on screen" /></label>
