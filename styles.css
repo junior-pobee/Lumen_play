@@ -689,3 +689,7 @@ body{font-size:16px}
 .avatar-upload-label input[type=file]{position:absolute;inset:0;width:100%;height:100%;max-width:none;padding:0;border:0;border-radius:50%;opacity:0;cursor:pointer}
 .avatar-upload-label:focus-within{outline:2px solid #3569b8;outline-offset:4px}
 @media(max-width:560px){.avatar-upload-label{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px}}
+
+.creator-profile-card>.creator-avatar-large{display:block!important;flex:0 0 76px!important;width:76px!important;height:76px!important;min-width:76px!important;min-height:76px!important;max-width:76px!important;max-height:76px!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;padding:0!important;line-height:0!important}
+.creator-profile-card>.creator-avatar-large img,.creator-avatar-large>img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:50%!important;padding:0!important;margin:0!important}
+.creator-profile-preview-avatar img,.lumen-profile-popup-avatar img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important;border-radius:50%!important}
