@@ -73,7 +73,8 @@ type IncomingCall = {
 
 type Props = {
   active?: boolean;
-  onOpenCreators: () => void;\n  onOpenProfile?: (person: ChatUser) => void;
+  onOpenCreators: () => void;
+  onOpenProfile?: (person: ChatUser) => void;
   onUnreadCount?: (count: number) => void;
   onNavigateChat?: () => void;
   initialRecipient?: ChatUser | null;
