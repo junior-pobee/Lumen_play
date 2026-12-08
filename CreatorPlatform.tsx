@@ -171,6 +171,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
   const [followList, setFollowList] = useState<Creator[]>([]);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
+  const [exploreLoading, setExploreLoading] = useState(false);
   const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "admin">(initialMode);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -663,14 +664,41 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
     setMessage("You have signed out.");
   }
 
+  async function loadCreators(term = "") {
+    setExploreLoading(true);
+    setMessage("");
+    try {
+      const columns = "id,username,display_name,bio,avatar_path,website,social_links";
+      let people: Creator[] = [];
+      if (term.trim()) {
+        const cleanTerm = term.trim().replace(/^@/, "");
+        const pattern = "%" + cleanTerm + "%";
+        const [usernameResult, nameResult] = await Promise.all([
+          supabase.from("profiles").select(columns).ilike("username", pattern).limit(100),
+          supabase.from("profiles").select(columns).ilike("display_name", pattern).limit(100)
+        ]);
+        if (usernameResult.error) throw usernameResult.error;
+        if (nameResult.error) throw nameResult.error;
+        const unique = new Map<string, Creator>();
+        for (const person of [...(usernameResult.data || []), ...(nameResult.data || [])]) unique.set(person.id, person as Creator);
+        people = Array.from(unique.values());
+      } else {
+        const { data, error } = await supabase.from("profiles").select(columns).limit(100);
+        if (error) throw error;
+        people = (data || []) as Creator[];
+      }
+      setCreators(people.filter(person => person.id !== user?.id));
+    } catch (error) {
+      setCreators([]);
+      setMessage(error instanceof Error ? error.message : "Creators could not be loaded. Check your connection and try again.");
+    } finally {
+      setExploreLoading(false);
+    }
+  }
+
   async function searchCreators(event: FormEvent) {
     event.preventDefault();
-    const term = search.trim().replace(/^@/, "");
-    if (!term) return;
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links").ilike("username", "%" + term + "%").limit(20);
-    if (error) setMessage(error.message);
-    setCreators(data || []);
-    setMode("creators");
+    await loadCreators(search.trim());
   }
 
   async function openCreator(creator: Creator) {
@@ -1038,7 +1066,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
       </div>
       <div className="creator-tabs">
         <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Videos</button>
-        <button className={mode === "creators" ? "selected" : ""} onClick={() => setMode("creators")}><Users size={15} /> Creators</button>
+        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Users size={15} /> Explore</button>
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
@@ -1088,7 +1116,7 @@ export default function CreatorPlatform({ initialMode = "feed" }: { initialMode?
             <button className="primary-action" disabled={busy || !file}>{busy ? "Publishing..." : "Publish video"}</button>
           </form>}
           {mode === "profile" && profile && <div className="creator-profile-card"><div className="creator-avatar-large">{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</div><h2>{profile.display_name || profile.username}</h2><p>@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button></div>}
-          {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a creator by username..." /><button>Search</button></form><div className="creator-results">{creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>)}</div></>}
+          {mode === "creators" && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} type="search" aria-label="Search creators by name or username" placeholder="Search by creator name or @username..." /><button>Search</button></form><div className="creator-results">{exploreLoading ? <div className="empty-state"><span className="loader-ring" /><p>Finding creators…</p></div> : creators.length ? creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small>@{creator.username}</small><small>{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>) : <div className="empty-state"><div className="empty-icon"><Users size={24} /></div><h3>No creators found</h3><p>Try another name or username, or check back when more people join Lumen Play.</p></div>}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small>@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator videos</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialUrl(activeCreator.social_links.instagram, "instagram")} target="_blank" rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialUrl(activeCreator.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialUrl(activeCreator.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialUrl(activeCreator.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div className="creator-feed-video-section">
             <div className="creator-feed-video-toggle"><button className="primary-button creator-see-all-button" onClick={() => void toggleCreatorVideoRail()}><span className="creator-see-all-label">{showAllVideos ? "Hide Videos" : "See All Videos"}</span><span className="creator-see-all-count">{visibleVideos.length}</span><span className="creator-see-all-arrow">→</span></button></div>
