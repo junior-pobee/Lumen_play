@@ -80,6 +80,7 @@ type Props = {
   onOpenProfile?: (profile: ChatUser) => void;
   targetProfileId?: string | null;
   onTargetProfileOpened?: () => void;
+  onlineUserIds?: string[];
 };
 
 function avatarUrl(path?: string | null) {
@@ -185,7 +186,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   });
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened, onlineUserIds = [] }: Props) {
   const [user, setUser] = useState<any>(null);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -242,17 +243,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   callStateRef.current = callState;
 
   useEffect(() => {
-    const channel = supabase.channel("lumen-chat-online-status")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
-        const row = payload.new as { id: string; is_online?: boolean };
-        const isOnline = !!row.is_online;
-        setSearchResults(current => current.map(person => person.id === row.id ? { ...person, is_online: isOnline } : person));
-        setConversations(current => current.map(item => item.partner.id === row.id ? { ...item, partner: { ...item.partner, is_online: isOnline } } : item));
-        setActivePartner(current => current?.id === row.id ? { ...current, is_online: isOnline } : current);
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    const isOnline = (id: string) => onlineUserIds.includes(id);
+    setSearchResults(current => current.map(person => ({ ...person, is_online: isOnline(person.id) })));
+    setConversations(current => current.map(item => ({ ...item, partner: { ...item.partner, is_online: isOnline(item.partner.id) } })));
+    setActivePartner(current => current ? { ...current, is_online: isOnline(current.id) } : current);
+  }, [onlineUserIds, searchResults.length, conversations.length, activePartner?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -1096,7 +1091,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function signOut() {
     await cleanupCall();
-    if (user?.id) await supabase.from("profiles").update({ is_online: false, is_signed_in: false }).eq("id", user.id);
+    if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
   }
 
