@@ -417,6 +417,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com") void loadAdminGroups();
+  }, [mode, user?.id]);
+
   function requestAnnouncementVerification(event: FormEvent) {
     event.preventDefault();
     if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !announcementTitle.trim() || !announcementBody.trim() || announcementBusy) return;
