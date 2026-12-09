@@ -1069,3 +1069,49 @@ body{font-size:16px}
 .chat-composer .chat-attachment-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .chat-composer .chat-record-button.recording,.chat-panel-active .chat-composer .chat-record-button.recording{background:#d94b4b;border-color:#d94b4b;color:#fff;animation:chat-record-pulse 1.2s ease-in-out infinite}
 .chat-composer .chat-sticker-button:focus-visible,.chat-composer .chat-attachment-button:focus-visible,.chat-composer .chat-record-button:focus-visible,.chat-composer>button[type="submit"]:focus-visible{outline:2px solid #b9a58e;outline-offset:2px}
+
+
+.chat-platform-fullscreen .chat-composer .chat-sticker-button,
+.chat-platform-fullscreen .chat-composer .chat-attachment-button,
+.chat-platform-fullscreen .chat-composer .chat-record-button,
+.chat-platform-fullscreen .chat-composer button[type="submit"]{
+  width:34px!important;
+  min-width:34px!important;
+  max-width:34px!important;
+  height:34px!important;
+  min-height:34px!important;
+  flex:0 0 34px!important;
+  border:1px solid #d8cbbb!important;
+  border-radius:50%!important;
+  background:#E8DFD3!important;
+  box-shadow:0 1px 2px #3c2f2010!important;
+  color:#66594d!important;
+  padding:0!important;
+  display:grid!important;
+  place-items:center!important;
+}
+.chat-platform-fullscreen .chat-composer .chat-sticker-button:hover,
+.chat-platform-fullscreen .chat-composer .chat-attachment-button:hover,
+.chat-platform-fullscreen .chat-composer .chat-record-button:not(.recording):hover,
+.chat-platform-fullscreen .chat-composer button[type="submit"]:not(:disabled):hover{
+  background:#ded2c3!important;
+  border-color:#cbbba7!important;
+}
+.chat-platform-fullscreen .chat-composer .chat-record-button.recording{
+  background:#d94b4b!important;
+  border-color:#d94b4b!important;
+  color:#fff!important;
+}
+@media(max-width:520px){
+  .chat-platform-fullscreen .chat-composer .chat-sticker-button,
+  .chat-platform-fullscreen .chat-composer .chat-attachment-button,
+  .chat-platform-fullscreen .chat-composer .chat-record-button,
+  .chat-platform-fullscreen .chat-composer button[type="submit"]{
+    width:34px!important;
+    min-width:34px!important;
+    max-width:34px!important;
+    height:34px!important;
+    min-height:34px!important;
+    flex:0 0 34px!important;
+  }
+}
