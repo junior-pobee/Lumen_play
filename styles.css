@@ -1347,3 +1347,17 @@ body{font-size:16px}
 .chat-group-platform .chat-message-actions button{display:inline-flex!important;align-items:center!important;gap:4px!important;padding:3px 5px!important;border:0!important;border-radius:5px!important;background:transparent!important;color:#756b61!important;font-size:9px!important;line-height:1.2!important;white-space:nowrap!important}
 .chat-group-platform .chat-message-actions button:hover{background:#fff!important;color:#a33e36!important}
 .chat-group-platform .chat-reaction-toolbar .chat-reaction-delete{display:none!important}
+
+
+.chat-group-platform .chat-message-actions{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;gap:5px!important;width:100%!important;min-height:22px!important;margin:1px 0 7px!important;padding:0 3px!important;position:relative!important;z-index:2!important;pointer-events:auto!important}
+.chat-group-platform .chat-message.theirs .chat-message-actions{justify-content:flex-start!important}
+.chat-group-platform .chat-message.mine .chat-message-actions{justify-content:flex-end!important}
+.chat-group-platform .chat-message-actions button{display:inline-flex!important;visibility:visible!important;align-items:center!important;justify-content:center!important;gap:4px!important;min-height:22px!important;padding:2px 5px!important;border:0!important;border-radius:6px!important;background:transparent!important;color:#82796f!important;font-family:inherit!important;font-size:9px!important;font-weight:500!important;line-height:1.2!important;white-space:nowrap!important;opacity:1!important;pointer-events:auto!important}
+.chat-group-platform .chat-message-actions button svg{width:12px!important;height:12px!important;flex:0 0 12px!important}
+.chat-group-platform .chat-message-actions button:hover,.chat-group-platform .chat-message-actions button:focus-visible{background:#ffffffa8!important;color:#a33e36!important;outline:none!important}
+.chat-group-platform .chat-message-actions button:active{transform:scale(.97)!important}
+.chat-group-platform .chat-reaction-toolbar .chat-reaction-delete{display:none!important}
+@media(max-width:650px){
+.chat-group-platform .chat-message-actions{min-height:24px!important;gap:7px!important;margin:1px 0 8px!important}
+.chat-group-platform .chat-message-actions button{min-height:24px!important;padding:3px 6px!important;font-size:10px!important}
+}
