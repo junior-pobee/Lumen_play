@@ -285,6 +285,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const callIdRef = useRef("");
   const callAnsweredRef = useRef(false);
   const outgoingCallRef = useRef(false);
+  const callSignalAttemptedRef = useRef(false);
   const callMediaRef = useRef<"audio" | "video">("audio");
   const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
   const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
@@ -1053,6 +1054,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     callIdRef.current = crypto.randomUUID();
     callAnsweredRef.current = false;
     outgoingCallRef.current = true;
+    callSignalAttemptedRef.current = false;
     activeConversationRef.current = activeConversation;
     partnerRef.current = activePartner;
     setCallState("outgoing");
@@ -1070,6 +1072,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const peer = await createPeer(activePartner.id, callIdRef.current, mediaType, stream);
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
+      callSignalAttemptedRef.current = true;
       await sendCallSignal(activePartner.id, {
         type: "offer",
         callId: callIdRef.current,
@@ -1079,6 +1082,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       });
     } catch (error) {
       setCallMessage(error instanceof Error ? error.message : "Could not start the call.");
+      if (outgoingCallRef.current && callSignalAttemptedRef.current && !callAnsweredRef.current && activeConversationRef.current) {
+        await recordMissedCall(activeConversationRef.current.id, callMediaRef.current);
+      }
       await cleanupCall();
     }
   }
@@ -1131,6 +1137,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     callIdRef.current = "";
     callAnsweredRef.current = false;
     outgoingCallRef.current = false;
+    callSignalAttemptedRef.current = false;
     pendingIceRef.current = [];
     incomingOfferRef.current = null;
     if (outboundChannelRef.current) {
