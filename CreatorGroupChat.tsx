@@ -465,10 +465,9 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           return [...current.filter(item => item.id !== changed.id && !(item.message_id === changed.message_id && item.user_id === changed.user_id)), payload.new as GroupReaction];
         });
       })
-      .subscribe();
+      .subscribe((status: string) => setGroupCallChannelReady(status === "SUBSCRIBED"));
     groupCallChannelRef.current = channel;
     setGroupCallChannelReady(false);
-    channel.subscribe((status: string) => setGroupCallChannelReady(status === "SUBSCRIBED"));
     return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; setGroupCallChannelReady(false); void supabase.removeChannel(channel); };
   }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
 
