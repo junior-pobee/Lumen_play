@@ -42,6 +42,17 @@ function avatarUrl(path?: string | null) {
   return path ? supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl : "";
 }
 
+function renderGroupMessageBody(value: string) {
+  const parts = value.split(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi);
+  return parts.map((part, index) => {
+    if (/^(https?:\/\/|www\.)/i.test(part)) {
+      const href = /^https?:\/\//i.test(part) ? part : "https://" + part;
+      return <a key={index} href={href} target="_blank" rel="noopener noreferrer">{part}</a>;
+    }
+    return part;
+  });
+}
+
 function groupTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
@@ -135,11 +146,11 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     const ids = Array.from(new Set(rows.map((row: any) => row.sender_id)));
     const [people, attachmentResult] = await Promise.all([
       ids.length ? supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", ids) : Promise.resolve({ data: [] as any[] }),
-      rows.some((row: any) => row.attachment_path) ? supabase.storage.from("chat-attachments").createSignedUrls(rows.filter((row: any) => row.attachment_path).map((row: any) => row.attachment_path), 3600) : Promise.resolve({ data: [] as any[], error: null })
+      visibleRows.some((row: any) => row.attachment_path) ? supabase.storage.from("chat-attachments").createSignedUrls(visibleRows.filter((row: any) => row.attachment_path).map((row: any) => row.attachment_path), 3600) : Promise.resolve({ data: [] as any[], error: null })
     ]);
     const byId = new Map((people.data || []).map((person: any) => [person.id, person]));
     let attachmentIndex = 0;
-    const resolved = rows.map((row: any) => {
+    const resolved = visibleRows.map((row: any) => {
       const signed = row.attachment_path ? attachmentResult.data?.[attachmentIndex++]?.signedUrl || "" : "";
       return { ...row, sender: byId.get(row.sender_id), attachment_url: signed } as GroupMessage;
     });
@@ -454,6 +465,23 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     longPressRef.current = null;
   }
 
+  async function deleteGroupMessage(message: GroupMessage, forEveryone: boolean) {
+    if (!user?.id || !selectedGroup) return;
+    if (forEveryone && message.sender_id !== user.id) return;
+    if (forEveryone) {
+      const { error } = await supabase.from("creator_group_messages").delete().eq("id", message.id).eq("sender_id", user.id);
+      if (error) { setNotice(error.message); return; }
+      if (message.attachment_path) await supabase.storage.from("chat-attachments").remove([message.attachment_path]);
+    } else {
+      const { error } = await supabase.from("creator_group_message_hides").insert({ message_id: message.id, user_id: user.id });
+      if (error && error.code !== "23505") { setNotice(error.message); return; }
+    }
+    setMessages(current => current.filter(item => item.id !== message.id));
+    setReactions(current => current.filter(item => item.message_id !== message.id));
+    setReactionMenuMessageId(null);
+    setEmojiPickerMessageId(null);
+  }
+
   async function copyGroupMessage(message: GroupMessage) {
     if (!message.body.trim()) return;
     try {
@@ -537,18 +565,17 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
               <div className="chat-thread-actions"><button type="button" onClick={() => { setSelectedGroup(null); setMembersOpen(false); setEmojiOpen(false); setStickersOpen(false); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Close group and return to groups"><ArrowLeft size={17} /></button><button type="button" onClick={() => setMembersOpen(value => !value)} title="View members and add creators"><Users size={16} /></button><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={16} /></button>{isAdmin && <button type="button" onClick={() => setGroupNameDraft(selectedGroup.name)} title="Edit group name"><BadgeCheck size={16} /></button>}</div>
             </header>
             {isAdmin && <form className="chat-group-rename" onSubmit={renameGroup}><input value={groupNameDraft} onChange={event => setGroupNameDraft(event.target.value)} maxLength={80} aria-label="Group name" /><button type="submit" disabled={renaming || !groupNameDraft.trim()}>{renaming ? "Saving…" : "Save name"}</button></form>}
-            {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-avatar chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><span><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></span>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
+            {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><span><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></span>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
             <div className="chat-messages chat-group-messages">
               {messages.length ? messages.map(message => {
                 const own = message.sender_id === user?.id;
                 const messageReactions = reactions.filter(item => item.message_id === message.id);
                 return <article key={message.id} onContextMenu={event => { event.preventDefault(); setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); }} onTouchStart={() => beginMessageLongPress(message)} onTouchEnd={cancelMessageLongPress} onTouchMove={cancelMessageLongPress} onTouchCancel={cancelMessageLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
                   <small className="chat-group-sender">{own ? "You" : message.sender?.display_name || "Creator"}</small>
-                  <div className="chat-message-bubble">{message.body && !message.attachment_name?.startsWith("sticker:") && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Group attachment"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><FileText size={15} /> {message.attachment_name || "Download file"}</a>}<footer><time>{groupTime(message.created_at)}</time>{own && <CheckCheck size={12} />}</footer></div>
+                  <div className="chat-message-bubble">{message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderGroupMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Group attachment"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><FileText size={15} /> {message.attachment_name || "Download file"}</a>}<footer><time>{groupTime(message.created_at)}</time>{own && <CheckCheck size={12} />}</footer></div>
                   {messageReactions.length > 0 && <div className="chat-message-reactions">{quickEmojis.filter(emoji => messageReactions.some(item => item.emoji === emoji)).map(emoji => <button type="button" key={emoji} className={messageReactions.some(item => item.emoji === emoji && item.user_id === user?.id) ? "active" : ""} onClick={() => void setReaction(message, emoji)}>{emoji}<small>{messageReactions.filter(item => item.emoji === emoji).length}</small></button>)}</div>}
-                  {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{quickEmojis.slice(0, 7).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.body && <button type="button" className="chat-reaction-copy" onClick={() => void copyGroupMessage(message)} title="Copy message text"><span><Copy size={14}/></span><small>Copy</small></button>}<button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button></div>}
+                  {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{["👍","❤️","😂","😮","😢","🙏","👏"].map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.body && <button type="button" className="chat-reaction-copy" onClick={() => void copyGroupMessage(message)} title="Copy message text"><span><Copy size={14}/></span><small>Copy</small></button>}<button type="button" className="chat-reaction-delete" onClick={() => void deleteGroupMessage(message, false)} title="Delete for me"><Trash2 size={14}/></button>{own && <button type="button" className="chat-reaction-delete" onClick={() => void deleteGroupMessage(message, true)} title="Delete for everyone"><X size={14}/></button>}<button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button></div>}
                   {emojiPickerMessageId === message.id && <div className="chat-emoji-picker" onClick={event => event.stopPropagation()}><div className="chat-emoji-picker-head"><b>Choose an emoji</b><button type="button" onClick={() => setEmojiPickerMessageId(null)}><X size={15}/></button></div><input value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis or paste one" /><div className="chat-emoji-grid">{quickEmojis.filter(emoji => !emojiSearch || emoji.includes(emojiSearch)).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div></div>}
-                  <div className="chat-group-quick-reactions">{quickEmojis.slice(0, 7).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div>
                 </article>;
               }) : <div className="chat-thread-empty">Start the conversation with your group.</div>}
               <div ref={messageEndRef} />
