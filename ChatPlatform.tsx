@@ -283,6 +283,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const shouldScrollToLatestRef = useRef(false);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef("");
+  const callAnsweredRef = useRef(false);
   const callMediaRef = useRef<"audio" | "video">("audio");
   const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
   const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
@@ -1043,6 +1044,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setCallMediaType(mediaType);
     callMediaRef.current = mediaType;
     callIdRef.current = crypto.randomUUID();
+    callAnsweredRef.current = false;
     partnerRef.current = activePartner;
     setCallState("outgoing");
     try {
@@ -1118,6 +1120,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setIncomingCall(null);
     setCallState("idle");
     callIdRef.current = "";
+    callAnsweredRef.current = false;
     pendingIceRef.current = [];
     incomingOfferRef.current = null;
     if (outboundChannelRef.current) {
@@ -1163,7 +1166,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   async function hangUp() {
     const partner = partnerRef.current;
     const conversation = activeConversationRef.current;
-    const wasUnansweredOutgoing = callStateRef.current === "outgoing";
+    const wasUnansweredOutgoing = callStateRef.current === "outgoing" && !callAnsweredRef.current;
     const mediaType = callMediaRef.current;
     const callId = callIdRef.current;
     if (partner && callId && conversation) {
@@ -1206,6 +1209,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const { data: conversation } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", signal.conversationId).maybeSingle();
       if (conversation && profile) await openConversationById(conversation.id, profile.id, profile as ChatUser);
     } else if (signal.type === "answer" && signal.callId === callIdRef.current && peerRef.current && signal.description) {
+      callAnsweredRef.current = true;
       await peerRef.current.setRemoteDescription(signal.description);
       const waiting = pendingIceRef.current.filter(item => item.callId === signal.callId);
       pendingIceRef.current = pendingIceRef.current.filter(item => item.callId !== signal.callId);
