@@ -1023,3 +1023,12 @@ body{font-size:16px}
 .chat-sticker-built-in-choice{width:82px!important;height:82px!important;padding:2px!important;background:transparent!important}
 .chat-sticker-built-in-choice img{width:100%!important;height:100%!important;object-fit:contain!important}
 @media(max-width:520px){.chat-sticker-built-in-grid{grid-template-columns:repeat(auto-fill,minmax(66px,72px))!important;grid-auto-rows:72px!important}.chat-sticker-built-in-choice{width:72px!important;height:72px!important}}
+
+
+.chat-message-bubble.chat-call-event-bubble{min-width:190px;padding:12px 14px;border:1px solid #efb5b5;border-radius:13px;background:#fff0f0;box-shadow:0 3px 12px #a51e1e12}
+.chat-message.mine .chat-message-bubble.chat-call-event-bubble{border-color:#efb5b5;background:#fff0f0}
+.chat-call-event-content{display:flex;align-items:center;gap:10px;color:#bd2525}
+.chat-call-event-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:#fbdada;color:#c62828}
+.chat-call-event-content b{color:#a91f1f;font-size:11px;font-weight:750;letter-spacing:.01em}
+.chat-call-event-bubble footer{color:#bd7777}
+.chat-message.mine .chat-call-event-bubble footer svg{color:#bd7777}
