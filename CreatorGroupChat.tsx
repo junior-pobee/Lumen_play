@@ -141,7 +141,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   useEffect(() => {
     if (!user?.id || !active) return;
     const loadPendingGroupNotices = async () => {
-      const { data } = await supabase.from("creator_group_notifications").select("id,group_id,actor_id,created_at").eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(20);
+      const { data } = await supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type,created_at").eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(20);
       if (!data?.length) return;
       const latest = data[0];
       const [actor, group] = await Promise.all([
@@ -166,7 +166,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           supabase.from("profiles").select("display_name").eq("id", row.actor_id).maybeSingle(),
           supabase.from("creator_groups").select("name").eq("id", row.group_id).maybeSingle()
         ]);
-        setNotification((actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group"));
+        setNotification(row.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : "New activity in " + (group.data?.name || "your creator group"));
         setUnreadCount(value => value + 1);
         void loadGroups();
       })
@@ -214,7 +214,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMembers(selectedGroup.id); void loadGroups(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_reactions", filter: "group_id=eq." + selectedGroup.id }, payload => {
-        const changed = (payload.new || payload.old) as GroupReaction;
+        const changed = (payload.eventType === "DELETE" ? payload.old : payload.new) as GroupReaction;
         if (!changed?.id) return;
         setReactions(current => {
           if (payload.eventType === "DELETE") return current.filter(item => item.id !== changed.id);
