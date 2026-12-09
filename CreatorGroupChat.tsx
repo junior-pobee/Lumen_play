@@ -89,8 +89,17 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [stickerTab, setStickerTab] = useState<"built-in" | "mine">("built-in");
   const [builtInCategory, setBuiltInCategory] = useState("All");
   const [stickerSearch, setStickerSearch] = useState("");
-  const [stickerCreateOpen, setStickerCreateOpen] = useState(false);
-  const [stickerFile, setStickerFile] = useState<File | null>(null);
+  const [stickerEditorOpen, setStickerEditorOpen] = useState(false);
+  const [stickerSourceFile, setStickerSourceFile] = useState<File | null>(null);
+  const [stickerPreviewUrl, setStickerPreviewUrl] = useState("");
+  const [stickerCaptionSize, setStickerCaptionSize] = useState(5.5);
+  const [stickerCaptionX, setStickerCaptionX] = useState(50);
+  const [stickerCaptionY, setStickerCaptionY] = useState(82);
+  const [stickerCropRatio, setStickerCropRatio] = useState("square");
+  const [stickerZoom, setStickerZoom] = useState(1);
+  const [stickerOutputSize, setStickerOutputSize] = useState(100);
+  const [stickerShape, setStickerShape] = useState("rounded");
+  const [stickerName, setStickerName] = useState("");
   const [stickerCaption, setStickerCaption] = useState("");
   const [savingSticker, setSavingSticker] = useState(false);
   const [notification, setNotification] = useState("");
@@ -671,6 +680,110 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     setSending(false);
   }
 
+  async function saveGroupStickerFile(file: File, caption: string, name: string, captionOptions = { size: 5.5, x: 50, y: 82, ratio: "square", zoom: 1, outputSize: 100, shape: "rounded" }) {
+    if (!user?.id) return;
+    if (!(file.type.startsWith("image/") || ["video/mp4","video/webm"].includes(file.type))) throw new Error("Import an image, GIF, WebP sticker, or short MP4/WebM video.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Stickers must be 10 MB or smaller.");
+    if (file.type.startsWith("video/")) {
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      const probeUrl = URL.createObjectURL(file);
+      await new Promise<void>((resolve, reject) => { probe.onloadedmetadata = () => { URL.revokeObjectURL(probeUrl); if (probe.duration > 5.1) reject(new Error("Video stickers must be 5 seconds or shorter.")); else resolve(); }; probe.onerror = () => { URL.revokeObjectURL(probeUrl); reject(new Error("Video sticker could not be opened.")); }; probe.src = probeUrl; });
+    }
+    let finalFile = file;
+    if (file.type.startsWith("image/") && file.type !== "image/gif") {
+      const imageUrl = URL.createObjectURL(file);
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Image could not be opened.")); image.src = imageUrl; });
+      const ratioMap: Record<string, number> = { square: 1, portrait: 4 / 5, landscape: 5 / 4, story: 9 / 16, original: image.naturalWidth / image.naturalHeight };
+      const ratio = ratioMap[captionOptions.ratio] || 1;
+      const maxSide = Math.max(256, Math.min(1200, Math.round(900 * captionOptions.outputSize / 100)));
+      const width = ratio >= 1 ? maxSide : Math.round(maxSide * ratio);
+      const height = ratio >= 1 ? Math.round(maxSide / ratio) : maxSide;
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) { URL.revokeObjectURL(imageUrl); throw new Error("Image editing is unavailable."); }
+      context.save();
+      if (captionOptions.shape === "circle") { context.beginPath(); context.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2); context.clip(); }
+      else if (captionOptions.shape === "diamond") { context.beginPath(); context.moveTo(width / 2, 0); context.lineTo(width, height / 2); context.lineTo(width / 2, height); context.lineTo(0, height / 2); context.closePath(); context.clip(); }
+      else if (captionOptions.shape === "rounded") { const radius = Math.min(width, height) * .12; context.beginPath(); context.roundRect(0, 0, width, height, radius); context.clip(); }
+      const sourceRatio = image.naturalWidth / image.naturalHeight;
+      let cropWidth = image.naturalWidth, cropHeight = image.naturalHeight;
+      if (sourceRatio > ratio) cropWidth = image.naturalHeight * ratio; else cropHeight = image.naturalWidth / ratio;
+      cropWidth /= Math.max(1, captionOptions.zoom); cropHeight /= Math.max(1, captionOptions.zoom);
+      const sx = (image.naturalWidth - cropWidth) / 2, sy = (image.naturalHeight - cropHeight) / 2;
+      context.drawImage(image, sx, sy, cropWidth, cropHeight, 0, 0, width, height);
+      context.restore();
+      if (caption.trim()) {
+        const fontSize = Math.max(12, Math.round(width * captionOptions.size / 100));
+        context.font = "bold " + fontSize + "px system-ui";
+        context.textAlign = "center"; context.textBaseline = "middle"; context.lineWidth = Math.max(2, fontSize * .13); context.lineJoin = "round"; context.strokeStyle = "#111827"; context.fillStyle = "#ffffff";
+        const words = caption.trim().split(/\\s+/); const lines: string[] = []; let line = "";
+        words.forEach(word => { const next = line ? line + " " + word : word; if (context.measureText(next).width > width * .88 && line) { lines.push(line); line = word; } else line = next; });
+        if (line) lines.push(line);
+        const visibleLines = lines.slice(0, 4);
+        const lineHeight = fontSize * 1.18;
+        const centerY = height * captionOptions.y / 100;
+        visibleLines.forEach((text, index) => { const y = centerY + (index - (visibleLines.length - 1) / 2) * lineHeight; context.strokeText(text, width * captionOptions.x / 100, y); context.fillText(text, width * captionOptions.x / 100, y); });
+      }
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Sticker edit failed.")), "image/png"));
+      finalFile = new File([blob], "sticker.png", { type: "image/png" });
+      URL.revokeObjectURL(imageUrl);
+    }
+    const ext = finalFile.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "png";
+    const path = user.id + "/" + crypto.randomUUID() + "." + ext;
+    const { error: uploadError } = await supabase.storage.from("lumen-stickers").upload(path, finalFile, { cacheControl: "3600", upsert: false, contentType: finalFile.type });
+    if (uploadError) throw uploadError;
+    const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name.trim() || "My sticker", mime_type: finalFile.type, media_type: finalFile.type.startsWith("video/") ? "video" : "image", file_size: finalFile.size, caption: caption.trim(), source_user_id: source?.sender_id || null, source_message_id: source?.id || null });
+    if (error) { await supabase.storage.from("lumen-stickers").remove([path]); throw error; }
+    await loadStickerLibrary();
+  }
+  function importStickerFile(file?: File | null) {
+    if (!file) return;
+    const extension = file.name.split(".").pop()?.toLowerCase() || "";
+    const mimeByExtension: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", avif: "image/avif", bmp: "image/bmp", mp4: "video/mp4", webm: "video/webm" };
+    const type = file.type || mimeByExtension[extension] || "";
+    if (!(type.startsWith("image/") || ["video/mp4", "video/webm"].includes(type))) {
+      setNotice("Choose an image, GIF, WebP sticker, or MP4/WebM video.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setNotice("Stickers must be 10 MB or smaller.");
+      return;
+    }
+    const normalized = file.type ? file : new File([file], file.name, { type });
+    setStickerSourceFile(normalized);
+    setStickerPreviewUrl(URL.createObjectURL(normalized));
+    setNotice("");
+  }
+  async function createGroupSticker() {
+    if (!stickerSourceFile || savingSticker) return;
+    setSavingSticker(true);
+    try {
+      await saveGroupStickerFile(stickerSourceFile, stickerCaption, stickerName, { size: stickerCaptionSize, x: stickerCaptionX, y: stickerCaptionY, ratio: stickerCropRatio, zoom: stickerZoom, outputSize: stickerOutputSize, shape: stickerShape });
+      setStickerEditorOpen(false);
+      setStickersOpen(true);
+      setStickerSourceFile(null);
+      setStickerPreviewUrl("");
+      setStickerCaption("");
+      setStickerName("");
+      setStickerCaptionSize(5.5);
+      setStickerCaptionX(50);
+      setStickerCaptionY(82);
+      setStickerCropRatio("square");
+      setStickerZoom(1);
+      setStickerOutputSize(100);
+      setStickerShape("rounded");
+      setStickerTab("mine");
+      setNotice("Sticker saved to your account.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save sticker.");
+    } finally {
+      setSavingSticker(false);
+    }
+  }
+
   async function sendSticker(sticker: GroupSticker) {
     if (!selectedGroup || !user?.id || sending) return;
     setSending(true);
@@ -921,7 +1034,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
               <button type="submit" disabled={sending || recording || (!draft.trim() && !file)} aria-label="Send message">{sending ? <Check size={16} /> : <Send size={16} />}</button>
             </form>
             {emojiOpen && <div className="chat-group-emoji-picker">{quickEmojis.map(emoji => <button type="button" key={emoji} onClick={() => setDraft(value => value + emoji)}>{emoji}</button>)}</div>}
-            {stickersOpen && <section className="chat-group-sticker-panel"><div className="chat-group-sticker-head"><b>Stickers</b><button type="button" onClick={() => setStickerCreateOpen(true)}><ImagePlus size={14}/> Create</button><button type="button" onClick={() => setStickersOpen(false)} aria-label="Close stickers"><X size={15}/></button></div><div className="chat-group-sticker-tabs"><button type="button" className={stickerTab === "built-in" ? "active" : ""} onClick={() => setStickerTab("built-in")}>Built-in</button><button type="button" className={stickerTab === "mine" ? "active" : ""} onClick={() => setStickerTab("mine")}>My stickers</button></div><input className="chat-group-sticker-search" value={stickerSearch} onChange={event => setStickerSearch(event.target.value)} placeholder="Search stickers"/>{stickerTab === "built-in" ? <><div className="chat-group-sticker-categories">{["All","Funny","Angry","Sad","Happy","Love","Sleepy","Surprised"].map(category => <button type="button" key={category} className={builtInCategory === category ? "active" : ""} onClick={() => setBuiltInCategory(category)}>{category}</button>)}</div><div className="chat-group-sticker-grid">{BUILT_IN_STICKERS.filter(item => (builtInCategory === "All" || item.category === builtInCategory) && (item.name + " " + item.words).toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendBuiltInSticker(item)} title={item.name} disabled={sending}><img src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(builtInStickerSvg(item))} alt={item.name}/></button>)}</div></> : <div className="chat-group-sticker-grid">{stickers.filter(item => item.sticker_name.toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendSticker(item)} title={item.sticker_name}>{item.mime_type.startsWith("video/") ? <video src={item.url} muted autoPlay loop playsInline /> : <img src={item.url} alt={item.sticker_name} loading="lazy"/>}</button>)}{!stickers.length && <span>Your sticker collection is empty.</span>}</div>}</section>}{stickerCreateOpen && <div className="chat-group-sticker-backdrop"><section className="chat-group-sticker-create"><header><b>Create your sticker</b><button type="button" onClick={() => setStickerCreateOpen(false)}><X size={16}/></button></header><label className="chat-group-sticker-import">Choose image or short video<input type="file" accept="image/*,video/mp4,video/webm" onChange={event => setStickerFile(event.target.files?.[0] || null)}/></label>{stickerFile && <div className="chat-group-sticker-file">{stickerFile.name}</div>}<textarea value={stickerCaption} onChange={event => setStickerCaption(event.target.value)} maxLength={120} placeholder="Add a caption (optional)"/><button type="button" disabled={!stickerFile || savingSticker} onClick={() => void createGroupSticker()}>{savingSticker ? "Saving…" : "Save sticker"}</button></section></div>}
+            {stickersOpen && <section className="chat-sticker-picker"><div className="chat-sticker-picker-head"><b>Stickers</b><button type="button" onClick={() => { setStickerEditorOpen(true); setStickersOpen(false); }}><ImagePlus size={14}/> Create</button><button type="button" onClick={() => setStickersOpen(false)} aria-label="Close stickers"><X size={15}/></button></div><div className="chat-sticker-tabs"><button type="button" className={stickerTab === "built-in" ? "active" : ""} onClick={() => setStickerTab("built-in")}>Built-in</button><button type="button" className={stickerTab === "mine" ? "active" : ""} onClick={() => setStickerTab("mine")}>My stickers</button><button type="button" className="chat-sticker-create-tab" onClick={() => { setStickerEditorOpen(true); setStickersOpen(false); }}><ImagePlus size={14}/> Create</button></div><input className="chat-sticker-search" value={stickerSearch} onChange={event => setStickerSearch(event.target.value)} placeholder="Search stickers"/>{stickerTab === "built-in" ? <><div className="chat-sticker-categories">{["All","Funny","Angry","Sad","Happy","Love","Sleepy","Surprised"].map(category => <button type="button" key={category} className={builtInCategory === category ? "active" : ""} onClick={() => setBuiltInCategory(category)}>{category}</button>)}</div><div className="chat-sticker-grid">{BUILT_IN_STICKERS.filter(item => (builtInCategory === "All" || item.category === builtInCategory) && (item.name + " " + item.words).toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendBuiltInSticker(item)} title={item.name} disabled={sending}><img src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(builtInStickerSvg(item))} alt={item.name}/></button>)}</div></> : <div className="chat-group-sticker-grid">{stickers.filter(item => item.sticker_name.toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendSticker(item)} title={item.sticker_name}>{item.mime_type.startsWith("video/") ? <video src={item.url} muted autoPlay loop playsInline /> : <img src={item.url} alt={item.sticker_name} loading="lazy"/>}</button>)}{!stickers.length && <span>Your sticker collection is empty.</span>}</div>}</section>}{stickerEditorOpen && <div className="chat-sticker-editor-backdrop"><section className="chat-sticker-editor" onPaste={event => { const item = Array.from(event.clipboardData.items).find(entry => entry.type.startsWith("image/")); if (item) { const file = item.getAsFile(); if (file) { event.preventDefault(); importStickerFile(file); } } }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); importStickerFile(event.dataTransfer.files?.[0]); }}><header><b>Create your sticker</b><button type="button" onClick={() => { setStickerEditorOpen(false); setStickerSourceFile(null); setStickerPreviewUrl(""); }}><X size={18} /></button></header><label className="chat-sticker-import"><ImagePlus size={19} /> Choose from device, gallery or files<input type="file" accept="image/*,video/mp4,video/webm" onChange={event => { importStickerFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label><small>Tip: Copy an image from another app or website, then paste it here. You can also drag an image into this editor.</small>{stickerSourceFile && stickerPreviewUrl && <div className={"chat-sticker-preview-stage shape-" + stickerShape} style={{ aspectRatio: stickerCropRatio === "portrait" ? "4 / 5" : stickerCropRatio === "landscape" ? "5 / 4" : stickerCropRatio === "story" ? "9 / 16" : stickerCropRatio === "original" ? "auto" : "1 / 1" }} onPointerDown={event => { if (!stickerCaption.trim()) return; event.currentTarget.setPointerCapture(event.pointerId); const rect = event.currentTarget.getBoundingClientRect(); setStickerCaptionX(Math.max(5, Math.min(95, ((event.clientX - rect.left) / rect.width) * 100))); setStickerCaptionY(Math.max(5, Math.min(95, ((event.clientY - rect.top) / rect.height) * 100))); }} onPointerMove={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId) || !stickerCaption.trim()) return; const rect = event.currentTarget.getBoundingClientRect(); setStickerCaptionX(Math.max(5, Math.min(95, ((event.clientX - rect.left) / rect.width) * 100))); setStickerCaptionY(Math.max(5, Math.min(95, ((event.clientY - rect.top) / rect.height) * 100))); }} onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}>{stickerSourceFile.type.startsWith("video/") ? <video src={stickerPreviewUrl} muted autoPlay loop playsInline /> : <img src={stickerPreviewUrl} alt="Sticker preview" style={{ objectFit: "cover", transform: "scale(" + stickerZoom + ")" }} />}{stickerCaption.trim() && <span className="chat-sticker-caption-preview" style={{ left: stickerCaptionX + "%", top: stickerCaptionY + "%", fontSize: (stickerCaptionSize * 3.2) + "px" }}>{stickerCaption}</span>}</div>}<textarea value={stickerCaption} onChange={event => setStickerCaption(event.target.value)} maxLength={120} placeholder="Add a caption (optional)"/><button type="button" disabled={!stickerFile || savingSticker} onClick={() => void createGroupSticker()}>{savingSticker ? "Saving…" : "Save sticker"}</button></section></div>}
           </>}
         </main>
       </div>
