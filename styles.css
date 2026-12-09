@@ -1032,3 +1032,33 @@ body{font-size:16px}
 .chat-call-event-content b{color:#a91f1f;font-size:11px;font-weight:750;letter-spacing:.01em}
 .chat-call-event-bubble footer{color:#bd7777}
 .chat-message.mine .chat-call-event-bubble footer svg{color:#bd7777}
+
+
+.chat-message{position:relative}
+.chat-message-reactions{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;margin-top:-1px}
+.chat-message-reactions button{display:inline-flex;align-items:center;gap:4px;min-width:32px;padding:3px 7px;border:1px solid #dce5f0;border-radius:999px;background:#fff;color:#27364c;font-size:16px;line-height:1.2;box-shadow:0 2px 7px #172b4d12}
+.chat-message-reactions button.active{border-color:#6b9bd7;background:#e8f2ff}
+.chat-message-reactions small{font-size:9px;font-weight:800;color:#687991}
+.chat-reaction-toolbar{position:absolute;z-index:45;top:-48px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;max-width:min(94vw,440px);padding:6px 8px;border:1px solid #e4eaf2;border-radius:999px;background:#fff;box-shadow:0 8px 28px #172b4d26;white-space:nowrap}
+.chat-message.mine .chat-reaction-toolbar{left:auto;right:0;transform:none}
+.chat-message.theirs .chat-reaction-toolbar{left:0;transform:none}
+.chat-reaction-toolbar button{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;padding:0;border:0;border-radius:50%;background:transparent;color:#25364d;font-size:22px;line-height:1}
+.chat-reaction-toolbar button:hover{background:#eef4fc}
+.chat-reaction-toolbar .chat-reaction-more{border:1px solid #e2e8f0;color:#52637b}
+.chat-reaction-toolbar .chat-reaction-save,.chat-reaction-toolbar .chat-reaction-close{width:28px;flex-basis:28px;color:#6c7c92}
+.chat-emoji-picker{position:absolute;z-index:50;left:0;top:calc(100% + 7px);width:min(330px,88vw);max-height:330px;padding:11px;border:1px solid #e0e7f0;border-radius:15px;background:#fff;box-shadow:0 12px 36px #172b4d2b;color:#25364d}
+.chat-message.mine .chat-emoji-picker{left:auto;right:0}
+.chat-emoji-picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;font-size:12px}
+.chat-emoji-picker-head button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:#f1f4f8;color:#5b6b82}
+.chat-emoji-picker>input{width:100%;height:34px;margin-bottom:9px;padding:0 10px;border:1px solid #e0e7f0;border-radius:9px;background:#f7f9fc;color:#24344a;font-size:11px;outline:0}
+.chat-emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-height:235px;overflow:auto}
+.chat-emoji-grid button{display:grid;place-items:center;min-width:0;height:34px;padding:0;border:0;border-radius:7px;background:transparent;font-size:21px}
+.chat-emoji-grid button:hover{background:#edf3fb}
+@media(max-width:520px){
+.chat-reaction-toolbar{top:-45px;gap:1px;padding:5px 6px;max-width:94vw}
+.chat-reaction-toolbar button{width:31px;height:32px;flex-basis:31px;font-size:20px}
+.chat-message.mine .chat-reaction-toolbar{right:0}
+.chat-message.theirs .chat-reaction-toolbar{left:0}
+.chat-emoji-picker{width:min(310px,90vw);max-height:290px}
+.chat-emoji-grid{grid-template-columns:repeat(7,minmax(0,1fr));max-height:200px}
+}
