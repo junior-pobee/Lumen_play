@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
   Clock3, Download, Eraser, ImagePlus, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
-  Send, ShieldCheck, SmilePlus, Square, Trash2, UserRound, Video, VideoOff, X
+  Send, ShieldCheck, SmilePlus, Square, Trash2, UserRound, Video, VideoOff, X, Plus
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
@@ -46,12 +46,16 @@ type ConversationItem = {
   unreadCount?: number;
 };
 
+type MessageReaction = { id: string; message_id: string; conversation_id: string; user_id: string; emoji: string; created_at: string };
+
 type ChatNotification = {
   conversationId: string;
   partner: ChatUser;
   message: ChatMessage;
   count: number;
 };
+
+const REACTION_EMOJIS = ["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","😊","😇","🙂","🙃","😉","😍","🥰","😘","😋","😛","😜","🤪","🤗","🤭","🤫","🤔","🫡","🤐","🤨","😐","😑","😶","😏","🙄","😬","😮‍💨","😔","😪","🤤","😴","😷","🤒","🤕","🤢","🤮","🥵","🥶","🥴","😵","🤯","🤠","🥳","😎","🤓","🧐","😕","🫤","😟","🙁","☹️","😮","😯","😲","😳","🥺","🥹","😦","😧","😨","😰","😥","😢","😭","😱","😖","😣","😞","😓","😩","😫","🥱","😤","😡","😠","🤬","😈","👿","💀","💩","🤡","👻","👽","🤖","🎃","😺","😸","😹","😻","😼","😽","🙀","😿","😾","🫶","🤲","👐","🙌","👏","🤝","👍","👎","👊","✊","🤞","✌️","🤟","🤘","👌","🤌","🤏","👈","👉","👆","👇","☝️","✋","🤚","🖐️","👋","🤙","💪","🦾","🙏","💃","🕺","🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🙉","🙊","🐔","🐧","🐦","🦆","🦅","🦉","🦇","🐺","🐴","🦄","🐝","🦋","🐌","🐞","🐢","🐍","🦎","🦖","🐙","🦑","🦐","🦀","🐠","🐟","🐬","🐳","🦈","🐊","🐘","🦒","🦘","🐄","🐎","🐖","🐑","🦙","🐐","🦌","🐕","🐈","🐓","🦃","🦚","🦜","🕊️","🐇","🦝","🦦","🦥","🐿️","🦔","🌵","🌲","🌴","🌱","🌿","🍀","🍃","🍂","🍁","🍄","🌷","🌹","🌺","🌸","🌼","🌻","🌞","🌝","🌙","⭐","🌟","✨","⚡","🔥","💥","🌈","☀️","🌤️","⛅","☁️","🌧️","⛈️","❄️","☃️","💧","💦","☔","🌊","🍏","🍎","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍑","🥭","🍍","🥝","🍅","🍆","🥑","🥦","🥒","🌶️","🌽","🥕","🧄","🧅","🥔","🍞","🧀","🥚","🍳","🥞","🥓","🍗","🍔","🍟","🍕","🌮","🌯","🥗","🍝","🍜","🍣","🍱","🍤","🍚","🍦","🍨","🍩","🍪","🎂","🍰","🍫","🍿","☕","🍵","🧃","🥤","🧋","🍺","🍻","🥂","🍷","🍹","⚽","🏀","🏈","⚾","🎾","🏐","🏉","🎱","🏓","🏸","🥊","🥋","🎽","🛹","🏋️","🤸","🏄","🏊","🚴","🏆","🥇","🥈","🥉","🎖️","🎫","🎭","🎨","🎬","🎤","🎧","🎼","🎹","🥁","🎷","🎺","🎸","🎻","🎲","🎯","🎮","🧩","🚗","🚕","🚌","🚑","🚒","🚲","🏍️","✈️","🚀","🛸","🚁","⛵","🚢","🌍","🌎","🌏","🗺️","🏰","🏠","🏡","🏢","🏥","🏦","🏨","🏫","⛪","🕌","🛕","💌","💘","💝","💖","💗","💓","💞","💕","💟","❣️","💔","❤️","🩷","🧡","💛","💚","💙","🩵","💜","🤎","🖤","🩶","🤍","💯","💢","💬","🗯️","💭","💤","👀","🧠","🫀","🫁","👂","👃","👄","💋","🧬","🦠","💡","🔦","📱","💻","📷","🎥","📚","💰","💳","🎁","🎈","🎉","🎊","🎀","🔔","🎵","🎶","✅","❌","❗","❓","♻️","☮️","♾️","🔴","🟠","🟡","🟢","🔵","🟣","⚫","⚪","🇬🇭","🇺🇸","🇬🇧","🇳🇬","🇿🇦","🇰🇪","🇨🇦","🇫🇷","🇩🇪","🇯🇵","🇨🇳","🇮🇳","🇧🇷","🇦🇺","🇪🇸","🇮🇹","🇪🇬","🇦🇪","🇸🇦","🇸🇬","🇰🇷","🇷🇺","🇹🇷","🇺🇦","🇵🇰","🇧🇩","🇵🇭","🇮🇩","🇲🇾","🇹🇭","🇻🇳","🇪🇹","🇺🇬","🇹🇿","🇷🇼","🇨🇮","🇸🇳","🇲🇦","🇹🇬","🇧🇯","🇬🇲","🇸🇱","🇱🇷","🇬🇳","🇧🇫","🇳🇪"];
 
 type CallSignal = {
   type: "offer" | "answer" | "ice" | "hangup" | "decline" | "busy";
@@ -250,6 +254,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [stickerName, setStickerName] = useState("");
   const [savingSticker, setSavingSticker] = useState(false);
   const [stickerMessageMenu, setStickerMessageMenu] = useState<string | null>(null);
+  const [reactionMenuMessageId, setReactionMenuMessageId] = useState<string | null>(null);
+  const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
+  const [emojiSearch, setEmojiSearch] = useState("");
+  const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
   const stickerLongPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
@@ -505,6 +513,13 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setActivePartner(partner);
     setShowChatHistory(false);
     setMessages(loaded);
+    setMessageReactions([]);
+    setReactionMenuMessageId(null);
+    setEmojiPickerMessageId(null);
+    if (loaded.length) {
+      const { data: reactionData } = await supabase.from("direct_message_reactions").select("id,message_id,conversation_id,user_id,emoji,created_at").in("message_id", loaded.map(item => item.id));
+      setMessageReactions((reactionData || []) as MessageReaction[]);
+    }
     void writeChatCache(cacheKey, loaded);
     setOlderAvailable(loaded.length === 40);
     setNotifications(current => current.filter(item => item.conversationId !== conversationId));
@@ -800,6 +815,28 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save sticker."); }
   }
 
+  function beginMessageLongPress(message: ChatMessage) {
+    if (stickerLongPressRef.current) clearTimeout(stickerLongPressRef.current);
+    stickerLongPressRef.current = setTimeout(() => setReactionMenuMessageId(message.id), 520);
+  }
+
+  async function setMessageReaction(message: ChatMessage, emoji: string) {
+    if (!user?.id || !activeConversation) return;
+    const current = messageReactions.find(item => item.message_id === message.id && item.user_id === user.id);
+    if (current?.emoji === emoji) {
+      const { error } = await supabase.from("direct_message_reactions").delete().eq("id", current.id);
+      if (error) { setNotice(error.message); return; }
+      setMessageReactions(items => items.filter(item => item.id !== current.id));
+    } else {
+      const { data, error } = await supabase.from("direct_message_reactions").upsert({ message_id: message.id, conversation_id: message.conversation_id, user_id: user.id, emoji }, { onConflict: "message_id,user_id" }).select("id,message_id,conversation_id,user_id,emoji,created_at").single();
+      if (error || !data) { setNotice(error?.message || "Could not save your reaction."); return; }
+      setMessageReactions(items => [...items.filter(item => item.message_id !== message.id || item.user_id !== user.id), data as MessageReaction]);
+    }
+    setReactionMenuMessageId(null);
+    setEmojiPickerMessageId(null);
+    setEmojiSearch("");
+  }
+
   function beginStickerLongPress(message: ChatMessage) {
     if (stickerLongPressRef.current) clearTimeout(stickerLongPressRef.current);
     stickerLongPressRef.current = setTimeout(() => setStickerMessageMenu(message.id), 550);
@@ -947,6 +984,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (state.data?.cleared_at) query = query.gt("created_at", state.data.cleared_at);
     const { data } = await query;
     const older = await resolveMessageAttachments((data || []).reverse());
+    if (older.length) {
+      const { data: reactionData } = await supabase.from("direct_message_reactions").select("id,message_id,conversation_id,user_id,emoji,created_at").in("message_id", older.map(item => item.id));
+      if (reactionData?.length) setMessageReactions(current => [...current.filter(item => !older.some(message => message.id === item.message_id)), ...(reactionData as MessageReaction[])]);
+    }
     setMessages(current => {
       const merged = [...older, ...current];
       void writeChatCache("messages:" + user.id + ":" + activeConversation.id, merged);
@@ -1343,6 +1384,19 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         });
       })
       .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "direct_message_reactions",
+        filter: "conversation_id=eq." + activeConversation.id
+      }, payload => {
+        const changed = (payload.new || payload.old) as MessageReaction;
+        if (!changed?.id) return;
+        setMessageReactions(current => {
+          if (payload.eventType === "DELETE") return current.filter(item => item.id !== changed.id);
+          return [...current.filter(item => item.id !== changed.id && !(item.message_id === changed.message_id && item.user_id === changed.user_id)), payload.new as MessageReaction];
+        });
+      })
+      .on("postgres_changes", {
         event: "DELETE",
         schema: "public",
         table: "direct_messages",
@@ -1459,8 +1513,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {olderAvailable && <button className="chat-load-older" onClick={loadOlderMessages}>Load earlier messages</button>}
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
-                  return <article key={message.id} onContextMenu={event => { if (message.attachment_name?.startsWith("sticker:")) { event.preventDefault(); setStickerMessageMenu(message.id); } }} onTouchStart={() => { if (message.attachment_name?.startsWith("sticker:")) beginStickerLongPress(message); }} onTouchEnd={cancelStickerLongPress} onTouchMove={cancelStickerLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
+                  return <article key={message.id} onContextMenu={event => { event.preventDefault(); setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); }} onTouchStart={() => beginMessageLongPress(message)} onTouchEnd={cancelStickerLongPress} onTouchMove={cancelStickerLongPress} onMouseLeave={cancelStickerLongPress} onClick={() => { if (reactionMenuMessageId && reactionMenuMessageId !== message.id) setReactionMenuMessageId(null); }} className={"chat-message " + (own ? "mine" : "theirs")}>
                     <div className={"chat-message-bubble" + (message.attachment_name?.startsWith("call:missed:") ? " chat-call-event-bubble" : "")}>{message.attachment_name?.startsWith("call:missed:") ? <div className="chat-call-event-content"><span className="chat-call-event-icon">{message.attachment_name === "call:missed:video" ? <Video size={19} /> : <Phone size={19} />}</span><b>{message.body}</b></div> : message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-video" : "chat-attachment-video"} controls={!message.attachment_name?.startsWith("sticker:")} autoPlay={message.attachment_name?.startsWith("sticker:")} muted={message.attachment_name?.startsWith("sticker:")} loop={message.attachment_name?.startsWith("sticker:")} playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && !message.attachment_name.startsWith("call:missed:") && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    {(() => { const grouped = messageReactions.filter(item => item.message_id === message.id).reduce((groups, item) => { const group = groups.find(entry => entry.emoji === item.emoji); if (group) { group.count += 1; group.mine = group.mine || item.user_id === user.id; } else groups.push({ emoji: item.emoji, count: 1, mine: item.user_id === user.id }); return groups; }, [] as Array<{ emoji: string; count: number; mine: boolean }>); return grouped.length ? <div className="chat-message-reactions">{grouped.map(group => <button type="button" key={group.emoji} className={group.mine ? "active" : ""} onClick={() => void setMessageReaction(message, group.emoji)} title={group.count + " reactions"}>{group.emoji}<small>{group.count}</small></button>)}</div> : null; })()}
+                    {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{["👍","❤️","😂","😮","😢","🙏","👏"].map(emoji => <button type="button" key={emoji} onClick={() => void setMessageReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.attachment_name?.startsWith("sticker:") && <button type="button" className="chat-reaction-save" onClick={() => void saveReceivedSticker(message)} title="Save sticker"><Download size={14}/></button>}<button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button></div>}
+                    {emojiPickerMessageId === message.id && <div className="chat-emoji-picker" onClick={event => event.stopPropagation()}><div className="chat-emoji-picker-head"><b>Choose an emoji</b><button type="button" onClick={() => setEmojiPickerMessageId(null)}><X size={15}/></button></div><input value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis or paste one" /><div className="chat-emoji-grid">{REACTION_EMOJIS.filter((emoji, index, list) => list.indexOf(emoji) === index && (!emojiSearch || emoji.includes(emojiSearch))).map(emoji => <button type="button" key={emoji} onClick={() => void setMessageReaction(message, emoji)}>{emoji}</button>)}</div></div>}
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
