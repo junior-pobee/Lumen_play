@@ -426,7 +426,13 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       return [{ conversationId: item.conversation.id, partner: item.partner, message: unread[0], count: unread.length }];
     });
     setNotifications(nextNotifications);
-    const fresh = nextNotifications.filter(item => !shownNotificationIdsRef.current.has(item.message.id));
+    const unreadPopups = items.flatMap(item => (unreadByConversation.get(item.conversation.id) || []).map(message => ({
+      conversationId: item.conversation.id,
+      partner: item.partner,
+      message,
+      count: unreadByConversation.get(item.conversation.id)?.length || 1
+    }))).sort((left, right) => new Date(left.message.created_at).getTime() - new Date(right.message.created_at).getTime());
+    const fresh = unreadPopups.filter(item => !shownNotificationIdsRef.current.has(item.message.id));
     if (fresh.length) {
       fresh.forEach(item => shownNotificationIdsRef.current.add(item.message.id));
       setPopupQueue(current => [...current, ...fresh]);
@@ -1257,7 +1263,16 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         const readAt = new Date().toISOString();
         setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: readAt, unreadCount: 0 } : item));
         setNotifications(current => current.filter(item => item.conversationId !== incoming.conversation_id));
-        setPopupQueue(current => current.filter(item => item.conversationId !== incoming.conversation_id));
+        const activePartnerValue = partnerRef.current;
+        if (activePartnerValue && !shownNotificationIdsRef.current.has(incoming.id)) {
+          shownNotificationIdsRef.current.add(incoming.id);
+          setPopupQueue(current => [...current.filter(item => item.message.id !== incoming.id), {
+            conversationId: incoming.conversation_id,
+            partner: activePartnerValue,
+            message: incoming,
+            count: 1
+          }]);
+        }
         void supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id);
         return;
       }
