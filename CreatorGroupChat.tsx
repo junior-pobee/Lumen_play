@@ -9,6 +9,42 @@ type GroupProfile = { id: string; username: string; display_name: string; avatar
 type GroupMessage = { id: string; group_id: string; sender_id: string; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size?: number | null; attachment_url?: string; sender?: GroupProfile };
 type GroupReaction = { id: string; message_id: string; group_id: string; user_id: string; emoji: string };
 type GroupSticker = { id: string; storage_path: string; sticker_name: string; mime_type: string; caption?: string | null; url?: string };
+type BuiltInSticker = { id: string; name: string; category: string; color: string; face: string; words: string; motion: string };
+const BUILT_IN_STICKERS: BuiltInSticker[] = [
+{id:"lumen-lol",name:"Can't stop laughing",category:"Funny",color:"#ffd166",face:"laugh",words:"HAHA!",motion:"bounce"},
+{id:"lumen-done",name:"I'm finished",category:"Funny",color:"#cdb4db",face:"laugh",words:"I'M DONE",motion:"wobble"},
+{id:"cat-lol",name:"Laughing cat",category:"Funny",color:"#ffb4a2",face:"laugh",words:"LOL",motion:"bounce"},
+{id:"frog-help",name:"Crying laughing",category:"Funny",color:"#a7e8bd",face:"laugh",words:"HELP!",motion:"shake"},
+{id:"lumen-angry",name:"Very angry",category:"Angry",color:"#ff6b6b",face:"angry",words:"REALLY?!",motion:"shake"},
+{id:"robot-no",name:"Absolutely not",category:"Angry",color:"#91c8ff",face:"angry",words:"NOPE",motion:"wobble"},
+{id:"lumen-sad",name:"So sad",category:"Sad",color:"#8ecae6",face:"sad",words:"WHY ME?",motion:"float"},
+{id:"cat-cry",name:"Tiny tears",category:"Sad",color:"#cdb4db",face:"sad",words:"SOB",motion:"float"},
+{id:"lumen-party",name:"Let's go",category:"Happy",color:"#80ed99",face:"happy",words:"LET'S GO!",motion:"dance"},
+{id:"frog-win",name:"Big win",category:"Happy",color:"#b7efc5",face:"happy",words:"WOOHOO!",motion:"bounce"},
+{id:"lumen-love",name:"Sending love",category:"Love",color:"#ffafcc",face:"love",words:"LOVE YOU",motion:"float"},
+{id:"cat-heart",name:"Heart eyes",category:"Love",color:"#ffc8dd",face:"love",words:"AWWW",motion:"bounce"},
+{id:"lumen-sleep",name:"I'm sleepy",category:"Sleepy",color:"#cdb4db",face:"sleep",words:"ZZZ...",motion:"float"},
+{id:"robot-tired",name:"Low battery",category:"Sleepy",color:"#adb5bd",face:"sleep",words:"1% LEFT",motion:"wobble"},
+{id:"lumen-shock",name:"No way",category:"Surprised",color:"#ffd6a5",face:"shock",words:"WHAT?!",motion:"bounce"},
+{id:"frog-shock",name:"Shook",category:"Surprised",color:"#caffbf",face:"shock",words:"OMG",motion:"shake"}
+];
+function builtInStickerSvg(item: BuiltInSticker) {
+ const eye = item.face === "sleep" ? '<path d="M73 95q12 8 24 0M133 95q12 8 24 0" stroke="#25253a" stroke-width="7" fill="none" stroke-linecap="round"/>' : item.face === "angry" ? '<path d="M68 80l31 12M131 92l31-12" stroke="#25253a" stroke-width="8" stroke-linecap="round"/><circle cx="84" cy="105" r="7" fill="#25253a"/><circle cx="146" cy="105" r="7" fill="#25253a"/>' : item.face === "love" ? '<path d="M84 93c-18-22-39 5 0 31 39-26 18-53 0-31M146 93c-18-22-39 5 0 31 39-26 18-53 0-31" fill="#ef476f"/>' : item.face === "sad" ? '<circle cx="84" cy="103" r="7" fill="#25253a"/><circle cx="146" cy="103" r="7" fill="#25253a"/><path d="M145 116q18 24 8 38q-18 6-15-13" fill="#56cfe1"/>' : item.face === "shock" ? '<circle cx="84" cy="99" r="12" fill="#25253a"/><circle cx="146" cy="99" r="12" fill="#25253a"/>' : '<path d="M75 94q10-17 20 0M135 94q10-17 20 0" stroke="#25253a" stroke-width="7" fill="none" stroke-linecap="round"/>';
+ const mouth = item.face === "sad" ? '<path d="M94 151q18-22 42 0" stroke="#25253a" stroke-width="7" fill="none"/>' : item.face === "sleep" ? '<path d="M100 137h20" stroke="#25253a" stroke-width="7" stroke-linecap="round"/>' : item.face === "shock" ? '<ellipse cx="115" cy="145" rx="13" ry="19" fill="#25253a"/>' : item.face === "angry" ? '<path d="M91 148q24-18 48 0" stroke="#25253a" stroke-width="8" fill="none"/>' : '<path d="M88 132q27 37 54 0" stroke="#25253a" stroke-width="8" fill="none" stroke-linecap="round"/>';
+ const shape = item.id.includes("cat") ? '<path d="M57 79L51 28 91 54Q115 43 139 54L179 28 173 79" fill="' + item.color + '" stroke="#34344a" stroke-width="7" stroke-linejoin="round"/><ellipse cx="115" cy="119" rx="72" ry="75" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>' : item.id.includes("frog") ? '<ellipse cx="115" cy="121" rx="76" ry="74" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><circle cx="76" cy="65" r="29" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><circle cx="154" cy="65" r="29" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>' : item.id.includes("robot") ? '<rect x="47" y="50" width="136" height="137" rx="35" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><path d="M115 50V30M103 29h24" stroke="#34344a" stroke-width="7"/>' : '<path d="M115 39C67 39 44 76 49 128c5 48 34 71 66 71s61-23 66-71c5-52-18-89-66-89Z" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>';
+ const words = item.words.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 250"><style>.char{transform-origin:115px 120px;animation:' + item.motion + ' 1s ease-in-out infinite alternate}@keyframes bounce{to{transform:translateY(-12px) rotate(4deg)}}@keyframes wobble{to{transform:rotate(8deg)}}@keyframes shake{to{transform:translateX(7px) rotate(4deg)}}@keyframes float{to{transform:translateY(-8px)}}@keyframes dance{to{transform:rotate(-10deg) translateY(-8px)}}</style><g class="char">' + shape + eye + mouth + '</g><path d="M24 52l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM196 43l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffb703"/><rect x="22" y="207" width="186" height="32" rx="16" fill="#25253a"/><text x="115" y="229" text-anchor="middle" font-family="Arial" font-size="17" font-weight="900" fill="white">' + words + '</text></svg>';
+}
+
+function builtInStickerSvg(item: BuiltInSticker) {
+ const eye = item.face === "sleep" ? '<path d="M73 95q12 8 24 0M133 95q12 8 24 0" stroke="#25253a" stroke-width="7" fill="none" stroke-linecap="round"/>' : item.face === "angry" ? '<path d="M68 80l31 12M131 92l31-12" stroke="#25253a" stroke-width="8" stroke-linecap="round"/><circle cx="84" cy="105" r="7" fill="#25253a"/><circle cx="146" cy="105" r="7" fill="#25253a"/>' : item.face === "love" ? '<path d="M84 93c-18-22-39 5 0 31 39-26 18-53 0-31M146 93c-18-22-39 5 0 31 39-26 18-53 0-31" fill="#ef476f"/>' : item.face === "sad" ? '<circle cx="84" cy="103" r="7" fill="#25253a"/><circle cx="146" cy="103" r="7" fill="#25253a"/><path d="M145 116q18 24 8 38q-18 6-15-13" fill="#56cfe1"/>' : item.face === "shock" ? '<circle cx="84" cy="99" r="12" fill="#25253a"/><circle cx="146" cy="99" r="12" fill="#25253a"/>' : '<path d="M75 94q10-17 20 0M135 94q10-17 20 0" stroke="#25253a" stroke-width="7" fill="none" stroke-linecap="round"/>';
+ const mouth = item.face === "sad" ? '<path d="M94 151q18-22 42 0" stroke="#25253a" stroke-width="7" fill="none"/>' : item.face === "sleep" ? '<path d="M100 137h20" stroke="#25253a" stroke-width="7" stroke-linecap="round"/>' : item.face === "shock" ? '<ellipse cx="115" cy="145" rx="13" ry="19" fill="#25253a"/>' : item.face === "angry" ? '<path d="M91 148q24-18 48 0" stroke="#25253a" stroke-width="8" fill="none"/>' : '<path d="M88 132q27 37 54 0" stroke="#25253a" stroke-width="8" fill="none" stroke-linecap="round"/>';
+ const shape = item.id.includes("cat") ? '<path d="M57 79L51 28 91 54Q115 43 139 54L179 28 173 79" fill="' + item.color + '" stroke="#34344a" stroke-width="7" stroke-linejoin="round"/><ellipse cx="115" cy="119" rx="72" ry="75" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>' : item.id.includes("frog") ? '<ellipse cx="115" cy="121" rx="76" ry="74" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><circle cx="76" cy="65" r="29" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><circle cx="154" cy="65" r="29" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>' : item.id.includes("robot") ? '<rect x="47" y="50" width="136" height="137" rx="35" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/><path d="M115 50V30M103 29h24" stroke="#34344a" stroke-width="7"/>' : '<path d="M115 39C67 39 44 76 49 128c5 48 34 71 66 71s61-23 66-71c5-52-18-89-66-89Z" fill="' + item.color + '" stroke="#34344a" stroke-width="7"/>';
+ const words = item.words.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 250"><style>.char{transform-origin:115px 120px;animation:' + item.motion + ' 1s ease-in-out infinite alternate}@keyframes bounce{to{transform:translateY(-12px) rotate(4deg)}}@keyframes wobble{to{transform:rotate(8deg)}}@keyframes shake{to{transform:translateX(7px) rotate(4deg)}}@keyframes float{to{transform:translateY(-8px)}}@keyframes dance{to{transform:rotate(-10deg) translateY(-8px)}}</style><g class="char">' + shape + eye + mouth + '</g><path d="M24 52l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM196 43l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffb703"/><rect x="22" y="207" width="186" height="32" rx="16" fill="#25253a"/><text x="115" y="229" text-anchor="middle" font-family="Arial" font-size="17" font-weight="900" fill="white">' + words + '</text></svg>';
+}
+
+
 
 const quickEmojis = ["😀","😂","🥰","😍","😎","😭","😮","🙏","👏","🔥","❤️","💯","👍","🎉","✨","🤝","🤔","😅","🥳","💡","🌍","🚀","💪","🙌","🤍","💚"];
 
@@ -20,7 +56,7 @@ function groupTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CreatorGroupChat({ active = true, onClose, targetGroupId }: { active?: boolean; onClose: () => void; targetGroupId?: string | null }) {
+export default function CreatorGroupChat({ active = true, onClose, targetGroupId, onOpenProfile }: { active?: boolean; onClose: () => void; targetGroupId?: string | null; onOpenProfile?: (profile: GroupProfile) => void }) {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<GroupProfile | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
@@ -40,6 +76,13 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickersOpen, setStickersOpen] = useState(false);
   const [stickers, setStickers] = useState<GroupSticker[]>([]);
+  const [stickerTab, setStickerTab] = useState<"built-in" | "mine">("built-in");
+  const [builtInCategory, setBuiltInCategory] = useState("All");
+  const [stickerSearch, setStickerSearch] = useState("");
+  const [stickerCreateOpen, setStickerCreateOpen] = useState(false);
+  const [stickerFile, setStickerFile] = useState<File | null>(null);
+  const [stickerCaption, setStickerCaption] = useState("");
+  const [savingSticker, setSavingSticker] = useState(false);
   const [notification, setNotification] = useState("");
   const [groupNameDraft, setGroupNameDraft] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -363,6 +406,51 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     setSending(false);
   }
 
+  async function sendBuiltInSticker(sticker: BuiltInSticker) {
+    if (!selectedGroup || !user?.id || sending) return;
+    setSending(true);
+    try {
+      const blob = new Blob([builtInStickerSvg(sticker)], { type: "image/svg+xml" });
+      const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + ".svg";
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/svg+xml" });
+      if (uploadError) throw uploadError;
+      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
+      const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
+      setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
+      setStickersOpen(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not send built-in sticker.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function createGroupSticker() {
+    if (!stickerFile || !user?.id || savingSticker) return;
+    setSavingSticker(true);
+    try {
+      const extension = stickerFile.name.split(".").pop()?.toLowerCase() || "png";
+      const path = user.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("lumen-stickers").upload(path, stickerFile, { cacheControl: "3600", upsert: false, contentType: stickerFile.type });
+      if (uploadError) throw uploadError;
+      const name = stickerFile.name.replace(/\\.[^.]+$/, "").slice(0, 50) || "My sticker";
+      const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name, mime_type: stickerFile.type, caption: stickerCaption.trim() || null });
+      if (error) { await supabase.storage.from("lumen-stickers").remove([path]); throw error; }
+      const { data: signed } = await supabase.storage.from("lumen-stickers").createSignedUrl(path, 3600);
+      setStickers(current => [{ id: crypto.randomUUID(), storage_path: path, sticker_name: name, mime_type: stickerFile.type, caption: stickerCaption.trim() || null, url: signed?.signedUrl || "" }, ...current]);
+      setStickerFile(null);
+      setStickerCaption("");
+      setStickerCreateOpen(false);
+      setStickerTab("mine");
+      setNotice("Sticker saved to your collection.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Sticker could not be saved.");
+    } finally {
+      setSavingSticker(false);
+    }
+  }
+
   function beginMessageLongPress(message: GroupMessage) {
     if (longPressRef.current) clearTimeout(longPressRef.current);
     longPressRef.current = setTimeout(() => {
@@ -459,7 +547,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
               <div className="chat-thread-actions"><button type="button" onClick={() => { setSelectedGroup(null); setMembersOpen(false); setEmojiOpen(false); setStickersOpen(false); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Close group and return to groups"><ArrowLeft size={17} /></button><button type="button" onClick={() => setMembersOpen(value => !value)} title="View members and add creators"><Users size={16} /></button><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={16} /></button>{isAdmin && <button type="button" onClick={() => setGroupNameDraft(selectedGroup.name)} title="Edit group name"><BadgeCheck size={16} /></button>}</div>
             </header>
             {isAdmin && <form className="chat-group-rename" onSubmit={renameGroup}><input value={groupNameDraft} onChange={event => setGroupNameDraft(event.target.value)} maxLength={80} aria-label="Group name" /><button type="submit" disabled={renaming || !groupNameDraft.trim()}>{renaming ? "Saving…" : "Save name"}</button></form>}
-            {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><span className="chat-avatar">{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</span><span><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></span>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
+            {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-avatar chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><span><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></span>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
             <div className="chat-messages chat-group-messages">
               {messages.length ? messages.map(message => {
                 const own = message.sender_id === user?.id;
@@ -484,7 +572,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
               <button type="submit" disabled={sending || recording || (!draft.trim() && !file)} aria-label="Send message">{sending ? <Check size={16} /> : <Send size={16} />}</button>
             </form>
             {emojiOpen && <div className="chat-group-emoji-picker">{quickEmojis.map(emoji => <button type="button" key={emoji} onClick={() => setDraft(value => value + emoji)}>{emoji}</button>)}</div>}
-            {stickersOpen && <div className="chat-group-sticker-picker">{stickers.length ? stickers.map(sticker => <button type="button" key={sticker.id} onClick={() => void sendSticker(sticker)}>{sticker.mime_type.startsWith("video/") ? <video src={sticker.url} muted autoPlay loop playsInline /> : <img src={sticker.url} alt={sticker.sticker_name} loading="lazy" />}</button>) : <span>Your saved stickers will appear here.</span>}</div>}
+            {stickersOpen && <section className="chat-group-sticker-panel"><div className="chat-group-sticker-head"><b>Stickers</b><button type="button" onClick={() => setStickerCreateOpen(true)}><ImagePlus size={14}/> Create</button><button type="button" onClick={() => setStickersOpen(false)} aria-label="Close stickers"><X size={15}/></button></div><div className="chat-group-sticker-tabs"><button type="button" className={stickerTab === "built-in" ? "active" : ""} onClick={() => setStickerTab("built-in")}>Built-in</button><button type="button" className={stickerTab === "mine" ? "active" : ""} onClick={() => setStickerTab("mine")}>My stickers</button></div><input className="chat-group-sticker-search" value={stickerSearch} onChange={event => setStickerSearch(event.target.value)} placeholder="Search stickers"/>{stickerTab === "built-in" ? <><div className="chat-group-sticker-categories">{["All","Funny","Angry","Sad","Happy","Love","Sleepy","Surprised"].map(category => <button type="button" key={category} className={builtInCategory === category ? "active" : ""} onClick={() => setBuiltInCategory(category)}>{category}</button>)}</div><div className="chat-group-sticker-grid">{BUILT_IN_STICKERS.filter(item => (builtInCategory === "All" || item.category === builtInCategory) && (item.name + " " + item.words).toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendBuiltInSticker(item)} title={item.name} disabled={sending}><img src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(builtInStickerSvg(item))} alt={item.name}/></button>)}</div></> : <div className="chat-group-sticker-grid">{stickers.filter(item => item.sticker_name.toLowerCase().includes(stickerSearch.toLowerCase())).map(item => <button type="button" key={item.id} onClick={() => void sendSticker(item)} title={item.sticker_name}>{item.mime_type.startsWith("video/") ? <video src={item.url} muted autoPlay loop playsInline /> : <img src={item.url} alt={item.sticker_name} loading="lazy"/>}</button>)}{!stickers.length && <span>Your sticker collection is empty.</span>}</div>}</section>}{stickerCreateOpen && <div className="chat-group-sticker-backdrop"><section className="chat-group-sticker-create"><header><b>Create your sticker</b><button type="button" onClick={() => setStickerCreateOpen(false)}><X size={16}/></button></header><label className="chat-group-sticker-import">Choose image or short video<input type="file" accept="image/*,video/mp4,video/webm" onChange={event => setStickerFile(event.target.files?.[0] || null)}/></label>{stickerFile && <div className="chat-group-sticker-file">{stickerFile.name}</div>}<textarea value={stickerCaption} onChange={event => setStickerCaption(event.target.value)} maxLength={120} placeholder="Add a caption (optional)"/><button type="button" disabled={!stickerFile || savingSticker} onClick={() => void createGroupSticker()}>{savingSticker ? "Saving…" : "Save sticker"}</button></section></div>}
           </>}
         </main>
       </div>
