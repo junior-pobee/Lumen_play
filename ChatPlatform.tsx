@@ -1160,6 +1160,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       }
       callIdRef.current = signal.callId;
       partnerRef.current = { id: signal.from, username: "creator", display_name: "Lumen Play user" };
+      setActivePartner(partnerRef.current);
       callMediaRef.current = signal.mediaType || "audio";
       incomingOfferRef.current = signal.description || null;
       setIncomingCall({
@@ -1171,9 +1172,13 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       });
       setCallMediaType(signal.mediaType || "audio");
       setCallState("incoming");
-      const { data: conversation } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", signal.conversationId).maybeSingle();
       const { data: profile } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", signal.from).maybeSingle();
-      if (conversation && profile) await openConversationById(conversation.id, profile.id, profile);
+      if (profile) {
+        partnerRef.current = profile as ChatUser;
+        setActivePartner(profile as ChatUser);
+      }
+      const { data: conversation } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", signal.conversationId).maybeSingle();
+      if (conversation && profile) await openConversationById(conversation.id, profile.id, profile as ChatUser);
     } else if (signal.type === "answer" && signal.callId === callIdRef.current && peerRef.current && signal.description) {
       await peerRef.current.setRemoteDescription(signal.description);
       const waiting = pendingIceRef.current.filter(item => item.callId === signal.callId);
@@ -1335,7 +1340,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           <div className="chat-call-card">
             <div className="chat-call-top"><span className="chat-call-pulse" /><b>{callState === "incoming" ? "Incoming call" : callState === "outgoing" ? "Calling..." : callState === "active" ? "Connected" : "Connecting..."}</b><button onClick={hangUp}><X size={17} /></button></div>
             {callMediaType === "video" && <div className="chat-call-videos"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
-            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || incomingCall?.from || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
+            {callMediaType === "audio" && <div className="chat-call-audio"><AudioLines size={42} /><b>{activePartner?.display_name || "Lumen Play user"}</b><span>Audio call · peer-to-peer</span></div>}
             <audio ref={remoteAudioRef} autoPlay />
             <div className="chat-call-controls">
               {callState === "incoming" ? <><button className="accept" onClick={acceptCall}><Phone size={17} /> Accept</button><button className="decline" onClick={declineCall}><PhoneOff size={17} /> Decline</button></> : <button className="decline" onClick={hangUp}><PhoneOff size={17} /> End call</button>}
