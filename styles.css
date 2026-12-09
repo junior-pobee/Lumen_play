@@ -944,3 +944,13 @@ body{font-size:16px}
 .chat-sticker-preview-stage.shape-rounded{border-radius:16px!important}
 .chat-sticker-preview-stage>img{width:100%!important;height:100%!important;object-fit:cover!important;transform-origin:center!important}
 @media(max-width:520px){.chat-sticker-transform-controls{gap:8px;padding:9px}.chat-sticker-preview-stage{max-width:min(100%,270px)!important;max-height:260px!important}}
+
+
+.chat-sticker-editor .chat-sticker-preview-stage{position:relative!important;display:block!important;flex:none!important;width:min(100%,320px)!important;height:clamp(160px,38vh,280px)!important;min-height:160px!important;max-height:280px!important;aspect-ratio:auto!important;margin:8px auto 14px!important;overflow:hidden!important;isolation:isolate!important;box-sizing:border-box!important}
+.chat-sticker-editor .chat-sticker-preview-stage>img,.chat-sticker-editor .chat-sticker-preview-stage>video{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;pointer-events:none!important}
+.chat-sticker-editor .chat-sticker-caption-preview{z-index:2!important}
+.chat-sticker-editor .chat-sticker-transform-controls,.chat-sticker-editor .chat-sticker-caption-controls{position:relative!important;z-index:3!important;display:grid!important;flex:none!important;width:100%!important;box-sizing:border-box!important;margin:0!important;clear:both!important}
+.chat-sticker-editor{position:relative!important;display:grid!important;grid-auto-flow:row!important;align-content:start!important;gap:12px!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+.chat-sticker-editor>*{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+.chat-sticker-editor .chat-sticker-import{z-index:4!important}
+@media(max-width:520px){.chat-sticker-editor{width:calc(100vw - 24px)!important;max-height:calc(100dvh - 36px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;padding:14px!important;gap:10px!important}.chat-sticker-editor .chat-sticker-preview-stage{width:min(100%,280px)!important;height:clamp(150px,32vh,230px)!important;min-height:150px!important;max-height:230px!important}.chat-sticker-transform-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
