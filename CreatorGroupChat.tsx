@@ -28,7 +28,7 @@ const BUILT_IN_STICKERS: BuiltInSticker[] = [
 {id:"lumen-sleep",name:"I'm sleepy",category:"Sleepy",color:"#cdb4db",face:"sleep",words:"ZZZ...",motion:"float"},
 {id:"robot-tired",name:"Low battery",category:"Sleepy",color:"#adb5bd",face:"sleep",words:"1% LEFT",motion:"wobble"},
 {id:"lumen-shock",name:"No way",category:"Surprised",color:"#ffd6a5",face:"shock",words:"WHAT?!",motion:"bounce"},
-{id:"frog-shock",name:"Shook",category:"Surprised",color:"#caffbf",face:"shock",words:"OMG",motion:"shake"}
+{id:"frog-shock",name:"Shook",category:"Surprised",color:"#caffbf",face:"shock",words:"OMG",motion:"shake"},
 
 {id:"cat-proud",name:"Proud of you",category:"Cute",color:"#ffcc80",face:"happy",words:"PROUD!",motion:"bounce"},
 {id:"frog-blush",name:"So adorable",category:"Cute",color:"#b7efc5",face:"love",words:"AWWW",motion:"float"},
