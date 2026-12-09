@@ -143,7 +143,10 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       return;
     }
     const rows = data || [];
-    const ids = Array.from(new Set(rows.map((row: any) => row.sender_id)));
+    const hiddenResult = user?.id ? await supabase.from("creator_group_message_hides").select("message_id").eq("user_id", user.id).in("message_id", rows.map((row: any) => row.id)) : { data: [] as any[] };
+    const hiddenIds = new Set((hiddenResult.data || []).map((row: any) => row.message_id));
+    const visibleRows = rows.filter((row: any) => !hiddenIds.has(row.id));
+    const ids = Array.from(new Set(visibleRows.map((row: any) => row.sender_id)));
     const [people, attachmentResult] = await Promise.all([
       ids.length ? supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", ids) : Promise.resolve({ data: [] as any[] }),
       visibleRows.some((row: any) => row.attachment_path) ? supabase.storage.from("chat-attachments").createSignedUrls(visibleRows.filter((row: any) => row.attachment_path).map((row: any) => row.attachment_path), 3600) : Promise.resolve({ data: [] as any[], error: null })
