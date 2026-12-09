@@ -428,15 +428,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         setGroupUnreadCount(value => value + 1);
         void refreshGroupState();
       })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_messages" }, async payload => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_messages" }, payload => {
         const row = payload.new as any;
         if (row.sender_id === user.id) return;
-        const [actor, group] = await Promise.all([
-          supabase.from("profiles").select("display_name").eq("id", row.sender_id).maybeSingle(),
-          supabase.from("creator_groups").select("name").eq("id", row.group_id).maybeSingle()
-        ]);
-        if (!alive) return;
-        setGroupToast("New message from " + (actor.data?.display_name || "a creator") + " in " + (group.data?.name || "a group"));
+        setGroupToast("New message in one of your creator groups");
         setGroupToastGroupId(row.group_id);
         setGroupUnreadCount(value => value + 1);
       })
