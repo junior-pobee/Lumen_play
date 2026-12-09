@@ -119,6 +119,184 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const selectedGroupRef = useRef<GroupRow | null>(null);
   selectedGroupRef.current = selectedGroup;
+  groupCallStateRef.current = groupCallState;
+
+  async function sendGroupCallSignal(signal: any) {
+    const channel = groupCallChannelRef.current;
+    if (!channel || !user?.id) throw new Error("Group call signalling is not connected.");
+    const result = await channel.send({ type: "broadcast", event: "group-call", payload: { ...signal, from: user.id } });
+    if (result !== "ok") throw new Error("Could not send the group call signal.");
+  }
+
+  async function createGroupCallPeer(remoteId: string, callId: string, mediaType: "audio" | "video") {
+    const existing = groupCallPeersRef.current.get(remoteId);
+    if (existing) return existing;
+    const stream = groupCallLocalStreamRef.current;
+    if (!stream) throw new Error("Your microphone or camera is not ready.");
+    const peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    groupCallPeersRef.current.set(remoteId, peer);
+    stream.getTracks().forEach(track => peer.addTrack(track, stream));
+    peer.onicecandidate = event => {
+      if (event.candidate) void sendGroupCallSignal({ type: "ice", callId, to: remoteId, candidate: event.candidate.toJSON() }).catch(() => setGroupCallMessage("A call network signal could not be sent."));
+    };
+    peer.ontrack = event => {
+      const remoteStream = event.streams[0] || new MediaStream([event.track]);
+      setGroupCallRemoteStreams(current => ({ ...current, [remoteId]: remoteStream }));
+    };
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === "failed") setGroupCallMessage("A participant's connection failed. They can try rejoining.");
+      if (peer.connectionState === "closed" || peer.connectionState === "disconnected") setGroupCallRemoteStreams(current => { const next = { ...current }; delete next[remoteId]; return next; });
+    };
+    return peer;
+  }
+
+  async function makeGroupCallOffer(remoteId: string, callId: string, mediaType: "audio" | "video") {
+    const peer = await createGroupCallPeer(remoteId, callId, mediaType);
+    if (peer.signalingState !== "stable") return;
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    await sendGroupCallSignal({ type: "offer", callId, to: remoteId, mediaType, description: peer.localDescription?.toJSON() });
+  }
+
+  async function startGroupCall(mediaType: "audio" | "video") {
+    if (!selectedGroup || !user?.id || groupCallStateRef.current !== "idle") return;
+    setGroupCallMessage("");
+    setGroupCallMedia(mediaType);
+    groupCallMediaRef.current = mediaType;
+    const callId = crypto.randomUUID();
+    setGroupCallId(callId);
+    groupCallSessionRef.current = callId;
+    setGroupCallCaller(user.id);
+    setGroupCallState("outgoing");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Calls need a secure browser connection and microphone or camera permission.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: mediaType === "video" ? { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } } : false });
+      groupCallLocalStreamRef.current = stream;
+      setGroupCallLocalStream(stream);
+      const session = await supabase.from("creator_group_calls").insert({ id: callId, group_id: selectedGroup.id, caller_id: user.id, media_type: mediaType, status: "ringing" }).select("id").single();
+      if (session.error) throw session.error;
+      const invitees = members.filter(member => member.user_id !== user.id);
+      const participants = [{ call_id: callId, group_id: selectedGroup.id, user_id: user.id, status: "joined", joined_at: new Date().toISOString() }, ...invitees.map(member => ({ call_id: callId, group_id: selectedGroup.id, user_id: member.user_id, status: "invited" }))];
+      const savedParticipants = await supabase.from("creator_group_call_participants").insert(participants);
+      if (savedParticipants.error) throw savedParticipants.error;
+      if (invitees.length) {
+        const notices = await supabase.from("creator_group_notifications").insert(invitees.map(member => ({ group_id: selectedGroup.id, recipient_id: member.user_id, actor_id: user.id, notification_type: "group_call_invite" })));
+        if (notices.error) throw notices.error;
+      }
+      const channel = supabase.channel("lumen-group-call:" + selectedGroup.id, { config: { private: true, broadcast: { ack: false, self: false } } });
+      groupCallChannelRef.current = channel;
+      await new Promise<void>((resolve, reject) => channel.subscribe((status: string, error: Error | null) => {
+        if (status === "SUBSCRIBED") resolve();
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") reject(error || new Error("Group call signalling could not connect."));
+      }));
+      await sendGroupCallSignal({ type: "invite", callId, mediaType, callerName: profile?.display_name || "A group member" });
+    } catch (error) {
+      setGroupCallMessage(error instanceof Error ? error.message : "Could not start the group call.");
+      await finishGroupCall(false);
+    }
+  }
+
+  async function acceptGroupCall() {
+    if (!groupCallId || !selectedGroup || !user?.id) return;
+    setGroupCallState("connecting");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: groupCallMedia === "video" ? { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } } : false });
+      groupCallLocalStreamRef.current = stream;
+      setGroupCallLocalStream(stream);
+      const updated = await supabase.from("creator_group_call_participants").update({ status: "joined", joined_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("call_id", groupCallId).eq("user_id", user.id);
+      if (updated.error) throw updated.error;
+      await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).eq("group_id", selectedGroup.id).eq("actor_id", groupCallCaller).eq("recipient_id", user.id).eq("notification_type", "group_call_invite").is("read_at", null);
+      await sendGroupCallSignal({ type: "join", callId: groupCallId, mediaType: groupCallMedia });
+      const { data: joined } = await supabase.from("creator_group_call_participants").select("user_id").eq("call_id", groupCallId).eq("status", "joined");
+      for (const person of joined || []) if (person.user_id !== user.id && user.id.localeCompare(person.user_id) < 0) await makeGroupCallOffer(person.user_id, groupCallId, groupCallMedia);
+      setGroupCallState("active");
+    } catch (error) {
+      setGroupCallMessage(error instanceof Error ? error.message : "Could not join the group call.");
+      await finishGroupCall(false);
+    }
+  }
+
+  async function finishGroupCall(notify = true) {
+    const callId = groupCallSessionRef.current;
+    const groupId = selectedGroupRef.current?.id;
+    const wasCaller = groupCallCaller === user?.id;
+    if (notify && callId) await sendGroupCallSignal({ type: "leave", callId }).catch(() => undefined);
+    groupCallPeersRef.current.forEach(peer => peer.close());
+    groupCallPeersRef.current.clear();
+    groupCallIceRef.current.clear();
+    groupCallLocalStreamRef.current?.getTracks().forEach(track => track.stop());
+    groupCallLocalStreamRef.current = null;
+    setGroupCallLocalStream(null);
+    setGroupCallRemoteStreams({});
+    if (callId && user?.id) await supabase.from("creator_group_call_participants").update({ status: "left", updated_at: new Date().toISOString() }).eq("call_id", callId).eq("user_id", user.id).eq("status", "joined");
+    if (callId && groupId && wasCaller) {
+      const { data: pending } = await supabase.from("creator_group_call_participants").select("user_id").eq("call_id", callId).eq("status", "invited");
+      for (const item of pending || []) {
+        await supabase.from("creator_group_call_participants").update({ status: "missed", updated_at: new Date().toISOString() }).eq("call_id", callId).eq("user_id", item.user_id);
+        await supabase.from("creator_group_notifications").update({ notification_type: groupCallMediaRef.current === "video" ? "missed_group_video_call" : "missed_group_audio_call" }).eq("group_id", groupId).eq("actor_id", user.id).eq("recipient_id", item.user_id).eq("notification_type", "group_call_invite");
+      }
+      await supabase.from("creator_group_calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", callId);
+      if (notify) await sendGroupCallSignal({ type: "end", callId }).catch(() => undefined);
+    }
+    if (groupCallChannelRef.current) {
+      await supabase.removeChannel(groupCallChannelRef.current);
+      groupCallChannelRef.current = null;
+    }
+    setGroupCallState("idle");
+    groupCallStateRef.current = "idle";
+    setGroupCallId("");
+    groupCallSessionRef.current = "";
+    setGroupCallCaller("");
+    setGroupCallMessage("");
+    setGroupCallMuted(false);
+    setGroupCallCameraOff(false);
+  }
+
+  async function handleGroupCallSignal(signal: GroupCallSignal) {
+    if (!user?.id || signal.from === user.id || (signal.to && signal.to !== user.id)) return;
+    if (signal.type === "invite") {
+      if (groupCallStateRef.current !== "idle") {
+        await sendGroupCallSignal({ type: "decline", callId: signal.callId, to: signal.from }).catch(() => undefined);
+        return;
+      }
+      setGroupCallId(signal.callId);
+      groupCallSessionRef.current = signal.callId;
+      setGroupCallCaller(signal.from);
+      setGroupCallMedia(signal.mediaType || "audio");
+      groupCallMediaRef.current = signal.mediaType || "audio";
+      setGroupCallState("incoming");
+      return;
+    }
+    if (signal.callId !== groupCallSessionRef.current) return;
+    if (signal.type === "join" && groupCallStateRef.current !== "idle" && user.id.localeCompare(signal.from) < 0) {
+      await makeGroupCallOffer(signal.from, signal.callId, signal.mediaType || groupCallMediaRef.current).catch(error => setGroupCallMessage(error instanceof Error ? error.message : "Could not connect a participant."));
+    } else if (signal.type === "offer" && signal.description) {
+      const peer = await createGroupCallPeer(signal.from, signal.callId, signal.mediaType || groupCallMediaRef.current);
+      await peer.setRemoteDescription(signal.description);
+      const waiting = groupCallIceRef.current.get(signal.from) || [];
+      groupCallIceRef.current.delete(signal.from);
+      for (const candidate of waiting) await peer.addIceCandidate(candidate);
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await sendGroupCallSignal({ type: "answer", callId: signal.callId, to: signal.from, description: peer.localDescription?.toJSON() });
+      setGroupCallState("active");
+    } else if (signal.type === "answer" && signal.description) {
+      const peer = groupCallPeersRef.current.get(signal.from);
+      if (peer) await peer.setRemoteDescription(signal.description);
+    } else if (signal.type === "ice" && signal.candidate) {
+      const peer = groupCallPeersRef.current.get(signal.from);
+      if (peer?.remoteDescription) await peer.addIceCandidate(signal.candidate).catch(() => undefined);
+      else groupCallIceRef.current.set(signal.from, [...(groupCallIceRef.current.get(signal.from) || []), signal.candidate]);
+    } else if (signal.type === "leave") {
+      groupCallPeersRef.current.get(signal.from)?.close();
+      groupCallPeersRef.current.delete(signal.from);
+      setGroupCallRemoteStreams(current => { const next = { ...current }; delete next[signal.from]; return next; });
+    } else if (signal.type === "end") {
+      await finishGroupCall(false);
+    } else if (signal.type === "decline") {
+      setGroupCallMessage("A member declined the group call.");
+    }
+  }
 
   const loadGroups = useCallback(async () => {
     if (!user?.id) {
