@@ -284,6 +284,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef("");
   const callAnsweredRef = useRef(false);
+  const outgoingCallRef = useRef(false);
   const callMediaRef = useRef<"audio" | "video">("audio");
   const pendingIceRef = useRef<Array<{ callId: string; candidate: RTCIceCandidateInit }>>([]);
   const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
@@ -1051,6 +1052,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     callMediaRef.current = mediaType;
     callIdRef.current = crypto.randomUUID();
     callAnsweredRef.current = false;
+    outgoingCallRef.current = true;
+    activeConversationRef.current = activeConversation;
     partnerRef.current = activePartner;
     setCallState("outgoing");
     try {
@@ -1127,6 +1130,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setCallState("idle");
     callIdRef.current = "";
     callAnsweredRef.current = false;
+    outgoingCallRef.current = false;
     pendingIceRef.current = [];
     incomingOfferRef.current = null;
     if (outboundChannelRef.current) {
@@ -1172,7 +1176,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   async function hangUp() {
     const partner = partnerRef.current || activePartner;
     const conversation = activeConversationRef.current || activeConversation;
-    const wasUnansweredOutgoing = callStateRef.current === "outgoing" && !callAnsweredRef.current;
+    const wasUnansweredOutgoing = outgoingCallRef.current && !callAnsweredRef.current;
     const mediaType = callMediaRef.current;
     const callId = callIdRef.current;
     if (wasUnansweredOutgoing && conversation) {
