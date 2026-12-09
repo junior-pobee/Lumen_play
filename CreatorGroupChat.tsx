@@ -197,15 +197,30 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     void loadMembers(selectedGroup.id);
     void loadMessages(selectedGroup.id);
     const channel = supabase.channel("creator-group-thread-" + selectedGroup.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, payload => {
-        if (payload.eventType === "INSERT") {
-          const row = payload.new as any;
-          if (row.sender_id === user?.id) return;
-        }
-        void loadMessages(selectedGroup.id);
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, async payload => {
+        const row = payload.new as any;
+        if (row.sender_id === user?.id) return;
+        const [senderResult, signedResult] = await Promise.all([
+          supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", row.sender_id).maybeSingle(),
+          row.attachment_path ? supabase.storage.from("chat-attachments").createSignedUrl(row.attachment_path, 3600) : Promise.resolve({ data: null })
+        ]);
+        const incoming = { ...row, sender: senderResult.data || undefined, attachment_url: signedResult.data?.signedUrl || "" } as GroupMessage;
+        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, payload => {
+        const row = payload.old as any;
+        setMessages(current => current.filter(item => item.id !== row.id));
+        setReactions(current => current.filter(item => item.message_id !== row.id));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMembers(selectedGroup.id); void loadGroups(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_reactions", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMessages(selectedGroup.id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_reactions", filter: "group_id=eq." + selectedGroup.id }, payload => {
+        const changed = (payload.new || payload.old) as GroupReaction;
+        if (!changed?.id) return;
+        setReactions(current => {
+          if (payload.eventType === "DELETE") return current.filter(item => item.id !== changed.id);
+          return [...current.filter(item => item.id !== changed.id && !(item.message_id === changed.message_id && item.user_id === changed.user_id)), payload.new as GroupReaction];
+        });
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
