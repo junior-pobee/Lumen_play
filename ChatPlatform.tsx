@@ -1170,19 +1170,24 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   async function hangUp() {
-    const partner = partnerRef.current;
-    const conversation = activeConversationRef.current;
+    const partner = partnerRef.current || activePartner;
+    const conversation = activeConversationRef.current || activeConversation;
     const wasUnansweredOutgoing = callStateRef.current === "outgoing" && !callAnsweredRef.current;
     const mediaType = callMediaRef.current;
     const callId = callIdRef.current;
-    if (partner && callId && conversation) {
-      await sendCallSignal(partner.id, {
-        type: "hangup",
-        callId,
-        conversationId: conversation.id
-      }).catch(() => undefined);
+    if (wasUnansweredOutgoing && conversation) {
+      await recordMissedCall(conversation.id, mediaType);
     }
-    if (wasUnansweredOutgoing && conversation) await recordMissedCall(conversation.id, mediaType);
+    if (partner && callId && conversation) {
+      await Promise.race([
+        sendCallSignal(partner.id, {
+          type: "hangup",
+          callId,
+          conversationId: conversation.id
+        }).catch(() => undefined),
+        new Promise<void>(resolve => window.setTimeout(resolve, 1200))
+      ]);
+    }
     await cleanupCall();
   }
 
