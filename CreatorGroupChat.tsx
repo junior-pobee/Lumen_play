@@ -136,7 +136,7 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
         supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
         supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
       ]);
-      setNotification((actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group"));
+      setNotification(latest.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : "New activity in " + (group.data?.name || "your creator group"));
       setUnreadCount(data.length);
       await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", data.map(item => item.id));
     };
