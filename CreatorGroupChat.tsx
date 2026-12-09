@@ -20,7 +20,7 @@ function groupTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CreatorGroupChat({ active = true, onClose }: { active?: boolean; onClose: () => void }) {
+export default function CreatorGroupChat({ active = true, onClose, targetGroupId }: { active?: boolean; onClose: () => void; targetGroupId?: string | null }) {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<GroupProfile | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
@@ -72,9 +72,12 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
     }
     const next = (data || []).map((row: any) => Array.isArray(row.creator_groups) ? row.creator_groups[0] : row.creator_groups).filter((group: any) => group && !group.disabled_at) as GroupRow[];
     setGroups(next);
-    setSelectedGroup(current => current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
+    setSelectedGroup(current => {
+      const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
+      return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
+    });
     setLoading(false);
-  }, [user?.id]);
+  }, [user?.id, targetGroupId]);
 
   const loadMembers = useCallback(async (groupId: string) => {
     const { data, error } = await supabase.from("creator_group_members").select("id,group_id,user_id,added_by,is_active").eq("group_id", groupId).eq("is_active", true).order("joined_at", { ascending: true });
