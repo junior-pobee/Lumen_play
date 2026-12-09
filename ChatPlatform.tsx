@@ -2,8 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound,
-  Clock3, Download, Eraser, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
-  Send, ShieldCheck, Square, Trash2, UserRound, Video, VideoOff, X
+  Clock3, Download, Eraser, ImagePlus, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
+  Send, ShieldCheck, SmilePlus, Square, Trash2, UserRound, Video, VideoOff, X
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
@@ -203,6 +203,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
+  const [stickerLibrary, setStickerLibrary] = useState<any[]>([]);
+  const [stickerEditorOpen, setStickerEditorOpen] = useState(false);
+  const [stickerSourceFile, setStickerSourceFile] = useState<File | null>(null);
+  const [stickerCaption, setStickerCaption] = useState("");
+  const [stickerName, setStickerName] = useState("");
+  const [savingSticker, setSavingSticker] = useState(false);
+  const [stickerMessageMenu, setStickerMessageMenu] = useState<string | null>(null);
+  const stickerLongPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const audioRecorderRef = useRef<MediaRecorder | null>(null);
@@ -593,6 +602,100 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       audioStreamRef.current?.getTracks().forEach(track => track.stop());
     };
   }, []);
+
+
+  async function loadStickerLibrary() {
+    if (!user?.id) return;
+    const { data, error } = await supabase.from("user_stickers").select("id,storage_path,sticker_name,mime_type,media_type,caption").eq("user_id", user.id).order("created_at", { ascending: false });
+    if (error) { setNotice(error.message); return; }
+    const rows = data || [];
+    const signed = rows.length ? await supabase.storage.from("lumen-stickers").createSignedUrls(rows.map(row => row.storage_path), 3600) : { data: [] as any[] };
+    setStickerLibrary(rows.map((row, index) => ({ ...row, url: signed.data?.[index]?.signedUrl || "" })));
+  }
+
+  async function saveStickerFile(file: File, caption: string, name: string, source?: ChatMessage) {
+    if (!user?.id) return;
+    if (!["image/png","image/jpeg","image/webp","image/gif","video/mp4","video/webm"].includes(file.type)) throw new Error("Use PNG, JPG, WebP, GIF, MP4 or WebM stickers.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Stickers must be 10 MB or smaller.");
+    if (file.type.startsWith("video/")) {
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      const probeUrl = URL.createObjectURL(file);
+      await new Promise<void>((resolve, reject) => { probe.onloadedmetadata = () => { URL.revokeObjectURL(probeUrl); if (probe.duration > 5.1) reject(new Error("Video stickers must be 5 seconds or shorter.")); else resolve(); }; probe.onerror = () => { URL.revokeObjectURL(probeUrl); reject(new Error("Video sticker could not be opened.")); }; probe.src = probeUrl; });
+    }
+    let finalFile = file;
+    if (file.type.startsWith("image/") && file.type !== "image/gif" && caption.trim()) {
+      const imageUrl = URL.createObjectURL(file);
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Image could not be opened.")); image.src = imageUrl; });
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) { URL.revokeObjectURL(imageUrl); throw new Error("Image editing is unavailable."); }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const fontSize = Math.max(20, Math.round(canvas.width * .055));
+      context.font = "bold " + fontSize + "px system-ui";
+      context.textAlign = "center"; context.textBaseline = "bottom"; context.lineWidth = Math.max(3, fontSize * .16); context.strokeStyle = "#111827"; context.fillStyle = "#ffffff";
+      const words = caption.trim().split(/\\s+/); const lines: string[] = []; let line = "";
+      words.forEach(word => { const next = line ? line + " " + word : word; if (context.measureText(next).width > canvas.width - 32 && line) { lines.push(line); line = word; } else line = next; });
+      if (line) lines.push(line);
+      lines.slice(-3).forEach((text, index, all) => { const y = canvas.height - 22 - (all.length - 1 - index) * (fontSize * 1.2); context.strokeText(text, canvas.width / 2, y); context.fillText(text, canvas.width / 2, y); });
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Sticker edit failed.")), "image/png"));
+      finalFile = new File([blob], "sticker.png", { type: "image/png" });
+      URL.revokeObjectURL(imageUrl);
+    }
+    const ext = finalFile.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "png";
+    const path = user.id + "/" + crypto.randomUUID() + "." + ext;
+    const { error: uploadError } = await supabase.storage.from("lumen-stickers").upload(path, finalFile, { cacheControl: "3600", upsert: false, contentType: finalFile.type });
+    if (uploadError) throw uploadError;
+    const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name.trim() || "My sticker", mime_type: finalFile.type, media_type: finalFile.type.startsWith("video/") ? "video" : "image", file_size: finalFile.size, caption: caption.trim(), source_user_id: source?.sender_id || null, source_message_id: source?.id || null });
+    if (error) { await supabase.storage.from("lumen-stickers").remove([path]); throw error; }
+    await loadStickerLibrary();
+  }
+
+  async function createSticker() {
+    if (!stickerSourceFile || savingSticker) return;
+    setSavingSticker(true);
+    try { await saveStickerFile(stickerSourceFile, stickerCaption, stickerName); setStickerEditorOpen(false); setStickerPickerOpen(true); setStickerSourceFile(null); setStickerCaption(""); setStickerName(""); setNotice("Sticker saved to your account."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Could not save sticker."); }
+    finally { setSavingSticker(false); }
+  }
+
+  async function sendSticker(sticker: any) {
+    if (!user?.id || !activeConversation || sending) return;
+    setSending(true); setUploadingAttachment(true);
+    try {
+      const { data: blob, error: downloadError } = await supabase.storage.from("lumen-stickers").download(sticker.storage_path);
+      if (downloadError || !blob) throw downloadError || new Error("Sticker unavailable.");
+      const ext = sticker.storage_path.split(".").pop() || "png";
+      const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "." + ext;
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "3600", upsert: false, contentType: sticker.mime_type });
+      if (uploadError) throw uploadError;
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
+      const [resolved] = await resolveMessageAttachments([data]); setMessages(current => [...current, resolved]); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send sticker."); }
+    finally { setSending(false); setUploadingAttachment(false); }
+  }
+
+  async function saveReceivedSticker(message: ChatMessage) {
+    if (!message.attachment_path || !message.attachment_mime_type || (!message.attachment_mime_type.startsWith("image/") && !message.attachment_mime_type.startsWith("video/"))) return;
+    try {
+      const response = await fetch(message.attachment_url || "");
+      if (!response.ok) throw new Error("Sticker unavailable.");
+      const blob = await response.blob();
+      await saveStickerFile(new File([blob], "saved-sticker", { type: message.attachment_mime_type }), message.body, message.attachment_name?.replace(/^sticker:/, "") || "Saved sticker", message);
+      setStickerMessageMenu(null); setNotice("Sticker saved to your account.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save sticker."); }
+  }
+
+  function beginStickerLongPress(message: ChatMessage) {
+    if (stickerLongPressRef.current) clearTimeout(stickerLongPressRef.current);
+    stickerLongPressRef.current = setTimeout(() => setStickerMessageMenu(message.id), 550);
+  }
+  function cancelStickerLongPress() { if (stickerLongPressRef.current) clearTimeout(stickerLongPressRef.current); stickerLongPressRef.current = null; }
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -1190,19 +1293,23 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {olderAvailable && <button className="chat-load-older" onClick={loadOlderMessages}>Load earlier messages</button>}
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
-                  return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
-                    <div className="chat-message-bubble">{message.body && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className="chat-attachment-preview" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                  return <article key={message.id} onContextMenu={event => { if (message.attachment_name?.startsWith("sticker:")) { event.preventDefault(); setStickerMessageMenu(message.id); } }} onTouchStart={() => { if (message.attachment_name?.startsWith("sticker:")) beginStickerLongPress(message); }} onTouchEnd={cancelStickerLongPress} onTouchMove={cancelStickerLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
+                    <div className="chat-message-bubble">{message.body && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-video" : "chat-attachment-video"} controls={!message.attachment_name?.startsWith("sticker:")} autoPlay={message.attachment_name?.startsWith("sticker:")} muted={message.attachment_name?.startsWith("sticker:")} loop={message.attachment_name?.startsWith("sticker:")} playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
                 <div ref={latestMessageRef} className="chat-latest-message-anchor" />
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
-                <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
+                <button type="button" className="chat-sticker-button" title="Stickers" aria-label="Open stickers" onClick={() => { const next = !stickerPickerOpen; setStickerPickerOpen(next); if (next) void loadStickerLibrary(); }}><SmilePlus size={18} /></button><label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
                 <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile) void sendMessage(event as any); } }} />
                 <button type="button" className={"chat-record-button" + (isRecordingAudio ? " recording" : "")} onClick={isRecordingAudio ? stopAudioRecording : startAudioRecording} disabled={sending || (!isRecordingAudio && !!selectedFile)} aria-label={isRecordingAudio ? "Stop recording" : "Record voice message"} title={isRecordingAudio ? "Stop recording" : "Record voice message"}>{isRecordingAudio ? <Square size={15} /> : <Mic size={17} />}</button>
                 <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending || isRecordingAudio} aria-label="Send message"><Send size={17} /></button>
               </form>
+
+              {stickerPickerOpen && <section className="chat-sticker-picker"><div className="chat-sticker-picker-head"><b>My stickers</b><button type="button" onClick={() => { setStickerEditorOpen(true); setStickerPickerOpen(false); }}><ImagePlus size={15} /> Create sticker</button><button type="button" aria-label="Close stickers" onClick={() => setStickerPickerOpen(false)}><X size={16} /></button></div><div className="chat-sticker-grid">{stickerLibrary.map(sticker => <button type="button" key={sticker.id} className="chat-sticker-choice" onClick={() => void sendSticker(sticker)} disabled={sending}>{sticker.media_type === "video" ? <video src={sticker.url} muted autoPlay loop playsInline /> : <img src={sticker.url} alt={sticker.sticker_name} loading="lazy" />}</button>)}{!stickerLibrary.length && <span className="chat-sticker-empty">Your sticker collection is empty. Create your first sticker.</span>}</div></section>}
+              {stickerEditorOpen && <div className="chat-sticker-editor-backdrop"><section className="chat-sticker-editor"><header><b>Create your sticker</b><button type="button" onClick={() => { setStickerEditorOpen(false); setStickerSourceFile(null); }}><X size={18} /></button></header><label className="chat-sticker-import"><ImagePlus size={19} /> Import image or short video<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" onChange={event => { const file = event.target.files?.[0] || null; if (file && file.size > 10 * 1024 * 1024) { setNotice("Stickers must be 10 MB or smaller."); return; } setStickerSourceFile(file); event.currentTarget.value = ""; }} /></label>{stickerSourceFile && <div className="chat-sticker-preview">{stickerSourceFile.type.startsWith("video/") ? <video src={URL.createObjectURL(stickerSourceFile)} muted autoPlay loop playsInline /> : <img src={URL.createObjectURL(stickerSourceFile)} alt="Sticker preview" />}</div>}<input value={stickerName} onChange={event => setStickerName(event.target.value)} maxLength={50} placeholder="Sticker name" /><textarea value={stickerCaption} onChange={event => setStickerCaption(event.target.value)} maxLength={120} placeholder="Add a caption or text" /><small>Image captions are embedded. Video captions appear with the sticker. Video stickers must be 5 seconds or shorter. Maximum file size: 10 MB.</small><button type="button" className="chat-sticker-save" disabled={!stickerSourceFile || savingSticker} onClick={() => void createSticker()}>{savingSticker ? "Saving..." : "Save to my stickers"}</button></section></div>}
+              {stickerMessageMenu && <div className="chat-sticker-context-backdrop" onClick={() => setStickerMessageMenu(null)}><div className="chat-sticker-context" onClick={event => event.stopPropagation()}><button type="button" onClick={() => { const item = messages.find(entry => entry.id === stickerMessageMenu); if (item) void saveReceivedSticker(item); }}><Check size={16} /> Save to my stickers</button><button type="button" onClick={() => setStickerMessageMenu(null)}><X size={16} /> Cancel</button></div></div>}
               {selectedFile && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {selectedFile.name}</span><button type="button" onClick={() => setSelectedFile(null)}><X size={13} /></button></div>}
               <div className="chat-composer-hint">{uploadingAttachment ? "Uploading attachment..." : "Attach images, videos or files · Enter to send · Shift + Enter for a new line"}</div>
             </>
