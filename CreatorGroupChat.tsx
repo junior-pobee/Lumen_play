@@ -95,6 +95,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [emojiSearch, setEmojiSearch] = useState("");
   const [recording, setRecording] = useState(false);
   const [groupCallState, setGroupCallState] = useState<GroupCallState>("idle");
+  const [groupCallChannelReady, setGroupCallChannelReady] = useState(false);
   const [groupCallMedia, setGroupCallMedia] = useState<"audio" | "video">("audio");
   const [groupCallId, setGroupCallId] = useState("");
   const [groupCallCaller, setGroupCallCaller] = useState("");
@@ -161,6 +162,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
 
   async function startGroupCall(mediaType: "audio" | "video") {
     if (!selectedGroup || !user?.id || groupCallStateRef.current !== "idle") return;
+    if (!groupCallChannelRef.current || !groupCallChannelReady) { setGroupCallMessage("Group call service is reconnecting. Try again in a moment."); return; }
     setGroupCallMessage("");
     setGroupCallMedia(mediaType);
     groupCallMediaRef.current = mediaType;
@@ -280,7 +282,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       setGroupCallState("active");
     } else if (signal.type === "answer" && signal.description) {
       const peer = groupCallPeersRef.current.get(signal.from);
-      if (peer) { await peer.setRemoteDescription(signal.description); setGroupCallState("active"); }
+      if (peer) { await peer.setRemoteDescription(signal.description); const waiting = groupCallIceRef.current.get(signal.from) || []; groupCallIceRef.current.delete(signal.from); for (const candidate of waiting) await peer.addIceCandidate(candidate); setGroupCallState("active"); }
     } else if (signal.type === "ice" && signal.candidate) {
       const peer = groupCallPeersRef.current.get(signal.from);
       if (peer?.remoteDescription) await peer.addIceCandidate(signal.candidate).catch(() => undefined);
@@ -465,7 +467,9 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       })
       .subscribe();
     groupCallChannelRef.current = channel;
-    return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; void supabase.removeChannel(channel); };
+    setGroupCallChannelReady(false);
+    channel.subscribe((status: string) => setGroupCallChannelReady(status === "SUBSCRIBED"));
+    return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; setGroupCallChannelReady(false); void supabase.removeChannel(channel); };
   }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
 
   useEffect(() => () => {
@@ -796,7 +800,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           {!selectedGroup ? <div className="chat-welcome"><div className="chat-welcome-icon"><Users size={30} /></div><h2>Your creator groups.</h2><p>When a creator adds you to a group, it appears here with a notification.</p></div> : <>
             <header className="chat-thread-header">
               <div className="chat-thread-person"><span className="chat-avatar"><Users size={18} /></span><span><b>{selectedGroup.name}</b><small>{members.length} active members</small></span></div>
-              <div className="chat-thread-actions"><button type="button" onClick={() => void startGroupCall("audio")} disabled={groupCallState !== "idle"} title="Start group audio call"><Phone size={16} /></button><button type="button" onClick={() => void startGroupCall("video")} disabled={groupCallState !== "idle"} title="Start group video call"><Video size={16} /></button><button type="button" onClick={() => { setSelectedGroup(null); setMembersOpen(false); setEmojiOpen(false); setStickersOpen(false); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Close group and return to groups"><ArrowLeft size={17} /></button><button type="button" onClick={() => setMembersOpen(value => !value)} title="View members and add creators"><Users size={16} /></button><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={16} /></button><button type="button" onClick={() => void clearGroupWorkspace()} disabled={sending} title="Clear workspace"><Eraser size={16} /></button>{isAdmin && <button type="button" onClick={() => setGroupNameDraft(selectedGroup.name)} title="Edit group name"><BadgeCheck size={16} /></button>}</div>
+              <div className="chat-thread-actions"><button type="button" onClick={() => void startGroupCall("audio")} disabled={groupCallState !== "idle" || !groupCallChannelReady} title="Start group audio call"><Phone size={16} /></button><button type="button" onClick={() => void startGroupCall("video")} disabled={groupCallState !== "idle" || !groupCallChannelReady} title="Start group video call"><Video size={16} /></button><button type="button" onClick={() => { setSelectedGroup(null); setMembersOpen(false); setEmojiOpen(false); setStickersOpen(false); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Close group and return to groups"><ArrowLeft size={17} /></button><button type="button" onClick={() => setMembersOpen(value => !value)} title="View members and add creators"><Users size={16} /></button><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={16} /></button><button type="button" onClick={() => void clearGroupWorkspace()} disabled={sending} title="Clear workspace"><Eraser size={16} /></button>{isAdmin && <button type="button" onClick={() => setGroupNameDraft(selectedGroup.name)} title="Edit group name"><BadgeCheck size={16} /></button>}</div>
             </header>
             {isAdmin && <form className="chat-group-rename" onSubmit={renameGroup}><input value={groupNameDraft} onChange={event => setGroupNameDraft(event.target.value)} maxLength={80} aria-label="Group name" /><button type="submit" disabled={renaming || !groupNameDraft.trim()}>{renaming ? "Saving…" : "Save name"}</button></form>}
             {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><button type="button" className="chat-group-member-profile-link" onClick={() => member.profile && onOpenPrivateChat?.(member.profile)}><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></button>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
