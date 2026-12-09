@@ -90,6 +90,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [groupNameDraft, setGroupNameDraft] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadByGroup, setUnreadByGroup] = useState<Record<string, number>>({});
   const [reactionMenuMessageId, setReactionMenuMessageId] = useState<string | null>(null);
   const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
   const [emojiSearch, setEmojiSearch] = useState("");
@@ -377,7 +378,22 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     } else {
       setReactions([]);
     }
-  }, []);
+  }, [user?.id]);
+
+  const refreshGroupUnread = useCallback(async () => {
+    if (!user?.id) { setUnreadByGroup({}); return; }
+    const { data, error } = await supabase.from("creator_group_notifications").select("group_id").eq("recipient_id", user.id).eq("notification_type", "group_message").is("read_at", null).limit(500);
+    if (error) return;
+    const counts: Record<string, number> = {};
+    (data || []).forEach((row: any) => { counts[row.group_id] = (counts[row.group_id] || 0) + 1; });
+    setUnreadByGroup(counts);
+  }, [user?.id]);
+
+  const markGroupRead = useCallback(async (groupId: string) => {
+    if (!user?.id) return;
+    await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", user.id).eq("group_id", groupId).eq("notification_type", "group_message").is("read_at", null);
+    await refreshGroupUnread();
+  }, [user?.id, refreshGroupUnread]);
 
   const loadProfileAndSession = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -401,27 +417,35 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     if (!user?.id || !active) return;
     const loadPendingGroupNotices = async () => {
       const { data } = await supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type,created_at").eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(20);
-      if (!data?.length) return;
-      const latest = data[0];
+      const visibleNotices = (data || []).filter(item => item.notification_type !== "group_message");
+      await refreshGroupUnread();
+      if (!visibleNotices.length) return;
+      const latest = visibleNotices[0];
       const [actor, group] = await Promise.all([
         supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
         supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
       ]);
       if (latest.notification_type === "group_call_invite") void restorePendingGroupCall(latest.group_id, latest.actor_id);
       setNotification(latest.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : latest.notification_type === "missed_group_audio_call" ? "Missed group audio call in " + (group.data?.name || "your group") : latest.notification_type === "missed_group_video_call" ? "Missed group video call in " + (group.data?.name || "your group") : latest.notification_type === "group_call_invite" ? "Incoming group call in " + (group.data?.name || "your group") : "New activity in " + (group.data?.name || "your creator group"));
-      setUnreadCount(data.length);
-      await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", data.map(item => item.id));
+      setUnreadCount(visibleNotices.length);
+      await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", visibleNotices.map(item => item.id));
     };
     void loadPendingGroupNotices();
-  }, [user?.id, active]);
+  }, [user?.id, active, refreshGroupUnread]);
 
   useEffect(() => {
     if (!user?.id || !active) return;
+    void refreshGroupUnread();
     void loadGroups();
     const channel = supabase.channel("creator-groups-user-" + user.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "user_id=eq." + user.id }, () => { void loadGroups(); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_notifications", filter: "recipient_id=eq." + user.id }, async payload => {
         const row = payload.new as any;
+        if (row.notification_type === "group_message") {
+          if (selectedGroupRef.current?.id === row.group_id && document.visibilityState === "visible") void markGroupRead(row.group_id);
+          else void refreshGroupUnread();
+          return;
+        }
         const [actor, group] = await Promise.all([
           supabase.from("profiles").select("display_name").eq("id", row.actor_id).maybeSingle(),
           supabase.from("creator_groups").select("name").eq("id", row.group_id).maybeSingle()
@@ -434,18 +458,27 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       .subscribe();
     const recover = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
+        supabase.realtime.connect();
         void loadGroups();
-        if (selectedGroupRef.current) void loadMessages(selectedGroupRef.current.id);
+        void refreshGroupUnread();
+        if (selectedGroupRef.current) {
+          const groupId = selectedGroupRef.current.id;
+          void loadMessages(groupId).then(() => markGroupRead(groupId));
+        }
       }
     };
     document.addEventListener("visibilitychange", recover);
     window.addEventListener("online", recover);
+    window.addEventListener("focus", recover);
+    window.addEventListener("pageshow", recover);
     return () => {
       document.removeEventListener("visibilitychange", recover);
       window.removeEventListener("online", recover);
+      window.removeEventListener("focus", recover);
+      window.removeEventListener("pageshow", recover);
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, active, loadGroups, loadMessages]);
+  }, [user?.id, active, loadGroups, loadMessages, refreshGroupUnread, markGroupRead]);
 
   useEffect(() => {
     if (!selectedGroup || !active) {
@@ -468,6 +501,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         ]);
         const incoming = { ...row, sender: senderResult.data || undefined, attachment_url: signedResult.data?.signedUrl || "" } as GroupMessage;
         setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+        if (selectedGroupRef.current?.id === incoming.group_id && document.visibilityState === "visible") void markGroupRead(incoming.group_id);
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, payload => {
         const row = payload.old as any;
@@ -487,7 +521,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     groupCallChannelRef.current = channel;
     setGroupCallChannelReady(false);
     return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; setGroupCallChannelReady(false); void supabase.removeChannel(channel); };
-  }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
+  }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups, markGroupRead]);
 
   useEffect(() => () => {
     cancelMessageLongPress();
@@ -809,7 +843,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         <aside className="chat-sidebar">
           <div className="chat-list-heading"><b>Your groups</b><small>{groups.length} groups</small></div>
           <div className="chat-conversation-list">
-            {loading ? <div className="chat-empty-small">Loading your groups…</div> : groups.length ? groups.map(group => <button type="button" key={group.id} className={"chat-conversation-row " + (selectedGroup?.id === group.id ? "active" : "")} onClick={() => { setSelectedGroup(group); setMembersOpen(false); setMemberResults([]); }}><span className="chat-avatar"><Users size={18} /></span><span className="chat-conversation-copy"><b>{group.name}</b><small>Creator group</small><small className="chat-preview">Open group conversation</small></span><MessageCircle size={16} /></button>) : <div className="chat-empty-small">You have not been added to a creator group yet.</div>}
+            {loading ? <div className="chat-empty-small">Loading your groups…</div> : groups.length ? groups.map(group => <button type="button" key={group.id} className={"chat-conversation-row " + (selectedGroup?.id === group.id ? "active" : "")} onClick={() => { setSelectedGroup(group); setMembersOpen(false); setMemberResults([]); void markGroupRead(group.id); }}><span className="chat-avatar"><Users size={18} /></span><span className="chat-conversation-copy"><b>{group.name}</b><small>Creator group</small><small className="chat-preview">Open group conversation</small></span><span className="chat-group-row-trailing">{unreadByGroup[group.id] > 0 && <small className="chat-group-unread-badge">{unreadByGroup[group.id] > 99 ? "99+" : unreadByGroup[group.id]}</small>}<MessageCircle size={16} /></span></button>) : <div className="chat-empty-small">You have not been added to a creator group yet.</div>}
           </div>
           <div className="chat-data-note"><ShieldCheck size={15} /><span>Messages sync live while connected and catch up when you reconnect.</span></div>
         </aside>
