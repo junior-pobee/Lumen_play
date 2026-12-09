@@ -1138,16 +1138,42 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     await cleanupCall();
   }
 
+  async function recordMissedCall(conversationId: string, mediaType: "audio" | "video") {
+    if (!user?.id || !conversationId) return;
+    const body = mediaType === "video" ? "Missed video call" : "Missed audio call";
+    const marker = "call:missed:" + mediaType;
+    const { data, error } = await supabase.from("direct_messages").insert({
+      conversation_id: conversationId,
+      sender_id: user.id,
+      body,
+      attachment_name: marker,
+      attachment_mime_type: "application/x-lumen-call-event",
+      attachment_size: 0
+    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+    if (error) {
+      setNotice("Could not save the missed call in chat: " + error.message);
+      return;
+    }
+    if (data && activeConversationRef.current?.id === conversationId) {
+      shouldScrollToLatestRef.current = true;
+      setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as ChatMessage]);
+    }
+  }
+
   async function hangUp() {
     const partner = partnerRef.current;
     const conversation = activeConversationRef.current;
-    if (partner && callIdRef.current && conversation) {
+    const wasUnansweredOutgoing = callStateRef.current === "outgoing";
+    const mediaType = callMediaRef.current;
+    const callId = callIdRef.current;
+    if (partner && callId && conversation) {
       await sendCallSignal(partner.id, {
         type: "hangup",
-        callId: callIdRef.current,
+        callId,
         conversationId: conversation.id
       }).catch(() => undefined);
     }
+    if (wasUnansweredOutgoing && conversation) await recordMissedCall(conversation.id, mediaType);
     await cleanupCall();
   }
 
@@ -1399,7 +1425,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.map(message => {
                   const own = message.sender_id === user.id;
                   return <article key={message.id} onContextMenu={event => { if (message.attachment_name?.startsWith("sticker:")) { event.preventDefault(); setStickerMessageMenu(message.id); } }} onTouchStart={() => { if (message.attachment_name?.startsWith("sticker:")) beginStickerLongPress(message); }} onTouchEnd={cancelStickerLongPress} onTouchMove={cancelStickerLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
-                    <div className="chat-message-bubble">{message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-video" : "chat-attachment-video"} controls={!message.attachment_name?.startsWith("sticker:")} autoPlay={message.attachment_name?.startsWith("sticker:")} muted={message.attachment_name?.startsWith("sticker:")} loop={message.attachment_name?.startsWith("sticker:")} playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
+                    <div className={"chat-message-bubble" + (message.attachment_name?.startsWith("call:missed:") ? " chat-call-event-bubble" : "")}>{message.attachment_name?.startsWith("call:missed:") ? <div className="chat-call-event-content"><span className="chat-call-event-icon">{message.attachment_name === "call:missed:video" ? <Video size={19} /> : <Phone size={19} />}</span><b>{message.body}</b></div> : message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-video" : "chat-attachment-video"} controls={!message.attachment_name?.startsWith("sticker:")} autoPlay={message.attachment_name?.startsWith("sticker:")} muted={message.attachment_name?.startsWith("sticker:")} loop={message.attachment_name?.startsWith("sticker:")} playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>}{message.attachment_name && <small className="chat-attachment-size">{(message.attachment_size || 0) >= 1048576 ? ((message.attachment_size || 0) / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((message.attachment_size || 0) / 1024)) + " KB"}</small>}<footer><time>{timeLabel(message.created_at)}</time><span>{own ? <CheckCheck size={12} /> : null}</span></footer></div>
                     <div className="chat-message-actions"><button onClick={() => deleteMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button onClick={() => deleteMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                   </article>;
                 }) : <div className="chat-thread-empty"><MessageCircle size={24} /><b>No messages yet</b><span>Send a message to begin this conversation.</span></div>}
