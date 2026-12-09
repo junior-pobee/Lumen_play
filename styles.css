@@ -1395,3 +1395,6 @@ body{font-size:16px}
 .chat-group-platform .chat-group-row-trailing{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;flex:0 0 auto!important;margin-left:6px!important}
 .chat-group-platform .chat-group-unread-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:19px!important;height:19px!important;padding:0 5px!important;border-radius:999px!important;background:#e53945!important;color:#fff!important;font-size:10px!important;font-weight:800!important;line-height:1!important;box-shadow:0 1px 3px #8d1c2633!important}
 @media(max-width:420px){.chat-group-platform .chat-group-messages .chat-reaction-toolbar{max-width:calc(100vw - 20px)!important;gap:2px!important;padding:5px 6px!important}.chat-group-platform .chat-group-messages .chat-reaction-toolbar .chat-reaction-copy{min-width:62px!important;padding:0 6px!important}}
+
+.chat-panel-active .chat-message.first-chat-message .chat-reaction-toolbar{top:calc(100% + 8px)!important;bottom:auto!important;z-index:80!important}
+.chat-panel-active .chat-message.first-chat-message .chat-emoji-picker{top:calc(100% + 8px)!important;bottom:auto!important;z-index:85!important}
