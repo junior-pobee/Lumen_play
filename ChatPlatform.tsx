@@ -1608,7 +1608,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       )}</section>;
   }
 
-  if (showGroupChats) return <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); }} />;
+  if (showGroupChats) return <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); }} />;
 
   return (
     <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
