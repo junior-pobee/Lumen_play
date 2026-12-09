@@ -239,6 +239,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeConversation, setActiveConversation] = useState<ConversationRow | null>(null);
   const [activePartner, setActivePartner] = useState<ChatUser | null>(null);
+  const [realtimeResumeKey, setRealtimeResumeKey] = useState(0);
+  const resumeAtRef = useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -1366,6 +1368,36 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }, [user?.id, active, loadConversations]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    const resumeRealtime = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - resumeAtRef.current < 1500) return;
+      resumeAtRef.current = now;
+      supabase.realtime.connect();
+      setRealtimeResumeKey(current => current + 1);
+      void (async () => {
+        await loadConversations();
+        const conversation = activeConversationRef.current;
+        const partner = partnerRef.current;
+        if (active && conversation?.id && partner?.id) {
+          await openConversationById(conversation.id, partner.id, partner);
+        }
+      })();
+    };
+    document.addEventListener("visibilitychange", resumeRealtime);
+    window.addEventListener("pageshow", resumeRealtime);
+    window.addEventListener("focus", resumeRealtime);
+    window.addEventListener("online", resumeRealtime);
+    return () => {
+      document.removeEventListener("visibilitychange", resumeRealtime);
+      window.removeEventListener("pageshow", resumeRealtime);
+      window.removeEventListener("focus", resumeRealtime);
+      window.removeEventListener("online", resumeRealtime);
+    };
+  }, [user?.id, active, loadConversations, realtimeResumeKey]);
+
+  useEffect(() => {
     const total = notifications.reduce((sum, item) => sum + item.count, 0);
     onUnreadCount?.(total);
   }, [notifications, onUnreadCount]);
@@ -1417,7 +1449,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [active, activeConversation?.id, loadConversations]);
+  }, [active, activeConversation?.id, loadConversations, realtimeResumeKey]);
 
   useEffect(() => {
     if (active && activeConversation && activePartner) {
