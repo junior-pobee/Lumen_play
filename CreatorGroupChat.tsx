@@ -128,6 +128,23 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
 
   useEffect(() => {
     if (!user?.id || !active) return;
+    const loadPendingGroupNotices = async () => {
+      const { data } = await supabase.from("creator_group_notifications").select("id,group_id,actor_id,created_at").eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(20);
+      if (!data?.length) return;
+      const latest = data[0];
+      const [actor, group] = await Promise.all([
+        supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
+        supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
+      ]);
+      setNotification((actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group"));
+      setUnreadCount(data.length);
+      await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", data.map(item => item.id));
+    };
+    void loadPendingGroupNotices();
+  }, [user?.id, active]);
+
+  useEffect(() => {
+    if (!user?.id || !active) return;
     void loadGroups();
     const channel = supabase.channel("creator-groups-user-" + user.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "user_id=eq." + user.id }, () => { void loadGroups(); })
