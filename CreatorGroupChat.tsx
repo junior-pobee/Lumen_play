@@ -123,6 +123,22 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   selectedGroupRef.current = selectedGroup;
   groupCallStateRef.current = groupCallState;
 
+  async function restorePendingGroupCall(groupId: string, callerId: string) {
+    if (!user?.id || groupCallStateRef.current !== "idle") return;
+    const { data: call } = await supabase.from("creator_group_calls").select("id,group_id,caller_id,media_type,created_at").eq("group_id", groupId).eq("caller_id", callerId).eq("status", "ringing").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!call || Date.now() - new Date(call.created_at).getTime() > 45000) return;
+    const { data: group } = await supabase.from("creator_groups").select("id,name,admin_id,created_at,disabled_at").eq("id", groupId).maybeSingle();
+    if (!group) return;
+    setSelectedGroup(group as GroupRow);
+    setGroupCallId(call.id);
+    groupCallSessionRef.current = call.id;
+    setGroupCallCaller(callerId);
+    setGroupCallMedia(call.media_type as "audio" | "video");
+    groupCallMediaRef.current = call.media_type as "audio" | "video";
+    setGroupCallState("incoming");
+    groupCallStateRef.current = "incoming";
+  }
+
   async function sendGroupCallSignal(signal: any) {
     const channel = groupCallChannelRef.current;
     if (!channel || !user?.id) throw new Error("Group call signalling is not connected.");
@@ -391,6 +407,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
         supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
       ]);
+      if (latest.notification_type === "group_call_invite") void restorePendingGroupCall(latest.group_id, latest.actor_id);
       setNotification(latest.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : latest.notification_type === "missed_group_audio_call" ? "Missed group audio call in " + (group.data?.name || "your group") : latest.notification_type === "missed_group_video_call" ? "Missed group video call in " + (group.data?.name || "your group") : latest.notification_type === "group_call_invite" ? "Incoming group call in " + (group.data?.name || "your group") : "New activity in " + (group.data?.name || "your creator group"));
       setUnreadCount(data.length);
       await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", data.map(item => item.id));
@@ -409,6 +426,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           supabase.from("profiles").select("display_name").eq("id", row.actor_id).maybeSingle(),
           supabase.from("creator_groups").select("name").eq("id", row.group_id).maybeSingle()
         ]);
+        if (row.notification_type === "group_call_invite") void restorePendingGroupCall(row.group_id, row.actor_id);
         setNotification(row.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : row.notification_type === "missed_group_audio_call" ? "Missed group audio call in " + (group.data?.name || "your group") : row.notification_type === "missed_group_video_call" ? "Missed group video call in " + (group.data?.name || "your group") : row.notification_type === "group_call_invite" ? "Incoming group call in " + (group.data?.name || "your group") : "New activity in " + (group.data?.name || "your creator group"));
         setUnreadCount(value => value + 1);
         void loadGroups();
