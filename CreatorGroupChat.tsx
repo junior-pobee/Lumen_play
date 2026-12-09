@@ -735,9 +735,13 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     const path = user.id + "/" + crypto.randomUUID() + "." + ext;
     const { error: uploadError } = await supabase.storage.from("lumen-stickers").upload(path, finalFile, { cacheControl: "3600", upsert: false, contentType: finalFile.type });
     if (uploadError) throw uploadError;
-    const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name.trim() || "My sticker", mime_type: finalFile.type, media_type: finalFile.type.startsWith("video/") ? "video" : "image", file_size: finalFile.size, caption: caption.trim(), source_user_id: source?.sender_id || null, source_message_id: source?.id || null });
+    const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name.trim() || "My sticker", mime_type: finalFile.type, media_type: finalFile.type.startsWith("video/") ? "video" : "image", file_size: finalFile.size, caption: caption.trim(), source_user_id: null, source_message_id: null });
     if (error) { await supabase.storage.from("lumen-stickers").remove([path]); throw error; }
-    await loadStickerLibrary();
+    const { data: savedRows, error: savedError } = await supabase.from("user_stickers").select("id,storage_path,sticker_name,mime_type,caption").eq("user_id", user.id).order("created_at", { ascending: false });
+    if (savedError) throw savedError;
+    const saved = savedRows || [];
+    const signed = saved.length ? await supabase.storage.from("lumen-stickers").createSignedUrls(saved.map(row => row.storage_path), 3600) : { data: [] as any[] };
+    setStickers(saved.map((row, index) => ({ ...row, url: signed.data?.[index]?.signedUrl || "" })));
   }
   function importStickerFile(file?: File | null) {
     if (!file) return;
