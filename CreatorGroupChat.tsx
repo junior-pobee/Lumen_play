@@ -825,31 +825,6 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     }
   }
 
-  async function createGroupSticker() {
-    if (!stickerFile || !user?.id || savingSticker) return;
-    setSavingSticker(true);
-    try {
-      const extension = stickerFile.name.split(".").pop()?.toLowerCase() || "png";
-      const path = user.id + "/" + crypto.randomUUID() + "." + extension;
-      const { error: uploadError } = await supabase.storage.from("lumen-stickers").upload(path, stickerFile, { cacheControl: "3600", upsert: false, contentType: stickerFile.type });
-      if (uploadError) throw uploadError;
-      const name = stickerFile.name.replace(/\\.[^.]+$/, "").slice(0, 50) || "My sticker";
-      const { error } = await supabase.from("user_stickers").insert({ user_id: user.id, storage_path: path, sticker_name: name, mime_type: stickerFile.type, caption: stickerCaption.trim() || null });
-      if (error) { await supabase.storage.from("lumen-stickers").remove([path]); throw error; }
-      const { data: signed } = await supabase.storage.from("lumen-stickers").createSignedUrl(path, 3600);
-      setStickers(current => [{ id: crypto.randomUUID(), storage_path: path, sticker_name: name, mime_type: stickerFile.type, caption: stickerCaption.trim() || null, url: signed?.signedUrl || "" }, ...current]);
-      setStickerSourceFile(null);
-      setStickerCaption("");
-      setStickerCreateOpen(false);
-      setStickerTab("mine");
-      setNotice("Sticker saved to your collection.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Sticker could not be saved.");
-    } finally {
-      setSavingSticker(false);
-    }
-  }
-
   function beginMessageLongPress(message: GroupMessage) {
     if (longPressRef.current) clearTimeout(longPressRef.current);
     longPressRef.current = setTimeout(() => {
