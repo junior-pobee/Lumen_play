@@ -8,6 +8,14 @@ import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound,
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
 
+function getCreatorVideoFilter(filter?: string) {
+  if (filter === "warm") return "sepia(.28) saturate(1.25)";
+  if (filter === "mono") return "grayscale(1)";
+  if (filter === "cool") return "saturate(.85) hue-rotate(12deg)";
+  if (filter === "vivid") return "saturate(1.55) contrast(1.08)";
+  return "none";
+}
+
 function getAvatarUrl(path?: string | null) {
   return path ? supabase.storage.from(avatarBucket).getPublicUrl(path).data.publicUrl : "";
 }
@@ -63,6 +71,7 @@ type CreatorVideo = {
   thumbnail_path?: string | null;
   thumbnailUrl?: string;
   mime_type: string;
+  edit_settings?: { caption?: string; text?: string; sticker?: string; filter?: string } | null;
   file_size: number;
   download_allowed: boolean;
   created_at: string;
@@ -626,7 +635,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function loadSharedVideo(videoId: string) {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
     if (error || !data) {
       setMessage(error?.message || "This shared post is unavailable or is no longer public.");
       return;
@@ -1348,20 +1357,16 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   async function downloadStudioVideo() {
     if (!file || studioRendering) return;
-    try {
-      setStudioError("");
-      const hasEdits = Boolean(studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none" || musicFile);
-      const downloadFile = hasEdits ? await renderStudioEdits() : file;
-      const url = URL.createObjectURL(downloadFile);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = downloadFile.name || "lumen-play-video.webm";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      setStudioError(error instanceof Error ? error.message : "The edited video could not be downloaded.");
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name || "lumen-play-original-video";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none") {
+      setStudioError("Your visual edits are saved with the post and shown in Lumen Play. This download preserves the original video and audio.");
     }
   }
 
@@ -1400,9 +1405,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setUploadProgress(0);
     setPublishStage("Getting your post ready…");
     try {
-      const hasEdits = Boolean(studioCaption.trim() || studioText.trim() || studioSticker || studioFilter !== "none" || musicFile);
-      const uploadFile = hasEdits ? await renderStudioEdits() : file;
-      setPublishStage("Uploading your video…");
+      if (musicFile) throw new Error("Adding a separate music track is temporarily unavailable while we protect the original video's audio from duplication and sync problems. Remove the music track and publish with the original sound.");
+      const uploadFile = file;
+      setPublishStage("Uploading your original video and edit settings…");
       const path = user.id + "/" + crypto.randomUUID() + "-" + uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) throw new Error("Your session expired. Sign in again.");
@@ -1415,6 +1420,12 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         storage_path: path,
         mime_type: (uploadFile.type || "video/mp4").split(";")[0].trim().toLowerCase(),
         file_size: uploadFile.size,
+        edit_settings: {
+          caption: studioCaption.trim(),
+          text: studioText.trim(),
+          sticker: studioSticker,
+          filter: studioFilter
+        },
         download_allowed: downloadAllowed,
         visibility: "public",
         status: "published"
@@ -1643,7 +1654,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <div className={"creator-video-rail" + (feedPaused ? " is-paused" : "") + (visibleVideos.length < 2 ? " single-post" : "")}>
                 {visibleVideos.map(video => <article className="creator-video-card" key={video.id}>
                   <div className="creator-video-player">
-                    {video.playbackUrl && activePlaybackId === video.id ? <video controls autoPlay playsInline preload="none" src={video.playbackUrl} /> : <button className="creator-video-lazy-play" onClick={() => void playCreatorVideo(video)} disabled={loadingPlaybackId === video.id}>{video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" /> }<span><Play size={24} />{loadingPlaybackId === video.id ? "Loading…" : "Play video"}</span></button>}
+                    {video.playbackUrl && activePlaybackId === video.id ? <div className="creator-video-media"><video controls autoPlay playsInline preload="metadata" src={video.playbackUrl} style={{ filter: getCreatorVideoFilter(video.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{video.edit_settings?.sticker && <span>{video.edit_settings.sticker}</span>}{video.edit_settings?.text && <b>{video.edit_settings.text}</b>}{video.edit_settings?.caption && <small>{video.edit_settings.caption}</small>}</div></div> : <button className="creator-video-lazy-play" onClick={() => void playCreatorVideo(video)} disabled={loadingPlaybackId === video.id}>{video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" /> }<span><Play size={24} />{loadingPlaybackId === video.id ? "Loading…" : "Play video"}</span></button>}
                     <button className="creator-expand-video" onClick={async () => { const playbackUrl = video.playbackUrl && activePlaybackId === video.id ? video.playbackUrl : await playCreatorVideo(video); if (playbackUrl) setExpandedVideo({ ...video, playbackUrl }); }} aria-label={"Expand " + video.title}><Play size={14} /> Expand</button>
                   </div>
                   <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? "…"}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
@@ -1657,7 +1668,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           </div>}
           {profileActionCreator && createPortal(<div className="creator-profile-action-overlay" role="dialog" aria-modal="true" onClick={() => { suppressProfileClick.current = false; setProfileActionCreator(null); }}><div className="creator-profile-action-card" onClick={event => event.stopPropagation()}><div><b>{profileActionCreator.display_name || profileActionCreator.username}</b><small>@{profileActionCreator.username}</small></div><button onClick={() => { suppressProfileClick.current = false; setProfilePreview(profileActionCreator); setProfileActionCreator(null); }}><Eye size={17} /> Preview profile</button></div></div>, document.body)}
           {profilePreview && createPortal(<div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile preview" onClick={() => setProfilePreview(null)}><div className="creator-profile-preview-card" onClick={event => event.stopPropagation()}><div className="creator-profile-preview-avatar">{profilePreview.avatar_path ? <img draggable={false} onContextMenu={event => event.preventDefault()} src={getAvatarUrl(profilePreview.avatar_path)} alt="" /> : (profilePreview.display_name || profilePreview.username).slice(0, 1).toUpperCase()}</div><h2>{profilePreview.display_name || profilePreview.username}</h2><p>@{profilePreview.username}</p><p>{profilePreview.bio || "Lumen Play creator"}</p><div className="creator-profile-preview-links">{profilePreview.website && <a href={getSocialUrl(profilePreview.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}{profilePreview.social_links?.instagram && <a href={getSocialHref(profilePreview.social_links.instagram, "instagram")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Instagram size={14} /> Instagram</a>}{profilePreview.social_links?.tiktok && <a href={getSocialHref(profilePreview.social_links.tiktok, "tiktok")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer">TikTok</a>}{profilePreview.social_links?.youtube && <a href={getSocialHref(profilePreview.social_links.youtube, "youtube")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Youtube size={14} /> YouTube</a>}{profilePreview.social_links?.linkedin && <a href={getSocialHref(profilePreview.social_links.linkedin, "linkedin")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Linkedin size={14} /> LinkedIn</a>}</div><span className="creator-profile-preview-hint">Tap outside to close</span></div></div>, document.body)}
-          {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button type="button" className="creator-expanded-delete" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><video controls autoPlay playsInline src={expandedVideo.playbackUrl} /><p>{expandedVideo.description}</p></div></div>, document.body)}
+          {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button type="button" className="creator-expanded-delete" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><div className="creator-video-media creator-expanded-media"><video controls autoPlay playsInline preload="metadata" src={expandedVideo.playbackUrl} style={{ filter: getCreatorVideoFilter(expandedVideo.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{expandedVideo.edit_settings?.sticker && <span>{expandedVideo.edit_settings.sticker}</span>}{expandedVideo.edit_settings?.text && <b>{expandedVideo.edit_settings.text}</b>}{expandedVideo.edit_settings?.caption && <small>{expandedVideo.edit_settings.caption}</small>}</div></div><p>{expandedVideo.description}</p></div></div>, document.body)}
           {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => <article className="creator-video-card" key={video.id}>
             <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
             <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
