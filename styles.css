@@ -1115,3 +1115,53 @@ body{font-size:16px}
     flex:0 0 34px!important;
   }
 }
+
+
+.chat-message,
+.chat-message .chat-message-bubble,
+.chat-message .chat-message-bubble p,
+.chat-message .chat-message-bubble footer{
+  -webkit-user-select:none!important;
+  user-select:none!important;
+  -webkit-touch-callout:none!important;
+}
+.chat-message .chat-emoji-picker input{
+  -webkit-user-select:text!important;
+  user-select:text!important;
+  -webkit-touch-callout:default!important;
+}
+.chat-reaction-toolbar .chat-reaction-copy{
+  display:flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:5px!important;
+  width:auto!important;
+  min-width:58px!important;
+  height:32px!important;
+  padding:0 8px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:#f2f4f7!important;
+  color:#344256!important;
+}
+.chat-reaction-toolbar .chat-reaction-copy>span{
+  display:grid;
+  place-items:center;
+  width:25px;
+  height:25px;
+  flex:0 0 25px;
+  border:1px solid #d9e0e9;
+  border-radius:50%;
+  background:#fff;
+  color:#52637b;
+}
+.chat-reaction-toolbar .chat-reaction-copy small{
+  color:#344256;
+  font-size:10px;
+  font-weight:750;
+  line-height:1;
+}
+.chat-reaction-toolbar .chat-reaction-copy:hover{
+  background:#e8edf4!important;
+}
