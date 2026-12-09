@@ -1370,3 +1370,19 @@ body{font-size:16px}
 .chat-group-platform .chat-message-actions{min-height:24px!important;gap:7px!important;margin:1px 0 8px!important}
 .chat-group-platform .chat-message-actions button{min-height:24px!important;padding:3px 6px!important;font-size:10px!important}
 }
+
+.chat-group-platform .chat-group-call-panel{position:relative;z-index:4;display:flex;flex-direction:column;gap:12px;margin:10px 14px;padding:14px;border:1px solid #e4e8e5;border-radius:18px;background:rgba(255,255,255,.96);box-shadow:0 12px 32px rgba(25,42,35,.12)}
+.chat-group-platform .chat-group-call-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#253b34}
+.chat-group-platform .chat-group-call-panel>header b{font-size:14px;font-weight:800}
+.chat-group-platform .chat-group-call-panel>header span{font-size:11px;color:#7d8983}
+.chat-group-platform .chat-group-call-panel>p{margin:0;color:#9a5147;font-size:12px}
+.chat-group-platform .chat-group-call-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:center}
+.chat-group-platform .chat-group-call-video-grid video{display:block;width:100%;max-height:230px;aspect-ratio:4/3;object-fit:cover;border-radius:13px;background:#202a28}
+.chat-group-platform .chat-group-call-video-grid video.local{outline:2px solid #8bc6a6}
+.chat-group-platform .chat-group-call-audio-avatar{min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:13px;background:#eef4f0;color:#527361;font-size:12px;font-weight:700}
+.chat-group-platform .chat-group-call-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.chat-group-platform .chat-group-call-controls button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 13px;border:1px solid #dfe7e1;border-radius:12px;background:#f5faf6;color:#416b54;font-weight:750;font-size:12px}
+.chat-group-platform .chat-group-call-controls button.decline{border-color:#f0d4d0;background:#fff0ee;color:#b4473f}
+.chat-group-platform .chat-group-call-controls button.accept{border-color:#c5e4d1;background:#e9f8ee;color:#28764b}
+.chat-group-platform .chat-thread-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:650px){.chat-group-platform .chat-group-call-panel{margin:8px;padding:11px}.chat-group-platform .chat-group-call-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chat-group-platform .chat-group-call-video-grid video{max-height:170px}}
