@@ -267,6 +267,14 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [announcementBusy, setAnnouncementBusy] = useState(false);
   const [announcementPopup, setAnnouncementPopup] = useState<{ id: string; title: string; body: string; created_at: string } | null>(null);
   const [announcementNotice, setAnnouncementNotice] = useState("");
+  const [groupAdminDirectoryOpen, setGroupAdminDirectoryOpen] = useState(false);
+  const [groupAdminSearch, setGroupAdminSearch] = useState("");
+  const [groupAdminCreators, setGroupAdminCreators] = useState<Creator[]>([]);
+  const [selectedGroupCreatorIds, setSelectedGroupCreatorIds] = useState<string[]>([]);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [groupAdminBusy, setGroupAdminBusy] = useState(false);
+  const [adminGroups, setAdminGroups] = useState<Array<{ id: string; name: string; created_at: string; memberCount: number }>>([]);
+
   const [phoneLockOpen, setPhoneLockOpen] = useState(false);
   const [phoneLock, setPhoneLock] = useState("");
   const [phoneLockError, setPhoneLockError] = useState("");
@@ -796,6 +804,87 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     } finally {
       setExploreLoading(false);
     }
+  }
+
+  async function loadAdminGroupCreators(term = "") {
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com") return;
+    setExploreLoading(true);
+    try {
+      const columns = "id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated";
+      const people: Creator[] = [];
+      const clean = term.trim().replace(/^@/, "");
+      if (clean) {
+        const pattern = "%" + clean + "%";
+        const [names, handles] = await Promise.all([
+          supabase.from("profiles").select(columns).eq("is_deactivated", false).ilike("display_name", pattern).limit(500),
+          supabase.from("profiles").select(columns).eq("is_deactivated", false).ilike("username", pattern).limit(500)
+        ]);
+        if (names.error) throw names.error;
+        if (handles.error) throw handles.error;
+        const unique = new Map<string, Creator>();
+        [...(names.data || []), ...(handles.data || [])].forEach(person => unique.set(person.id, person as Creator));
+        people.push(...unique.values());
+      } else {
+        let start = 0;
+        let keepLoading = true;
+        while (keepLoading) {
+          const { data, error } = await supabase.from("profiles").select(columns).eq("is_deactivated", false).order("display_name").range(start, start + 999);
+          if (error) throw error;
+          const batch = (data || []) as Creator[];
+          people.push(...batch);
+          keepLoading = batch.length === 1000;
+          start += 1000;
+        }
+      }
+      setGroupAdminCreators(people.filter(person => person.id !== user?.id));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The creator directory could not be loaded.");
+    } finally {
+      setExploreLoading(false);
+    }
+  }
+
+  async function loadAdminGroups() {
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !user.id) return;
+    const { data, error } = await supabase.from("creator_groups").select("id,name,created_at").eq("admin_id", user.id).order("created_at", { ascending: false });
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    const groups = await Promise.all((data || []).map(async group => {
+      const count = await supabase.from("creator_group_members").select("id", { count: "exact", head: true }).eq("group_id", group.id).eq("is_active", true);
+      return { ...group, memberCount: count.count || 0 };
+    }));
+    setAdminGroups(groups);
+  }
+
+  async function createCreatorGroup(event: FormEvent) {
+    event.preventDefault();
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !user.id || !newGroupName.trim() || !selectedGroupCreatorIds.length || groupAdminBusy) return;
+    setGroupAdminBusy(true);
+    setMessage("");
+    try {
+      const { data: group, error: groupError } = await supabase.from("creator_groups").insert({ name: newGroupName.trim(), admin_id: user.id }).select("id,name,created_at").single();
+      if (groupError || !group) throw groupError || new Error("The group could not be created.");
+      const memberRows = [user.id, ...selectedGroupCreatorIds].map(userId => ({ group_id: group.id, user_id: userId, added_by: user.id }));
+      const { error: membersError } = await supabase.from("creator_group_members").insert(memberRows);
+      if (membersError) throw membersError;
+      const notifications = selectedGroupCreatorIds.map(recipientId => ({ group_id: group.id, recipient_id: recipientId, actor_id: user.id, notification_type: "added_to_group" }));
+      const { error: notificationError } = await supabase.from("creator_group_notifications").insert(notifications);
+      setNewGroupName("");
+      setSelectedGroupCreatorIds([]);
+      setMessage(notificationError ? "Group created and members added. Some notifications could not be sent." : "Group created. Selected creators have been added and notified.");
+      await loadAdminGroups();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The creator group could not be created.");
+    } finally {
+      setGroupAdminBusy(false);
+    }
+  }
+
+  async function searchAdminGroupCreators(event: FormEvent) {
+    event.preventDefault();
+    await loadAdminGroupCreators(groupAdminSearch);
   }
 
   async function searchCreators(event: FormEvent) {
@@ -1397,6 +1486,22 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           <button type="submit" disabled={announcementBusy}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
         </form>
         {announcementNotice && <small>{announcementNotice}</small>}
+      </section>}
+      {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-groups">
+        <div className="creator-admin-heading"><span className="eyebrow"><Users size={14} /> CREATOR COMMUNITY</span><h2>Creator groups</h2><p>Explore creators, create a group and bring selected accounts into one shared chat space.</p></div>
+        <div className="creator-admin-group-summary"><b>{adminGroups.length} groups created</b><span>Only your administrator account can manage group membership and remove creators.</span></div>
+        {adminGroups.length > 0 && <div className="creator-admin-group-list">{adminGroups.map(group => <div key={group.id}><span><b>{group.name}</b><small>{group.memberCount} active members</small></span><BadgeCheck size={16} /></div>)}</div>}
+        <button type="button" className="creator-admin-explore" onClick={() => { setGroupAdminDirectoryOpen(value => !value); if (!groupAdminDirectoryOpen && !groupAdminCreators.length) void loadAdminGroupCreators(); }}><Users size={16} /> {groupAdminDirectoryOpen ? "Close creator directory" : "Explore all creators"} <span>{groupAdminCreators.length || ""}</span></button>
+        {groupAdminDirectoryOpen && <>
+          <form className="creator-admin-search" onSubmit={searchAdminGroupCreators}><input value={groupAdminSearch} onChange={event => setGroupAdminSearch(event.target.value)} placeholder="Search creators by name or username" /><button type="submit" disabled={exploreLoading}>{exploreLoading ? "Searching…" : "Search"}</button></form>
+          <form className="creator-admin-create-group" onSubmit={createCreatorGroup}>
+            <label>Group name<input value={newGroupName} onChange={event => setNewGroupName(event.target.value)} maxLength={80} placeholder="Enter a group name" required /></label>
+            <div className="creator-admin-selection-head"><b>Select creators</b><small>{selectedGroupCreatorIds.length} selected</small></div>
+            <div className="creator-admin-creator-list">{groupAdminCreators.map(person => <label key={person.id} className="creator-admin-creator"><input type="checkbox" checked={selectedGroupCreatorIds.includes(person.id)} onChange={event => setSelectedGroupCreatorIds(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))} /><span className="creator-avatar-large">{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0,1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span></label>)}
+            {!groupAdminCreators.length && <p className="creator-follow-empty">{exploreLoading ? "Loading creators…" : "No creators found. Try another search."}</p>}</div>
+            <button type="submit" className="primary-action" disabled={groupAdminBusy || !newGroupName.trim() || !selectedGroupCreatorIds.length}>{groupAdminBusy ? "Creating group…" : "Create group and notify members"}</button>
+          </form>
+        </>}
       </section>}
       {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><BadgeCheck size={13} /> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
       {deactivationOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-deactivate-title"><form className="phone-lock-card" onSubmit={confirmAccountDeactivation}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="creator-deactivate-title">Deactivate account?</h2><p>Your account will disappear from Explore and searches. Your videos, messages, followers and profile information will remain saved. You can sign in later and reactivate it.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deactivationPassword} onChange={event => setDeactivationPassword(event.target.value)} placeholder="Enter your password" required /></label>{deactivationError && <small className="phone-lock-error">{deactivationError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeactivationOpen(false)}>Cancel</button><button type="submit" disabled={deactivationBusy}>{deactivationBusy ? "Verifying…" : "Confirm deactivation"}</button></div></form></div>, document.body)}
