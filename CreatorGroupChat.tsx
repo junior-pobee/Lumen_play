@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, BadgeCheck, Bell, Check, CheckCheck, FileText, ImagePlus, MessageCircle, Paperclip, Plus, Search, Send, ShieldCheck, SmilePlus, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Bell, Check, CheckCheck, Copy, FileText, ImagePlus, MessageCircle, Mic, Paperclip, Plus, Search, Send, ShieldCheck, SmilePlus, Square, Trash2, Users, X } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
 type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
@@ -44,6 +44,15 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
   const [groupNameDraft, setGroupNameDraft] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [reactionMenuMessageId, setReactionMenuMessageId] = useState<string | null>(null);
+  const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
+  const [emojiSearch, setEmojiSearch] = useState("");
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const messageEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const selectedGroupRef = useRef<GroupRow | null>(null);
@@ -198,6 +207,12 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
     return () => { void supabase.removeChannel(channel); };
   }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
 
+  useEffect(() => () => {
+    cancelMessageLongPress();
+    recordingStreamRef.current?.getTracks().forEach(track => track.stop());
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+  }, []);
+
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length]);
@@ -330,6 +345,61 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
     setSending(false);
   }
 
+  function beginMessageLongPress(message: GroupMessage) {
+    if (longPressRef.current) clearTimeout(longPressRef.current);
+    longPressRef.current = setTimeout(() => {
+      setReactionMenuMessageId(message.id);
+      setEmojiPickerMessageId(null);
+    }, 520);
+  }
+
+  function cancelMessageLongPress() {
+    if (longPressRef.current) clearTimeout(longPressRef.current);
+    longPressRef.current = null;
+  }
+
+  async function copyGroupMessage(message: GroupMessage) {
+    if (!message.body.trim()) return;
+    try {
+      await navigator.clipboard.writeText(message.body);
+      setReactionMenuMessageId(null);
+      setNotice("Message copied.");
+    } catch {
+      setNotice("Could not copy this message on this device.");
+    }
+  }
+
+  async function startVoiceRecording() {
+    if (recording || sending) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      recordingChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => {
+        if (event.data.size) recordingChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size) setFile(new File([blob], "group-voice-note.webm", { type: blob.type }));
+        stream.getTracks().forEach(track => track.stop());
+        recordingStreamRef.current = null;
+        setRecording(false);
+        setNotice(blob.size ? "Voice note ready. Press send to share it." : "No voice recording was captured.");
+      };
+      recorder.start();
+      setRecording(true);
+      setNotice("Recording voice note…");
+    } catch {
+      setNotice("Microphone access was not available.");
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+  }
+
   async function setReaction(message: GroupMessage, emoji: string) {
     if (!selectedGroup || !user?.id) return;
     const current = reactions.find(item => item.message_id === message.id && item.user_id === user.id);
@@ -342,6 +412,8 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
     const { data, error } = await supabase.from("creator_group_reactions").upsert({ message_id: message.id, group_id: selectedGroup.id, user_id: user.id, emoji }, { onConflict: "message_id,user_id" }).select("id,message_id,group_id,user_id,emoji").single();
     if (error) setNotice(error.message);
     else if (data) setReactions(rows => [...rows.filter(item => item.message_id !== message.id || item.user_id !== user.id), data as GroupReaction]);
+    setReactionMenuMessageId(null);
+    setEmojiPickerMessageId(null);
   }
 
   return (
@@ -372,10 +444,12 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
               {messages.length ? messages.map(message => {
                 const own = message.sender_id === user?.id;
                 const messageReactions = reactions.filter(item => item.message_id === message.id);
-                return <article key={message.id} className={"chat-message " + (own ? "mine" : "theirs")}>
+                return <article key={message.id} onContextMenu={event => { event.preventDefault(); setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); }} onTouchStart={() => beginMessageLongPress(message)} onTouchEnd={cancelMessageLongPress} onTouchMove={cancelMessageLongPress} onTouchCancel={cancelMessageLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
                   <small className="chat-group-sender">{own ? "You" : message.sender?.display_name || "Creator"}</small>
                   <div className="chat-message-bubble">{message.body && !message.attachment_name?.startsWith("sticker:") && <p>{message.body}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Group attachment"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><FileText size={15} /> {message.attachment_name || "Download file"}</a>}<footer><time>{groupTime(message.created_at)}</time>{own && <CheckCheck size={12} />}</footer></div>
                   {messageReactions.length > 0 && <div className="chat-message-reactions">{quickEmojis.filter(emoji => messageReactions.some(item => item.emoji === emoji)).map(emoji => <button type="button" key={emoji} className={messageReactions.some(item => item.emoji === emoji && item.user_id === user?.id) ? "active" : ""} onClick={() => void setReaction(message, emoji)}>{emoji}<small>{messageReactions.filter(item => item.emoji === emoji).length}</small></button>)}</div>}
+                  {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{quickEmojis.slice(0, 7).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.body && <button type="button" className="chat-reaction-copy" onClick={() => void copyGroupMessage(message)} title="Copy message text"><span><Copy size={14}/></span><small>Copy</small></button>}<button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button></div>}
+                  {emojiPickerMessageId === message.id && <div className="chat-emoji-picker" onClick={event => event.stopPropagation()}><div className="chat-emoji-picker-head"><b>Choose an emoji</b><button type="button" onClick={() => setEmojiPickerMessageId(null)}><X size={15}/></button></div><input value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis or paste one" /><div className="chat-emoji-grid">{quickEmojis.filter(emoji => !emojiSearch || emoji.includes(emojiSearch)).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div></div>}
                   <div className="chat-group-quick-reactions">{quickEmojis.slice(0, 7).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div>
                 </article>;
               }) : <div className="chat-thread-empty">Start the conversation with your group.</div>}
@@ -383,9 +457,9 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
             </div>
             <form className="chat-composer chat-group-composer" onSubmit={sendMessage}>
               {file && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {file.name}</span><button type="button" onClick={() => setFile(null)}><X size={13} /></button></div>}
-              <div className="chat-composer-tools"><button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"><Paperclip size={17} /></button><input ref={fileInputRef} type="file" hidden onChange={event => setFile(event.target.files?.[0] || null)} /><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={17} /></button><button type="button" onClick={() => { setStickersOpen(value => !value); setEmojiOpen(false); }} title="Stickers"><ImagePlus size={17} /></button></div>
+              <div className="chat-composer-tools"><button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"><Paperclip size={17} /></button><input ref={fileInputRef} type="file" hidden onChange={event => setFile(event.target.files?.[0] || null)} /><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={17} /></button><button type="button" onClick={() => { setStickersOpen(value => !value); setEmojiOpen(false); }} title="Stickers"><ImagePlus size={17} /></button><button type="button" onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} title={recording ? "Stop voice recording" : "Record voice note"} disabled={sending || (!!file && !recording)}>{recording ? <Square size={15} /> : <Mic size={17} />}</button></div>
               <textarea value={draft} onChange={event => setDraft(event.target.value)} rows={1} maxLength={4000} placeholder="Message the group…" onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-              <button type="submit" disabled={sending || (!draft.trim() && !file)} aria-label="Send message">{sending ? <Check size={16} /> : <Send size={16} />}</button>
+              <button type="submit" disabled={sending || recording || (!draft.trim() && !file)} aria-label="Send message">{sending ? <Check size={16} /> : <Send size={16} />}</button>
             </form>
             {emojiOpen && <div className="chat-group-emoji-picker">{quickEmojis.map(emoji => <button type="button" key={emoji} onClick={() => setDraft(value => value + emoji)}>{emoji}</button>)}</div>}
             {stickersOpen && <div className="chat-group-sticker-picker">{stickers.length ? stickers.map(sticker => <button type="button" key={sticker.id} onClick={() => void sendSticker(sticker)}>{sticker.mime_type.startsWith("video/") ? <video src={sticker.url} muted autoPlay loop playsInline /> : <img src={sticker.url} alt={sticker.sticker_name} loading="lazy" />}</button>) : <span>Your saved stickers will appear here.</span>}</div>}
