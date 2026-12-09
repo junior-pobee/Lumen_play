@@ -1398,3 +1398,24 @@ body{font-size:16px}
 
 .chat-panel-active .chat-message.first-chat-message .chat-reaction-toolbar{top:calc(100% + 8px)!important;bottom:auto!important;z-index:80!important}
 .chat-panel-active .chat-message.first-chat-message .chat-emoji-picker{top:calc(100% + 8px)!important;bottom:auto!important;z-index:85!important}
+
+.chat-message.chat-emoji-only-message .chat-message-bubble p{
+  font-size:clamp(2.45rem,8vw,3.15rem)!important;
+  line-height:1.16!important;
+  letter-spacing:0!important;
+  padding:2px 0!important;
+  min-height:1.2em;
+}
+.chat-message.chat-emoji-only-message .chat-message-bubble{
+  padding:8px 12px!important;
+  min-width:0!important;
+}
+.chat-message.chat-emoji-only-message .chat-message-bubble footer{
+  margin-top:4px;
+  font-size:11px;
+}
+@media(max-width:480px){
+  .chat-message.chat-emoji-only-message .chat-message-bubble p{
+    font-size:clamp(2.35rem,9vw,2.85rem)!important;
+  }
+}
