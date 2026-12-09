@@ -392,11 +392,23 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const refreshGroupState = async () => {
       const [members, unread] = await Promise.all([
         supabase.from("creator_group_members").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_active", true),
-        supabase.from("creator_group_notifications").select("id", { count: "exact", head: true }).eq("recipient_id", user.id).is("read_at", null)
+        supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type", { count: "exact" }).eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(1)
       ]);
       if (!alive) return;
       setGroupChatCount(members.count || 0);
       setGroupUnreadCount(unread.count || 0);
+      if (!showGroupChats && unread.data?.length) {
+        const latest = unread.data[0] as any;
+        const [actor, group] = await Promise.all([
+          supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
+          supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
+        ]);
+        if (!alive) return;
+        setGroupToastGroupId(latest.group_id);
+        setGroupToast(latest.notification_type === "added_to_group"
+          ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group")
+          : "New activity in " + (group.data?.name || "your creator group"));
+      }
     };
     void refreshGroupState();
     const channel = supabase.channel("chat-group-inbox-" + user.id)
@@ -1607,7 +1619,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
-        <div className="chat-heading-actions">{groupChatCount > 0 && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setGroupToast(""); setGroupToastGroupId(null); setGroupUnreadCount(0); }} aria-label="Open creator groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
+        <div className="chat-heading-actions">{groupChatCount > 0 && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setGroupToast(""); setGroupUnreadCount(0); }} aria-label="Open creator groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
       </div>
       <div className="chat-layout">
         <aside className="chat-sidebar">
@@ -1679,7 +1691,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       {notificationPanelOpen && <div className="chat-notification-panel"><div className="chat-notification-panel-head"><b>Notifications</b><button onClick={() => setNotificationPanelOpen(false)}><X size={14} /></button></div>{notifications.length ? notifications.map(item => <button key={item.conversationId} className="chat-notification-row" onClick={() => void openNotification(item)}><span className="chat-avatar chat-profile-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small>{item.message.body}</small></span><em>{item.count}</em></button>) : <div className="chat-empty-small">You're all caught up.</div>}</div>}
       {popupQueue.length > 0 && <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small>@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div>}
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
-      {groupToast && <div className="chat-group-toast"><span><Users size={15} /> {groupToast}</span><button type="button" onClick={() => { setShowGroupChats(true); setGroupToast(""); }}>Open group</button><button type="button" onClick={() => setGroupToast("")} aria-label="Dismiss"><X size={14} /></button></div>}
+      {groupToast && <div className="chat-group-toast"><span><Users size={15} /> {groupToast}</span><button type="button" onClick={() => { setShowGroupChats(true); setGroupToast(""); }}>Open group</button><button type="button" onClick={() => { setGroupToast(""); setGroupToastGroupId(null); }} aria-label="Dismiss"><X size={14} /></button></div>}
       {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
       {callState !== "idle" && (
         <div className="chat-call-overlay">
