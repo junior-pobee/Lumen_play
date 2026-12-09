@@ -1175,13 +1175,14 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     canvas.height = Math.max(2, Math.round(sourceHeight * scaleFactor / 2) * 2);
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Video editing is not available in this browser.");
-    const canvasStream = canvas.captureStream(24);
+    const canvasStream = canvas.captureStream(0);
     let sourceStream: MediaStream | null = null;
     let musicElement: HTMLAudioElement | null = null;
     let musicStream: MediaStream | null = null;
     let musicUrl = "";
     let drawFrameId = 0;
-    let lastFrameAt = 0;
+    let videoFrameId = 0;
+    const canvasTrack = canvasStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
     let renderTimer: ReturnType<typeof setTimeout> | null = null;
     let output: MediaRecorder | null = null;
     let stopped = false;
@@ -1190,6 +1191,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       stopped = true;
       if (drawFrameId) cancelAnimationFrame(drawFrameId);
       drawFrameId = 0;
+      const frameVideo = video as HTMLVideoElement & { cancelVideoFrameCallback?: (id: number) => void };
+      if (videoFrameId && frameVideo.cancelVideoFrameCallback) frameVideo.cancelVideoFrameCallback(videoFrameId);
+      videoFrameId = 0;
       if (output?.state === "recording") output.stop();
     };
     try {
@@ -1220,8 +1224,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           }
         }
       }
-      const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 1600000 } : { videoBitsPerSecond: 1600000 });
+      const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 2400000, audioBitsPerSecond: 128000 } : { videoBitsPerSecond: 2400000, audioBitsPerSecond: 128000 });
       const chunks: Blob[] = [];
       const finished = new Promise<Blob>((resolve, reject) => {
         output!.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
@@ -1286,18 +1290,34 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       drawFrame();
       output.start(1000);
       video.addEventListener("ended", stopOutput, { once: true });
-      const renderFrames = (timestamp: number) => {
-        if (stopped || video.ended) {
-          stopOutput();
-          return;
-        }
-        if (timestamp - lastFrameAt >= 1000 / 24) {
-          drawFrame();
-          lastFrameAt = timestamp;
-        }
-        drawFrameId = requestAnimationFrame(renderFrames);
+      const frameVideo = video as HTMLVideoElement & {
+        requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameCallbackMetadata) => void) => number;
       };
-      drawFrameId = requestAnimationFrame(renderFrames);
+      if (frameVideo.requestVideoFrameCallback && typeof canvasTrack.requestFrame === "function") {
+        const captureNextFrame = () => {
+          if (stopped || video.ended) {
+            stopOutput();
+            return;
+          }
+          drawFrame();
+          canvasTrack.requestFrame();
+          videoFrameId = frameVideo.requestVideoFrameCallback!(captureNextFrame);
+        };
+        videoFrameId = frameVideo.requestVideoFrameCallback(captureNextFrame);
+      } else {
+        const renderFrames = () => {
+          if (stopped || video.ended) {
+            stopOutput();
+            return;
+          }
+          if (video.readyState >= 2) {
+            drawFrame();
+            if (typeof canvasTrack.requestFrame === "function") canvasTrack.requestFrame();
+          }
+          drawFrameId = requestAnimationFrame(renderFrames);
+        };
+        drawFrameId = requestAnimationFrame(renderFrames);
+      }
       await video.play();
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 180;
       const durationLimit = Math.max(30000, Math.min(240000, (duration + 30) * 1000));
@@ -1313,6 +1333,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     } finally {
       stopOutput();
       if (drawFrameId) cancelAnimationFrame(drawFrameId);
+      const frameVideoCleanup = video as HTMLVideoElement & { cancelVideoFrameCallback?: (id: number) => void };
+      if (videoFrameId && frameVideoCleanup.cancelVideoFrameCallback) frameVideoCleanup.cancelVideoFrameCallback(videoFrameId);
       if (renderTimer) clearTimeout(renderTimer);
       canvasStream.getTracks().forEach(track => track.stop());
       sourceStream?.getTracks().forEach(track => track.stop());
