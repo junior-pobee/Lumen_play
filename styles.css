@@ -1011,3 +1011,15 @@ body{font-size:16px}
   .chat-platform-fullscreen .chat-composer .chat-record-button,
   .chat-platform-fullscreen .chat-composer button[type="submit"]{width:28px!important;min-width:28px!important}
 }
+
+
+.chat-sticker-tabs{display:flex;align-items:center;gap:7px;margin:0 0 10px}
+.chat-sticker-tabs button,.chat-sticker-categories button{border:1px solid #e6eaf0;border-radius:18px;background:#f6f7f9;color:#445066;padding:7px 12px;font-size:11px;font-weight:750}
+.chat-sticker-tabs button.active,.chat-sticker-categories button.active{background:#202638;color:#fff;border-color:#202638}
+.chat-sticker-tabs .chat-sticker-create-tab{margin-left:auto;display:flex;align-items:center;gap:4px;background:#eef4ff;color:#315f9d}
+.chat-sticker-categories{display:flex;gap:6px;overflow-x:auto;padding:1px 0 10px;scrollbar-width:none}
+.chat-sticker-categories button{white-space:nowrap;padding:6px 10px}
+.chat-sticker-built-in-grid{grid-template-columns:repeat(auto-fill,minmax(72px,82px))!important;grid-auto-rows:82px!important;gap:7px!important}
+.chat-sticker-built-in-choice{width:82px!important;height:82px!important;padding:2px!important;background:transparent!important}
+.chat-sticker-built-in-choice img{width:100%!important;height:100%!important;object-fit:contain!important}
+@media(max-width:520px){.chat-sticker-built-in-grid{grid-template-columns:repeat(auto-fill,minmax(66px,72px))!important;grid-auto-rows:72px!important}.chat-sticker-built-in-choice{width:72px!important;height:72px!important}}
