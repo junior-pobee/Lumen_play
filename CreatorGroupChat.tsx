@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, BadgeCheck, Bell, Check, CheckCheck, Copy, Eraser, FileText, ImagePlus, MessageCircle, Mic, Paperclip, Plus, Search, Send, ShieldCheck, SmilePlus, Square, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Bell, Camera, CameraOff, Check, CheckCheck, Copy, Eraser, FileText, ImagePlus, MessageCircle, Mic, MicOff, Paperclip, Phone, PhoneOff, Plus, Search, Send, ShieldCheck, SmilePlus, Square, Trash2, Users, Video, X } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
 type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
@@ -10,6 +10,8 @@ type GroupMessage = { id: string; group_id: string; sender_id: string; body: str
 type GroupReaction = { id: string; message_id: string; group_id: string; user_id: string; emoji: string };
 type GroupSticker = { id: string; storage_path: string; sticker_name: string; mime_type: string; caption?: string | null; url?: string };
 type BuiltInSticker = { id: string; name: string; category: string; color: string; face: string; words: string; motion: string };
+type GroupCallSignal = { type: "invite" | "join" | "offer" | "answer" | "ice" | "leave" | "end" | "decline"; callId: string; from: string; to?: string; mediaType?: "audio" | "video"; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; callerName?: string };
+type GroupCallState = "idle" | "outgoing" | "incoming" | "connecting" | "active";
 const BUILT_IN_STICKERS: BuiltInSticker[] = [
 {id:"lumen-lol",name:"Can't stop laughing",category:"Funny",color:"#ffd166",face:"laugh",words:"HAHA!",motion:"bounce"},
 {id:"lumen-done",name:"I'm finished",category:"Funny",color:"#cdb4db",face:"laugh",words:"I'M DONE",motion:"wobble"},
@@ -92,6 +94,22 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
   const [emojiSearch, setEmojiSearch] = useState("");
   const [recording, setRecording] = useState(false);
+  const [groupCallState, setGroupCallState] = useState<GroupCallState>("idle");
+  const [groupCallMedia, setGroupCallMedia] = useState<"audio" | "video">("audio");
+  const [groupCallId, setGroupCallId] = useState("");
+  const [groupCallCaller, setGroupCallCaller] = useState("");
+  const [groupCallMessage, setGroupCallMessage] = useState("");
+  const [groupCallMuted, setGroupCallMuted] = useState(false);
+  const [groupCallCameraOff, setGroupCallCameraOff] = useState(false);
+  const [groupCallRemoteStreams, setGroupCallRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const [groupCallLocalStream, setGroupCallLocalStream] = useState<MediaStream | null>(null);
+  const groupCallChannelRef = useRef<any>(null);
+  const groupCallSessionRef = useRef<string>("");
+  const groupCallMediaRef = useRef<"audio" | "video">("audio");
+  const groupCallLocalStreamRef = useRef<MediaStream | null>(null);
+  const groupCallPeersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const groupCallIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const groupCallStateRef = useRef<GroupCallState>("idle");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
