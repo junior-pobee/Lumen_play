@@ -110,6 +110,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const groupCallPeersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const groupCallIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const groupCallStateRef = useRef<GroupCallState>("idle");
+  const groupCallTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
@@ -185,6 +186,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       }
       if (!groupCallChannelRef.current) throw new Error("Open group chat is not connected to call signalling yet.");
       await sendGroupCallSignal({ type: "invite", callId, mediaType, callerName: profile?.display_name || "A group member" });
+      groupCallTimeoutRef.current = setTimeout(() => { if (groupCallStateRef.current === "outgoing") void finishGroupCall(true); }, 45000);
     } catch (error) {
       setGroupCallMessage(error instanceof Error ? error.message : "Could not start the group call.");
       await finishGroupCall(false);
@@ -215,6 +217,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     const callId = groupCallSessionRef.current;
     const groupId = selectedGroupRef.current?.id;
     const wasCaller = groupCallCaller === user?.id;
+    if (groupCallTimeoutRef.current) { clearTimeout(groupCallTimeoutRef.current); groupCallTimeoutRef.current = null; }
     if (notify && callId) await sendGroupCallSignal({ type: "leave", callId }).catch(() => undefined);
     groupCallPeersRef.current.forEach(peer => peer.close());
     groupCallPeersRef.current.clear();
@@ -232,10 +235,6 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       }
       await supabase.from("creator_group_calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", callId);
       if (notify) await sendGroupCallSignal({ type: "end", callId }).catch(() => undefined);
-    }
-    if (groupCallChannelRef.current) {
-      await supabase.removeChannel(groupCallChannelRef.current);
-      groupCallChannelRef.current = null;
     }
     setGroupCallState("idle");
     groupCallStateRef.current = "idle";
@@ -263,8 +262,12 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       return;
     }
     if (signal.callId !== groupCallSessionRef.current) return;
-    if (signal.type === "join" && groupCallStateRef.current !== "idle" && user.id.localeCompare(signal.from) < 0) {
+    if (signal.type === "join" && groupCallStateRef.current !== "idle") {
+      if (groupCallTimeoutRef.current) { clearTimeout(groupCallTimeoutRef.current); groupCallTimeoutRef.current = null; }
+      if (groupCallCaller === user.id) setGroupCallState("active");
+      if (user.id.localeCompare(signal.from) < 0) {
       await makeGroupCallOffer(signal.from, signal.callId, signal.mediaType || groupCallMediaRef.current).catch(error => setGroupCallMessage(error instanceof Error ? error.message : "Could not connect a participant."));
+      }
     } else if (signal.type === "offer" && signal.description) {
       const peer = await createGroupCallPeer(signal.from, signal.callId, signal.mediaType || groupCallMediaRef.current);
       await peer.setRemoteDescription(signal.description);
@@ -277,7 +280,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       setGroupCallState("active");
     } else if (signal.type === "answer" && signal.description) {
       const peer = groupCallPeersRef.current.get(signal.from);
-      if (peer) await peer.setRemoteDescription(signal.description);
+      if (peer) { await peer.setRemoteDescription(signal.description); setGroupCallState("active"); }
     } else if (signal.type === "ice" && signal.candidate) {
       const peer = groupCallPeersRef.current.get(signal.from);
       if (peer?.remoteDescription) await peer.addIceCandidate(signal.candidate).catch(() => undefined);
