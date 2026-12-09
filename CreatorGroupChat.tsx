@@ -386,7 +386,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         supabase.from("profiles").select("display_name").eq("id", latest.actor_id).maybeSingle(),
         supabase.from("creator_groups").select("name").eq("id", latest.group_id).maybeSingle()
       ]);
-      setNotification(latest.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : "New activity in " + (group.data?.name || "your creator group"));
+      setNotification(latest.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : latest.notification_type === "missed_group_audio_call" ? "Missed group audio call in " + (group.data?.name || "your group") : latest.notification_type === "missed_group_video_call" ? "Missed group video call in " + (group.data?.name || "your group") : latest.notification_type === "group_call_invite" ? "Incoming group call in " + (group.data?.name || "your group") : "New activity in " + (group.data?.name || "your creator group"));
       setUnreadCount(data.length);
       await supabase.from("creator_group_notifications").update({ read_at: new Date().toISOString() }).in("id", data.map(item => item.id));
     };
@@ -404,7 +404,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           supabase.from("profiles").select("display_name").eq("id", row.actor_id).maybeSingle(),
           supabase.from("creator_groups").select("name").eq("id", row.group_id).maybeSingle()
         ]);
-        setNotification(row.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : "New activity in " + (group.data?.name || "your creator group"));
+        setNotification(row.notification_type === "added_to_group" ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group") : row.notification_type === "missed_group_audio_call" ? "Missed group audio call in " + (group.data?.name || "your group") : row.notification_type === "missed_group_video_call" ? "Missed group video call in " + (group.data?.name || "your group") : row.notification_type === "group_call_invite" ? "Incoming group call in " + (group.data?.name || "your group") : "New activity in " + (group.data?.name || "your creator group"));
         setUnreadCount(value => value + 1);
         void loadGroups();
       })
@@ -434,7 +434,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     setGroupNameDraft(selectedGroup.name);
     void loadMembers(selectedGroup.id);
     void loadMessages(selectedGroup.id);
-    const channel = supabase.channel("creator-group-thread-" + selectedGroup.id)
+    const channel = supabase.channel("lumen-group-call:" + selectedGroup.id, { config: { private: true, broadcast: { ack: false, self: false } } })
       .on("broadcast", { event: "group-call" }, payload => { void handleGroupCallSignal(payload.payload as GroupCallSignal).catch(error => setGroupCallMessage(error instanceof Error ? error.message : "Group call signalling failed.")); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, async payload => {
         const row = payload.new as any;
@@ -461,7 +461,8 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         });
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    groupCallChannelRef.current = channel;
+    return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; void supabase.removeChannel(channel); };
   }, [selectedGroup?.id, active, user?.id, loadMembers, loadMessages, loadGroups]);
 
   useEffect(() => () => {
@@ -796,7 +797,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
             </header>
             {isAdmin && <form className="chat-group-rename" onSubmit={renameGroup}><input value={groupNameDraft} onChange={event => setGroupNameDraft(event.target.value)} maxLength={80} aria-label="Group name" /><button type="submit" disabled={renaming || !groupNameDraft.trim()}>{renaming ? "Saving…" : "Save name"}</button></form>}
             {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><button type="button" className="chat-group-member-profile-link" onClick={() => member.profile && onOpenPrivateChat?.(member.profile)}><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></button>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span><Plus size={16} /></button>)}</section>}
-            <div {groupCallState !== "idle" && <section className="chat-group-call-panel">
+            {groupCallState !== "idle" && <section className="chat-group-call-panel">
                <header><b>{groupCallState === "incoming" ? "Incoming group " + groupCallMedia + " call" : groupCallState === "outgoing" ? "Calling group…" : groupCallState === "connecting" ? "Connecting group call…" : "Group " + groupCallMedia + " call"}</b><span>{Object.keys(groupCallRemoteStreams).length + (groupCallLocalStream ? 1 : 0)} connected</span></header>
                {groupCallMessage && <p>{groupCallMessage}</p>}
                <div className="chat-group-call-video-grid">
