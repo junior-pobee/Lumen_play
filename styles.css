@@ -1341,3 +1341,9 @@ body{font-size:16px}
 .chat-group-platform .chat-reaction-delete-labelled small{display:inline!important;font-size:9px!important;font-weight:700!important}
 .chat-group-platform .chat-reaction-delete-labelled:hover{background:#fff0f0!important;color:#b54747!important}
 .chat-group-platform .chat-thread-actions button[title="Clear workspace"]{color:#806b54!important}
+
+.chat-group-platform .chat-message-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;min-height:20px!important;margin:3px 0 8px!important;padding:0 5px!important;opacity:1!important;position:relative!important;z-index:1!important}
+.chat-group-platform .chat-message.mine .chat-message-actions{justify-content:flex-end!important}
+.chat-group-platform .chat-message-actions button{display:inline-flex!important;align-items:center!important;gap:4px!important;padding:3px 5px!important;border:0!important;border-radius:5px!important;background:transparent!important;color:#756b61!important;font-size:9px!important;line-height:1.2!important;white-space:nowrap!important}
+.chat-group-platform .chat-message-actions button:hover{background:#fff!important;color:#a33e36!important}
+.chat-group-platform .chat-reaction-toolbar .chat-reaction-delete{display:none!important}
