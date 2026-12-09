@@ -1248,7 +1248,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   return (
-    <section className="chat-platform">
+    <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
         <div className="chat-heading-actions"><button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
