@@ -238,6 +238,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [groupChatCount, setGroupChatCount] = useState(0);
   const [groupUnreadCount, setGroupUnreadCount] = useState(0);
   const [groupToast, setGroupToast] = useState("");
+  const [groupToastGroupId, setGroupToastGroupId] = useState<string | null>(null);
 
   const shownNotificationIdsRef = useRef(new Set<string>());
   const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
@@ -383,6 +384,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       setGroupChatCount(0);
       setGroupUnreadCount(0);
       setGroupToast("");
+      setGroupToastGroupId(null);
       setShowGroupChats(false);
       return;
     }
@@ -410,6 +412,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           ? (actor.data?.display_name || "A creator") + " added you to " + (group.data?.name || "a group")
           : "New group activity in " + (group.data?.name || "your creator group");
         setGroupToast(messageText);
+        setGroupToastGroupId(row.group_id);
         setGroupUnreadCount(value => value + 1);
         void refreshGroupState();
       })
@@ -422,6 +425,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         ]);
         if (!alive) return;
         setGroupToast("New message from " + (actor.data?.display_name || "a creator") + " in " + (group.data?.name || "a group"));
+        setGroupToastGroupId(row.group_id);
         setGroupUnreadCount(value => value + 1);
       })
       .subscribe();
@@ -1597,13 +1601,13 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       )}</section>;
   }
 
-  if (showGroupChats) return <CreatorGroupChat active={active} onClose={() => setShowGroupChats(false)} />;
+  if (showGroupChats) return <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); }} />;
 
   return (
     <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
-        <div className="chat-heading-actions">{groupChatCount > 0 && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setGroupToast(""); setGroupUnreadCount(0); }} aria-label="Open creator groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
+        <div className="chat-heading-actions">{groupChatCount > 0 && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setGroupToast(""); setGroupToastGroupId(null); setGroupUnreadCount(0); }} aria-label="Open creator groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
       </div>
       <div className="chat-layout">
         <aside className="chat-sidebar">
