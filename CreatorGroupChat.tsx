@@ -44,6 +44,12 @@ function avatarUrl(path?: string | null) {
   return path ? supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl : "";
 }
 
+function isEmojiOnlyMessage(value: string) {
+  const text = value.trim();
+  if (!text || !/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]/u.test(text)) return false;
+  return text.replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\u{1F1E6}-\u{1F1FF}\uFE0F\uFE0E\u200D\u{1F3FB}-\u{1F3FF}\u20E3\u{E0020}-\u{E007F}\s]/gu, "") === "";
+}
+
 function renderGroupMessageBody(value: string) {
   const parts = value.split(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi);
   return parts.map((part, index) => {
@@ -895,7 +901,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
               {messages.length ? messages.map(message => {
                 const own = message.sender_id === user?.id;
                 const messageReactions = reactions.filter(item => item.message_id === message.id);
-                return <article key={message.id} onContextMenu={event => { event.preventDefault(); setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); }} onTouchStart={() => beginMessageLongPress(message)} onTouchEnd={cancelMessageLongPress} onTouchMove={cancelMessageLongPress} onTouchCancel={cancelMessageLongPress} className={"chat-message " + (own ? "mine" : "theirs")}>
+                return <article key={message.id} onContextMenu={event => { event.preventDefault(); setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); }} onTouchStart={() => beginMessageLongPress(message)} onTouchEnd={cancelMessageLongPress} onTouchMove={cancelMessageLongPress} onTouchCancel={cancelMessageLongPress} className={"chat-message " + (own ? "mine" : "theirs") + (message.body && !message.attachment_url && !message.attachment_name && isEmojiOnlyMessage(message.body) ? " chat-emoji-only-message" : "")}>
                   <small className="chat-group-sender">{own ? "You" : message.sender ? <button type="button" onClick={() => onOpenPrivateChat?.(message.sender!)}>{message.sender.display_name}</button> : "Creator"}</small>
                   <div className="chat-message-bubble">{message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderGroupMessageBody(message.body)}</p>}{message.attachment_url && message.attachment_mime_type?.startsWith("image/") && <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer"><img src={message.attachment_url} alt={message.attachment_name || "Group attachment"} loading="lazy" /></a>}{message.attachment_url && message.attachment_mime_type?.startsWith("video/") && <video className="chat-attachment-video" controls playsInline preload="metadata" src={message.attachment_url} />}{message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />}{message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") && <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><FileText size={15} /> {message.attachment_name || "Download file"}</a>}<footer><time>{groupTime(message.created_at)}</time>{own && <CheckCheck size={12} />}</footer></div>
                   {messageReactions.length > 0 && <div className="chat-message-reactions">{quickEmojis.filter(emoji => messageReactions.some(item => item.emoji === emoji)).map(emoji => <button type="button" key={emoji} className={messageReactions.some(item => item.emoji === emoji && item.user_id === user?.id) ? "active" : ""} onClick={() => void setReaction(message, emoji)}>{emoji}<small>{messageReactions.filter(item => item.emoji === emoji).length}</small></button>)}</div>}
