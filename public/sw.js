@@ -1,4 +1,4 @@
-const CACHE_NAME = "lumen-play-shell-v15";
+const CACHE_NAME = "lumen-play-shell-v16";
 const APP_ROOT = "/Lumen_play/";
 const BLOCKED_PATHS = ["/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/"];
 
