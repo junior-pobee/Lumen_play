@@ -616,6 +616,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function openWithUser(partner: ChatUser) {
     if (!user?.id || partner.id === user.id) return;
+    setShowGroupChats(false);
+    setGroupToastGroupId(null);
     setBusy(true);
     setNotice("");
     const [first, second] = [user.id, partner.id].sort();
