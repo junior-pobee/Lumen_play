@@ -407,6 +407,8 @@ export default function CreatorGroupChat({ active = true, onClose }: { active?: 
       const { error } = await supabase.from("creator_group_reactions").delete().eq("id", current.id);
       if (error) setNotice(error.message);
       else setReactions(rows => rows.filter(item => item.id !== current.id));
+      setReactionMenuMessageId(null);
+      setEmojiPickerMessageId(null);
       return;
     }
     const { data, error } = await supabase.from("creator_group_reactions").upsert({ message_id: message.id, group_id: selectedGroup.id, user_id: user.id, emoji }, { onConflict: "message_id,user_id" }).select("id,message_id,group_id,user_id,emoji").single();
