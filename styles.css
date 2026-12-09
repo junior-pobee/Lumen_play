@@ -1314,3 +1314,20 @@ body{font-size:16px}
 .chat-group-sticker-create textarea{min-height:72px;padding:10px;border:1px solid #dfe5ee;border-radius:9px;color:#26354b;background:#fff}
 .chat-group-sticker-create>button{padding:10px;border:0;border-radius:9px;background:#1c4f91;color:#fff}
 @media(max-width:650px){.chat-group-sticker-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+.chat-group-platform .chat-group-member-avatar{display:grid!important;place-items:center!important;box-sizing:border-box!important;flex:0 0 42px!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;padding:0!important;border:0!important;border-radius:50%!important;overflow:hidden!important;aspect-ratio:1/1!important;align-self:center!important}
+.chat-group-platform .chat-group-member-avatar img{display:block!important;box-sizing:border-box!important;flex:none!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important}
+.chat-group-platform .chat-group-messages .chat-message{position:relative!important;isolation:isolate!important}
+.chat-group-platform .chat-group-messages .chat-reaction-toolbar{z-index:140!important;top:-48px!important;max-width:min(94vw,440px)!important}
+.chat-group-platform .chat-group-messages .chat-message:first-child .chat-reaction-toolbar{top:calc(100% + 7px)!important;left:0!important;right:auto!important;transform:none!important}
+.chat-group-platform .chat-group-messages .chat-message:first-child.mine .chat-reaction-toolbar{left:auto!important;right:0!important}
+.chat-group-platform .chat-group-messages .chat-emoji-picker{z-index:141!important;top:calc(100% + 7px)!important}
+.chat-group-platform .chat-group-messages .chat-message:first-child .chat-emoji-picker{top:calc(100% + 52px)!important}
+.chat-group-platform .chat-group-messages .chat-reaction-delete{display:grid!important;place-items:center!important;width:30px!important;height:30px!important;flex:0 0 30px!important;border:0!important;border-radius:50%!important;background:#f3f5f8!important;color:#6c7c92!important}
+.chat-group-platform .chat-group-messages .chat-reaction-delete:hover{background:#fff0f0!important;color:#b54747!important}
+.chat-group-platform .chat-group-messages .chat-message-bubble p a{color:#1769aa!important;text-decoration:underline!important;text-underline-offset:2px!important;overflow-wrap:anywhere!important}
+.chat-group-platform .chat-group-messages .chat-message-bubble p a:visited{color:#654c91!important}
+.chat-group-platform .chat-group-messages .chat-message-bubble p a:hover{color:#0c4d83!important}
+.chat-group-platform .chat-group-messages .chat-message-bubble p{overflow-wrap:anywhere!important}
+.chat-group-platform .chat-group-messages .chat-group-quick-reactions{display:none!important}
