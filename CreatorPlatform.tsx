@@ -658,7 +658,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function loadFeed() {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
     if (error) {
       setMessage(error.message);
       return;
@@ -1154,206 +1154,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     editorUrlRef.current = "";
   }
 
-  async function renderStudioEdits(): Promise<File> {
-    const video = editorVideoRef.current;
-    if (!video || !file) throw new Error("Choose or record a video before editing.");
-    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream || !MediaRecorder.isTypeSupported("video/webm")) throw new Error("Video rendering is not supported in this browser. Try the latest Chrome browser.");
-    let readyTimer: ReturnType<typeof setTimeout> | null = null;
-    if (video.readyState < 2) {
-      await new Promise<void>((resolve, reject) => {
-        const cleanup = () => {
-          video.removeEventListener("loadeddata", onReady);
-          video.removeEventListener("canplay", onReady);
-          video.removeEventListener("error", onError);
-          if (readyTimer) clearTimeout(readyTimer);
-        };
-        const onReady = () => { cleanup(); resolve(); };
-        const onError = () => { cleanup(); reject(new Error("The video preview could not be loaded. Try selecting the video again.")); };
-        video.addEventListener("loadeddata", onReady, { once: true });
-        video.addEventListener("canplay", onReady, { once: true });
-        video.addEventListener("error", onError, { once: true });
-        readyTimer = setTimeout(() => { cleanup(); reject(new Error("The video is taking too long to load. Try a smaller video.")); }, 15000);
-        video.load();
-      });
-    }
-    const sourceWidth = video.videoWidth || 1280;
-    const sourceHeight = video.videoHeight || 720;
-    const scaleFactor = Math.min(1, 720 / Math.max(sourceWidth, sourceHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(2, Math.round(sourceWidth * scaleFactor / 2) * 2);
-    canvas.height = Math.max(2, Math.round(sourceHeight * scaleFactor / 2) * 2);
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("Video editing is not available in this browser.");
-    const canvasStream = canvas.captureStream(0);
-    let sourceStream: MediaStream | null = null;
-    let musicElement: HTMLAudioElement | null = null;
-    let musicStream: MediaStream | null = null;
-    let musicUrl = "";
-    let drawFrameId = 0;
-    let videoFrameId = 0;
-    const canvasTrack = canvasStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
-    let renderTimer: ReturnType<typeof setTimeout> | null = null;
-    let output: MediaRecorder | null = null;
-    let stopped = false;
-    const stopOutput = () => {
-      if (stopped) return;
-      stopped = true;
-      if (drawFrameId) cancelAnimationFrame(drawFrameId);
-      drawFrameId = 0;
-      const frameVideo = video as HTMLVideoElement & { cancelVideoFrameCallback?: (id: number) => void };
-      if (videoFrameId && frameVideo.cancelVideoFrameCallback) frameVideo.cancelVideoFrameCallback(videoFrameId);
-      videoFrameId = 0;
-      if (output?.state === "recording") output.stop();
-    };
-    try {
-      const captureVideo = video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
-      const captureSource = captureVideo.captureStream || captureVideo.mozCaptureStream;
-      if (captureSource) {
-        try {
-          sourceStream = captureSource.call(video);
-          sourceStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
-        } catch {
-          sourceStream = null;
-        }
-      }
-      if (musicFile) {
-        musicUrl = URL.createObjectURL(musicFile);
-        musicElement = new Audio(musicUrl);
-        musicElement.loop = true;
-        musicElement.volume = 0.65;
-        const audioCapture = musicElement as HTMLAudioElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
-        const captureAudio = audioCapture.captureStream || audioCapture.mozCaptureStream;
-        if (captureAudio) {
-          try {
-            musicStream = captureAudio.call(musicElement);
-            musicStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
-            await musicElement.play().catch(() => undefined);
-          } catch {
-            musicStream = null;
-          }
-        }
-      }
-      const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-      output = new MediaRecorder(canvasStream, mimeType ? { mimeType, videoBitsPerSecond: 2400000, audioBitsPerSecond: 128000 } : { videoBitsPerSecond: 2400000, audioBitsPerSecond: 128000 });
-      const chunks: Blob[] = [];
-      const finished = new Promise<Blob>((resolve, reject) => {
-        output!.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
-        output!.onerror = () => reject(new Error("The edited video could not be rendered. Try a shorter video or remove the music track."));
-        output!.onstop = () => {
-          const blob = new Blob(chunks, { type: output!.mimeType || "video/webm" });
-          if (blob.size) resolve(blob);
-          else reject(new Error("The edited video was empty. Please try applying the edits again."));
-        };
-      });
-      const filter = studioFilter === "warm" ? "sepia(.28) saturate(1.25)" : studioFilter === "mono" ? "grayscale(1)" : studioFilter === "cool" ? "saturate(.85) hue-rotate(12deg)" : studioFilter === "vivid" ? "saturate(1.55) contrast(1.08)" : "none";
-      const drawFrame = () => {
-        if (stopped || video.ended) {
-          stopOutput();
-          return;
-        }
-        if (video.readyState < 2) return;
-        context.filter = filter;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        context.filter = "none";
-        const scale = canvas.width / 720;
-        if (studioSticker) {
-          context.font = Math.round(58 * scale) + "px sans-serif";
-          context.textAlign = "right";
-          context.fillText(studioSticker, canvas.width - 28 * scale, 72 * scale);
-        }
-        if (studioText.trim()) {
-          context.font = "bold " + Math.round(34 * scale) + "px sans-serif";
-          context.textAlign = "center";
-          context.lineWidth = 5 * scale;
-          context.strokeStyle = "#111827";
-          context.fillStyle = "#ffffff";
-          context.strokeText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
-          context.fillText(studioText.trim().slice(0, 100), canvas.width / 2, canvas.height * .78, canvas.width * .9);
-        }
-        if (studioCaption.trim()) {
-          context.font = "bold " + Math.round(29 * scale) + "px sans-serif";
-          context.textAlign = "center";
-          context.lineWidth = 6 * scale;
-          context.strokeStyle = "#111827";
-          context.fillStyle = "#ffffff";
-          context.strokeText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
-          context.fillText(studioCaption.trim().slice(0, 180), canvas.width / 2, canvas.height - 42 * scale, canvas.width * .9);
-        }
-      };
-      setStudioRendering(true);
-      setPublishStage("Preparing your edited video…");
-      video.pause();
-      if (video.currentTime > 0.05) {
-        await new Promise<void>((resolve, reject) => {
-          const onSeeked = () => { cleanup(); resolve(); };
-          const onError = () => { cleanup(); reject(new Error("The video could not be prepared for rendering.")); };
-          const cleanup = () => {
-            video.removeEventListener("seeked", onSeeked);
-            video.removeEventListener("error", onError);
-          };
-          video.addEventListener("seeked", onSeeked, { once: true });
-          video.addEventListener("error", onError, { once: true });
-          video.currentTime = 0;
-        });
-      }
-      drawFrame();
-      output.start(1000);
-      video.addEventListener("ended", stopOutput, { once: true });
-      const frameVideo = video as HTMLVideoElement & {
-        requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameCallbackMetadata) => void) => number;
-      };
-      if (frameVideo.requestVideoFrameCallback && typeof canvasTrack.requestFrame === "function") {
-        const captureNextFrame = () => {
-          if (stopped || video.ended) {
-            stopOutput();
-            return;
-          }
-          drawFrame();
-          canvasTrack.requestFrame();
-          videoFrameId = frameVideo.requestVideoFrameCallback!(captureNextFrame);
-        };
-        videoFrameId = frameVideo.requestVideoFrameCallback(captureNextFrame);
-      } else {
-        const renderFrames = () => {
-          if (stopped || video.ended) {
-            stopOutput();
-            return;
-          }
-          if (video.readyState >= 2) {
-            drawFrame();
-            if (typeof canvasTrack.requestFrame === "function") canvasTrack.requestFrame();
-          }
-          drawFrameId = requestAnimationFrame(renderFrames);
-        };
-        drawFrameId = requestAnimationFrame(renderFrames);
-      }
-      await video.play();
-      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 180;
-      const durationLimit = Math.max(30000, Math.min(240000, (duration + 30) * 1000));
-      renderTimer = setTimeout(stopOutput, durationLimit);
-      const result = await Promise.race([
-        finished,
-        new Promise<Blob>((_, reject) => {
-          const checkTimer = setTimeout(() => reject(new Error("Rendering could not finish on this device. Try a shorter video.")), durationLimit + 5000);
-          finished.then(() => clearTimeout(checkTimer), () => clearTimeout(checkTimer));
-        })
-      ]);
-      return new File([result], "lumen-play-edited-" + Date.now() + ".webm", { type: "video/webm" });
-    } finally {
-      stopOutput();
-      if (drawFrameId) cancelAnimationFrame(drawFrameId);
-      const frameVideoCleanup = video as HTMLVideoElement & { cancelVideoFrameCallback?: (id: number) => void };
-      if (videoFrameId && frameVideoCleanup.cancelVideoFrameCallback) frameVideoCleanup.cancelVideoFrameCallback(videoFrameId);
-      if (renderTimer) clearTimeout(renderTimer);
-      canvasStream.getTracks().forEach(track => track.stop());
-      sourceStream?.getTracks().forEach(track => track.stop());
-      musicStream?.getTracks().forEach(track => track.stop());
-      if (musicElement) musicElement.pause();
-      if (musicUrl) URL.revokeObjectURL(musicUrl);
-      video.pause();
-      setStudioRendering(false);
-    }
-  }
 
   async function downloadStudioVideo() {
     if (!file || studioRendering) return;
@@ -1634,7 +1434,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <div className="lumen-studio-tool"><b>Visual filters</b><div className="lumen-filter-row">{[{id:"none",label:"Original"},{id:"warm",label:"Warm"},{id:"mono",label:"B&W"},{id:"cool",label:"Cool"},{id:"vivid",label:"Vivid"}].map(filter => <button type="button" key={filter.id} className={studioFilter === filter.id ? "selected" : ""} onClick={() => setStudioFilter(filter.id)}>{filter.label}</button>)}</div></div>
               <label className="lumen-music-picker">Add music or sound<input type="file" accept="audio/*" onChange={event => setMusicFile(event.target.files?.[0] || null)} /><span>{musicFile ? musicFile.name : "Choose an audio track from your device"}</span></label>
               {studioError && <small className="lumen-studio-error">{studioError}</small>}
-              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={() => void downloadStudioVideo()} disabled={studioRendering || !file}><Download size={15} /> {studioRendering ? "Preparing edited video…" : "Download edited video"}</button><span className="lumen-studio-auto-note">Edits apply automatically to the preview and are included when you download or publish.</span></div>
+              <div className="lumen-studio-actions"><button type="button" className="outline-action" onClick={clearStudioFile} disabled={studioRendering}>Discard video</button><button type="button" className="outline-action" onClick={() => void downloadStudioVideo()} disabled={studioRendering || !file}><Download size={15} /> Download original video</button><span className="lumen-studio-auto-note">Visual edits are saved with your post and displayed in Lumen Play. Downloading keeps the original audio and video intact.</span></div>
             </div>}
             <form onSubmit={publishVideo}>
               <label>Video title<input required maxLength={140} value={title} onChange={event => setTitle(event.target.value)} placeholder="Give your video a title" /></label>
@@ -1670,7 +1470,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           {profilePreview && createPortal(<div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile preview" onClick={() => setProfilePreview(null)}><div className="creator-profile-preview-card" onClick={event => event.stopPropagation()}><div className="creator-profile-preview-avatar">{profilePreview.avatar_path ? <img draggable={false} onContextMenu={event => event.preventDefault()} src={getAvatarUrl(profilePreview.avatar_path)} alt="" /> : (profilePreview.display_name || profilePreview.username).slice(0, 1).toUpperCase()}</div><h2>{profilePreview.display_name || profilePreview.username}</h2><p>@{profilePreview.username}</p><p>{profilePreview.bio || "Lumen Play creator"}</p><div className="creator-profile-preview-links">{profilePreview.website && <a href={getSocialUrl(profilePreview.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}{profilePreview.social_links?.instagram && <a href={getSocialHref(profilePreview.social_links.instagram, "instagram")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Instagram size={14} /> Instagram</a>}{profilePreview.social_links?.tiktok && <a href={getSocialHref(profilePreview.social_links.tiktok, "tiktok")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer">TikTok</a>}{profilePreview.social_links?.youtube && <a href={getSocialHref(profilePreview.social_links.youtube, "youtube")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Youtube size={14} /> YouTube</a>}{profilePreview.social_links?.linkedin && <a href={getSocialHref(profilePreview.social_links.linkedin, "linkedin")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Linkedin size={14} /> LinkedIn</a>}</div><span className="creator-profile-preview-hint">Tap outside to close</span></div></div>, document.body)}
           {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small>@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button type="button" className="creator-expanded-delete" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><div className="creator-video-media creator-expanded-media"><video controls autoPlay playsInline preload="metadata" src={expandedVideo.playbackUrl} style={{ filter: getCreatorVideoFilter(expandedVideo.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{expandedVideo.edit_settings?.sticker && <span>{expandedVideo.edit_settings.sticker}</span>}{expandedVideo.edit_settings?.text && <b>{expandedVideo.edit_settings.text}</b>}{expandedVideo.edit_settings?.caption && <small>{expandedVideo.edit_settings.caption}</small>}</div></div><p>{expandedVideo.description}</p></div></div>, document.body)}
           {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => <article className="creator-video-card" key={video.id}>
-            <div className="creator-video-player">{video.playbackUrl ? <video controls preload="metadata" src={video.playbackUrl} /> : <span>Video unavailable</span>}</div>
+            <div className="creator-video-player">{video.playbackUrl ? <div className="creator-video-media"><video controls preload="metadata" src={video.playbackUrl} style={{ filter: getCreatorVideoFilter(video.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{video.edit_settings?.sticker && <span>{video.edit_settings.sticker}</span>}{video.edit_settings?.text && <b>{video.edit_settings.text}</b>}{video.edit_settings?.caption && <small>{video.edit_settings.caption}</small>}</div></div> : <span>Video unavailable</span>}</div>
             <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · @{video.profiles?.username || "creator"} · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               {openComments[video.id] && <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small>@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
