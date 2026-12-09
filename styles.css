@@ -930,3 +930,17 @@ body{font-size:16px}
 .chat-sticker-editor>small{display:block!important}
 .chat-sticker-editor:has(.chat-sticker-preview-stage){max-width:min(430px,calc(100vw - 24px))!important}
 @media(max-width:520px){.chat-sticker-picker{left:0!important;right:0!important;width:100%!important;max-height:58dvh!important;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px))!important}.chat-sticker-grid{grid-template-columns:repeat(auto-fill,minmax(58px,64px))!important;grid-auto-rows:64px!important;gap:7px!important}.chat-sticker-choice{width:64px!important;height:64px!important;max-width:64px!important;padding:4px!important}.chat-sticker-picker-head{margin-bottom:6px!important}.chat-sticker-search{height:36px!important;margin-bottom:9px!important}}
+
+
+.chat-sticker-transform-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:11px;border:1px solid #e1e8f1;border-radius:12px;background:#f8faff}
+.chat-sticker-transform-controls label{display:grid;gap:5px;min-width:0;color:#40536d;font-size:11px;font-weight:750}
+.chat-sticker-transform-controls select{width:100%;min-width:0;height:36px;padding:0 9px;border:1px solid #dce4ef;border-radius:9px;background:#fff;color:#26364a;font-size:12px}
+.chat-sticker-transform-controls input[type=range]{width:100%;min-width:0;accent-color:#3569b8}
+.chat-sticker-transform-controls button{grid-column:1/-1;min-height:34px;border:1px solid #dce4ef;border-radius:9px;background:#fff;color:#40536d;font-size:12px;font-weight:700}
+.chat-sticker-preview-stage{width:min(100%,320px)!important;max-height:300px!important;margin:8px auto!important;overflow:hidden!important;position:relative!important}
+.chat-sticker-preview-stage.shape-circle{border-radius:50%!important;aspect-ratio:1!important}
+.chat-sticker-preview-stage.shape-diamond{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)!important}
+.chat-sticker-preview-stage.shape-square{border-radius:0!important}
+.chat-sticker-preview-stage.shape-rounded{border-radius:16px!important}
+.chat-sticker-preview-stage>img{width:100%!important;height:100%!important;object-fit:cover!important;transform-origin:center!important}
+@media(max-width:520px){.chat-sticker-transform-controls{gap:8px;padding:9px}.chat-sticker-preview-stage{max-width:min(100%,270px)!important;max-height:260px!important}}
