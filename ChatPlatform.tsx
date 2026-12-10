@@ -973,6 +973,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function sendBuiltInSticker(sticker: BuiltInSticker) {
     if (!user?.id || !activeConversation || sending) return;
+    if (!navigator.onLine) { setNotice("Connect to the internet to send messages."); return; }
     setSending(true);
     setUploadingAttachment(true);
     try {
@@ -984,7 +985,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("private", data.id);
       const [resolved] = await resolveMessageAttachments([data]);
-      setMessages(current => [...current, resolved]);
+      setMessages(current => {
+        const next = [...current, resolved];
+        void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next);
+        return next;
+      });
       setStickerPickerOpen(false);
       shouldScrollToLatestRef.current = true;
     } catch (error) {
@@ -997,6 +1002,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function sendSticker(sticker: any) {
     if (!user?.id || !activeConversation || sending) return;
+    if (!navigator.onLine) { setNotice("Connect to the internet to send messages."); return; }
     setSending(true); setUploadingAttachment(true);
     try {
       const { data: blob, error: downloadError } = await supabase.storage.from("lumen-stickers").download(sticker.storage_path);
@@ -1008,7 +1014,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("private", data.id);
-      const [resolved] = await resolveMessageAttachments([data]); setMessages(current => [...current, resolved]); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
+      const [resolved] = await resolveMessageAttachments([data]); setMessages(current => { const next = [...current, resolved]; void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next); return next; }); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send sticker."); }
     finally { setSending(false); setUploadingAttachment(false); }
   }
@@ -1149,7 +1155,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const { error } = await supabase.from("direct_message_hides").insert({ message_id: message.id, user_id: user.id });
       if (error && error.code !== "23505") setNotice(error.message);
     }
-    setMessages(current => current.filter(item => item.id !== message.id));
+    setMessages(current => {
+      const next = current.filter(item => item.id !== message.id);
+      if (user?.id) void writeChatCache("messages:" + user.id + ":" + message.conversation_id, next);
+      return next;
+    });
     setConversations(current => current.map(item => item.conversation.id === message.conversation_id && item.preview?.id === message.id ? { ...item, preview: undefined } : item));
   }
 
@@ -1454,7 +1464,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   async function recordMissedCall(conversationId: string, mediaType: "audio" | "video") {
-    if (!user?.id || !conversationId) return;
+    if (!user?.id || !conversationId || !navigator.onLine) return;
     const body = mediaType === "video" ? "Missed video call" : "Missed audio call";
     const marker = "call:missed:" + mediaType;
     const { data, error } = await supabase.from("direct_messages").insert({
@@ -1472,7 +1482,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (data) void sendChatPushNotification("private", data.id);
     if (data && activeConversationRef.current?.id === conversationId) {
       shouldScrollToLatestRef.current = true;
-      setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as ChatMessage]);
+      setMessages(current => {
+        const next = current.some(item => item.id === data.id) ? current : [...current, data as ChatMessage];
+        void writeChatCache("messages:" + user.id + ":" + conversationId, next);
+        return next;
+      });
     }
   }
 
