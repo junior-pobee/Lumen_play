@@ -586,6 +586,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       return;
     }
     let state = stateRow;
+    let previousReadAt: string | null = null;
     if (!state) {
       const readAt = new Date().toISOString();
       const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id, last_read_at: readAt });
@@ -605,6 +606,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       }
       state = { ...state, hidden_at: null, history_deleted_at: null, last_read_at: readAt };
     } else {
+      previousReadAt = state.last_read_at || null;
       const readAt = new Date().toISOString();
       await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       state = { ...state, last_read_at: readAt, previous_read_at: previousReadAt } as typeof state & { previous_read_at: string | null };
@@ -623,7 +625,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const { data: rows, error: messageError } = await query;
     if (messageError) setNotice(messageError.message);
     const loaded = await resolveMessageAttachments((rows || []).reverse());
-    const previousReadAt = (state as any)?.previous_read_at || null;
     const firstUnread = previousReadAt ? loaded.find(message => message.sender_id !== user.id && new Date(message.created_at).getTime() > new Date(previousReadAt).getTime()) : undefined;
     scrollToUnreadMessageIdRef.current = firstUnread?.id || null;
     shouldScrollToLatestRef.current = true;
