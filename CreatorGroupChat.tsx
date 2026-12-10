@@ -572,12 +572,25 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   }, []);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
-      const unreadId = scrollToUnreadGroupMessageIdRef.current;
-      scrollToUnreadGroupMessageIdRef.current = null;
-      const unreadMessage = unreadId ? document.getElementById("group-chat-message-" + unreadId) : null;
-      (unreadMessage || messageEndRef.current)?.scrollIntoView({ behavior: "smooth", block: unreadMessage ? "center" : "end" });
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        const unreadId = scrollToUnreadGroupMessageIdRef.current;
+        scrollToUnreadGroupMessageIdRef.current = null;
+        const unreadMessage = unreadId ? document.getElementById("group-chat-message-" + unreadId) : null;
+        const container = messageEndRef.current?.closest(".chat-messages") as HTMLElement | null;
+        if (!container) return;
+        if (unreadMessage) {
+          container.scrollTo({ top: Math.max(0, unreadMessage.offsetTop - container.offsetTop - container.clientHeight / 2), behavior: "auto" });
+        } else {
+          container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+        }
+      });
     });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      if (secondFrame) cancelAnimationFrame(secondFrame);
+    };
   }, [messages, selectedGroup?.id]);
 
   useEffect(() => {
