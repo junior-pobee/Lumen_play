@@ -274,6 +274,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [newGroupName, setNewGroupName] = useState("");
   const [groupAdminBusy, setGroupAdminBusy] = useState(false);
   const [adminGroups, setAdminGroups] = useState<Array<{ id: string; name: string; created_at: string; memberCount: number }>>([]);
+  const [adminDeleteTarget, setAdminDeleteTarget] = useState<Creator | null>(null);
+  const [adminDeletePassword, setAdminDeletePassword] = useState("");
+  const [adminDeleteError, setAdminDeleteError] = useState("");
+  const [adminDeleteBusy, setAdminDeleteBusy] = useState(false);
 
   const [phoneLockOpen, setPhoneLockOpen] = useState(false);
   const [phoneLock, setPhoneLock] = useState("");
@@ -864,6 +868,34 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       return { ...group, memberCount: count.count || 0 };
     }));
     setAdminGroups(groups);
+  }
+
+  function requestAdminAccountDeletion(person: Creator) {
+    setAdminDeleteTarget(person);
+    setAdminDeletePassword("");
+    setAdminDeleteError("");
+  }
+
+  async function confirmAdminAccountDeletion(event: FormEvent) {
+    event.preventDefault();
+    if (!adminDeleteTarget || !user?.id || user.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !adminDeletePassword || adminDeleteBusy) return;
+    setAdminDeleteBusy(true);
+    setAdminDeleteError("");
+    try {
+      const { data: verified, error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email, password: adminDeletePassword });
+      if (verifyError || verified.user?.id !== user.id) throw new Error("Administrator password verification failed.");
+      const { error } = await supabase.functions.invoke("admin-delete-account", { body: { target_user_id: adminDeleteTarget.id, admin_password: adminDeletePassword, confirmation: "DELETE" } });
+      if (error) throw error;
+      setGroupAdminCreators(current => current.filter(person => person.id !== adminDeleteTarget.id));
+      setSelectedGroupCreatorIds(current => current.filter(id => id !== adminDeleteTarget.id));
+      setMessage("The account @" + adminDeleteTarget.username + " and its associated Lumen Play cloud data have been permanently deleted.");
+      setAdminDeleteTarget(null);
+      setAdminDeletePassword("");
+    } catch (error) {
+      setAdminDeleteError(error instanceof Error ? error.message : "The account could not be deleted.");
+    } finally {
+      setAdminDeleteBusy(false);
+    }
   }
 
   async function createCreatorGroup(event: FormEvent) {
@@ -1537,12 +1569,13 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           <form className="creator-admin-create-group" onSubmit={createCreatorGroup}>
             <label>Group name<input value={newGroupName} onChange={event => setNewGroupName(event.target.value)} maxLength={80} placeholder="Enter a group name" required /></label>
             <div className="creator-admin-selection-head"><b>Select creators</b><small>{selectedGroupCreatorIds.length} selected</small></div>
-            <div className="creator-admin-creator-list">{groupAdminCreators.map(person => <label key={person.id} className="creator-admin-creator"><input type="checkbox" checked={selectedGroupCreatorIds.includes(person.id)} onChange={event => setSelectedGroupCreatorIds(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))} /><span className="creator-avatar-large">{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0,1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span></label>)}
+            <div className="creator-admin-creator-list">{groupAdminCreators.map(person => <div key={person.id} className="creator-admin-account-row"><label className="creator-admin-creator"><input type="checkbox" checked={selectedGroupCreatorIds.includes(person.id)} onChange={event => setSelectedGroupCreatorIds(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))} /><span className="creator-avatar-large">{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0,1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span></label><button type="button" className="creator-admin-delete-user" onClick={() => requestAdminAccountDeletion(person)}><Trash2 size={14}/> Delete account</button></div>)}
             {!groupAdminCreators.length && <p className="creator-follow-empty">{exploreLoading ? "Loading creators…" : "No creators found. Try another search."}</p>}</div>
             <button type="submit" className="primary-action" disabled={groupAdminBusy || !newGroupName.trim() || !selectedGroupCreatorIds.length}>{groupAdminBusy ? "Creating group…" : "Create group and notify members"}</button>
           </form>
         </>}
       </section>}
+      {adminDeleteTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-delete-account-title"><form className="creator-delete-account-card" onSubmit={confirmAdminAccountDeletion}><div className="creator-delete-account-icon"><ShieldCheck size={23}/></div><span className="eyebrow">ADMINISTRATOR SECURITY CHECK</span><h2 id="admin-delete-account-title">Permanently delete @{adminDeleteTarget.username}?</h2><p>This removes the selected user's Lumen Play account, profile, published posts, saved stickers, follows, notifications, comments, likes, private conversations, group messages, saved places and cloud files. The account's sign-in credential is deleted too.</p><p className="creator-delete-account-impact">The user will be signed out across devices when their access tokens expire or are refreshed. Device-only offline files and browser caches cannot be remotely erased from a device that is offline. Provider backups may remain for the provider's normal backup-retention period. This action cannot be undone.</p><label>Enter your administrator account password<input type="password" autoComplete="current-password" value={adminDeletePassword} onChange={event => setAdminDeletePassword(event.target.value)} placeholder="Administrator password" required /></label>{adminDeleteError && <small className="phone-lock-error">{adminDeleteError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAdminDeleteTarget(null); setAdminDeletePassword(""); setAdminDeleteError(""); }} disabled={adminDeleteBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={adminDeleteBusy || !adminDeletePassword}>{adminDeleteBusy ? "Deleting account…" : "Verify and permanently delete"}</button></div></form></div>, document.body)}
       {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><BadgeCheck size={13} /> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
       {deactivationOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-deactivate-title"><form className="phone-lock-card" onSubmit={confirmAccountDeactivation}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="creator-deactivate-title">Deactivate account?</h2><p>Your account will disappear from Explore and searches. Your videos, messages, followers and profile information will remain saved. You can sign in later and reactivate it.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deactivationPassword} onChange={event => setDeactivationPassword(event.target.value)} placeholder="Enter your password" required /></label>{deactivationError && <small className="phone-lock-error">{deactivationError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeactivationOpen(false)}>Cancel</button><button type="submit" disabled={deactivationBusy}>{deactivationBusy ? "Verifying…" : "Confirm deactivation"}</button></div></form></div>, document.body)}
       {deleteAccountOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-delete-account-title"><form className="creator-delete-account-card" onSubmit={confirmPermanentAccountDeletion}><div className="creator-delete-account-icon"><Trash2 size={23} /></div><span className="eyebrow">PERMANENT ACCOUNT REMOVAL</span><h2 id="creator-delete-account-title">Delete your account forever?</h2><p>This permanently removes your Lumen Play profile, username, posts, stickers, follows, saved places, account files and account credentials. Your username and email can be used again after deletion.</p><p className="creator-delete-account-impact">Private conversations involving your account will be removed for both participants, and groups you created will be deleted. This action cannot be undone. Service backups may remain for the provider's normal backup-retention period.</p><label>Type DELETE to confirm<input value={deleteAccountConfirmation} onChange={event => setDeleteAccountConfirmation(event.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="DELETE" required /></label>{deleteAccountError && <small className="phone-lock-error">{deleteAccountError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeleteAccountOpen(false)} disabled={deleteAccountBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={deleteAccountBusy || deleteAccountConfirmation !== "DELETE"}>{deleteAccountBusy ? "Deleting account…" : "Permanently delete account"}</button></div></form></div>, document.body)}
