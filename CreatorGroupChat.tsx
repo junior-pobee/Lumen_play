@@ -157,6 +157,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const messageEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollToUnreadGroupMessageIdRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const selectedGroupRef = useRef<GroupRow | null>(null);
   selectedGroupRef.current = selectedGroup;
@@ -388,6 +389,8 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   }, []);
 
   const loadMessages = useCallback(async (groupId: string) => {
+    const unreadResult = user?.id ? await supabase.from("creator_group_notifications").select("message_id").eq("recipient_id", user.id).eq("group_id", groupId).eq("notification_type", "group_message").is("read_at", null).not("message_id", "is", null).order("created_at", { ascending: true }).limit(1).maybeSingle() : { data: null };
+    const unreadMessageId = unreadResult.data?.message_id || null;
     const { data, error } = await supabase.from("creator_group_messages").select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("group_id", groupId).order("created_at", { ascending: true }).limit(150);
     if (error) {
       setNotice(error.message);
@@ -409,6 +412,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       return { ...row, sender: byId.get(row.sender_id), attachment_url: signed } as GroupMessage;
     });
     setMessages(resolved);
+    scrollToUnreadGroupMessageIdRef.current = unreadMessageId && resolved.some(message => message.id === unreadMessageId) ? unreadMessageId : null;
     const messageIds = resolved.map(row => row.id);
     if (messageIds.length) {
       const reactionResult = await supabase.from("creator_group_reactions").select("id,message_id,group_id,user_id,emoji").in("message_id", messageIds);
@@ -568,7 +572,12 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   }, []);
 
   useEffect(() => {
-    messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    requestAnimationFrame(() => {
+      const unreadId = scrollToUnreadGroupMessageIdRef.current;
+      scrollToUnreadGroupMessageIdRef.current = null;
+      const unreadMessage = unreadId ? document.getElementById("group-chat-message-" + unreadId) : null;
+      (unreadMessage || messageEndRef.current)?.scrollIntoView({ behavior: "smooth", block: unreadMessage ? "center" : "end" });
+    });
   }, [messages.length]);
 
   useEffect(() => {
