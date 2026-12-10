@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowLeft, BadgeCheck, Bell, Camera, CameraOff, Check, CheckCheck, Copy, Eraser, FileText, ImagePlus, MessageCircle, Mic, MicOff, Paperclip, Phone, PhoneOff, Plus, Search, Send, ShieldCheck, SmilePlus, Square, Trash2, Users, Video, X } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import ChatPushSetup from "./ChatPushSetup";
+import { sendChatPushNotification } from "./chatPushNotifications";
 
 type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
 type GroupMember = { id: string; group_id: string; user_id: string; added_by: string; is_active: boolean; profile?: GroupProfile };
@@ -732,6 +734,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         if (error) throw error;
         if (data) inserted.push(data);
       }
+      if (inserted[0]?.id) void sendChatPushNotification("group", inserted[0].id);
       const sender = profile || { id: user.id, username: "", display_name: "You" };
       const resolved = await Promise.all(inserted.map(async item => {
         const signed = item.attachment_path ? await supabase.storage.from("chat-attachments").createSignedUrl(item.attachment_path, 3600) : { data: null };
@@ -1055,7 +1058,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     <section className={"chat-platform chat-group-platform" + (selectedGroup ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / CREATOR GROUPS</div><h1>Group <span>conversations.</span></h1><p>Creator communities, connected in real time.</p></div>
-        <div className="chat-heading-actions"><button type="button" className="chat-notification-button" onClick={() => { setUnreadCount(0); setNotification(""); }} aria-label="Dismiss group notifications"><Bell size={17} />{unreadCount > 0 && <small>{unreadCount}</small>}</button><button type="button" className="outline-action" onClick={onClose}><ArrowLeft size={15} /> Private chats</button></div>
+        <div className="chat-heading-actions"><ChatPushSetup /><button type="button" className="chat-notification-button" onClick={() => { setUnreadCount(0); setNotification(""); }} aria-label="Dismiss group notifications"><Bell size={17} />{unreadCount > 0 && <small>{unreadCount}</small>}</button><button type="button" className="outline-action" onClick={onClose}><ArrowLeft size={15} /> Private chats</button></div>
       </div>
       {notification && <div className="creator-message"><span><BadgeCheck size={14} /> {notification}</span><button onClick={() => setNotification("")}><X size={14} /></button></div>}
       {notice && <div className="creator-message"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
