@@ -1474,3 +1474,47 @@ body{font-size:16px}
 .chat-selected-attachments .chat-selected-attachment{flex-basis:calc(33.333% - 5px);max-width:calc(33.333% - 3px);padding:6px 6px;font-size:9px}
 .chat-panel-active .chat-selected-attachments{margin-left:9px;margin-right:9px}
 }
+
+
+.chat-media-bundle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  width: min(100%, 320px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+}
+.chat-media-bundle-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: rgba(120, 120, 120, .18);
+}
+.chat-media-bundle-item img,
+.chat-media-bundle-item video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-media-bundle-item > span {
+  padding: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-media-bundle-item strong {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(0, 0, 0, .58);
+  font-size: 22px;
+}
