@@ -900,6 +900,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       if (uploadError) throw uploadError;
       const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) throw error;
+      void sendChatPushNotification("group", data.id);
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
       setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
       setStickersOpen(false);
