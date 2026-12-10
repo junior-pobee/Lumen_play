@@ -107,8 +107,64 @@ function groupTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
+type GroupCacheRecord = { key: string; value: any; saved_at: number };
+
+function openGroupChatCache(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("Offline group chat storage is unavailable."));
+      return;
+    }
+    const request = indexedDB.open("lumen-play-chat-cache-v1", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("records")) request.result.createObjectStore("records", { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Offline group chat storage could not be opened."));
+  });
+}
+
+async function readGroupChatCache<T>(key: string): Promise<T | null> {
+  try {
+    const db = await openGroupChatCache();
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction("records", "readonly").objectStore("records").get(key);
+      request.onsuccess = () => {
+        db.close();
+        resolve((request.result as GroupCacheRecord | undefined)?.value ?? null);
+      };
+      request.onerror = () => {
+        db.close();
+        reject(request.error);
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function writeGroupChatCache(key: string, value: any): Promise<void> {
+  try {
+    const db = await openGroupChatCache();
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction("records", "readwrite").objectStore("records").put({ key, value, saved_at: Date.now() } satisfies GroupCacheRecord);
+      request.onsuccess = () => {
+        db.close();
+        resolve();
+      };
+      request.onerror = () => {
+        db.close();
+        reject(request.error);
+      };
+    });
+  } catch {
+    return;
+  }
+}
+
 export default function CreatorGroupChat({ active = true, onClose, targetGroupId, onOpenProfile, onOpenPrivateChat }: { active?: boolean; onClose: () => void; targetGroupId?: string | null; onOpenProfile?: (profile: GroupProfile) => void; onOpenPrivateChat?: (profile: GroupProfile) => void }) {
   const [user, setUser] = useState<any>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<GroupProfile | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<GroupRow | null>(null);
@@ -387,14 +443,33 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       setLoading(false);
       return;
     }
+    const cacheKey = "groups:" + user.id;
+    if (!navigator.onLine) {
+      const cached = await readGroupChatCache<GroupRow[]>(cacheKey);
+      const next = cached || [];
+      setGroups(next);
+      setSelectedGroup(current => {
+        const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
+        return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
+      });
+      setLoading(false);
+      setNotice(cached ? "Offline mode: showing groups and messages saved on this device. Sending requires internet." : "No saved group chats are available offline yet.");
+      return;
+    }
     const { data, error } = await supabase.from("creator_group_members").select("group_id,creator_groups(id,name,admin_id,created_at,disabled_at)").eq("user_id", user.id).eq("is_active", true);
     if (error) {
-      setNotice(error.message);
+      const cached = await readGroupChatCache<GroupRow[]>(cacheKey);
+      if (cached) {
+        setGroups(cached);
+        setSelectedGroup(current => current || cached[0] || null);
+        setNotice("Could not reach the server. Showing groups saved on this device.");
+      } else setNotice(error.message);
       setLoading(false);
       return;
     }
     const next = (data || []).map((row: any) => Array.isArray(row.creator_groups) ? row.creator_groups[0] : row.creator_groups).filter((group: any) => group && !group.disabled_at) as GroupRow[];
     setGroups(next);
+    void writeGroupChatCache(cacheKey, next);
     setSelectedGroup(current => {
       const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
       return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
@@ -416,9 +491,25 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   }, []);
 
   const loadMessages = useCallback(async (groupId: string) => {
+    const cacheKey = "group-messages:" + user?.id + ":" + groupId;
+    if (!navigator.onLine) {
+      const cached = await readGroupChatCache<GroupMessage[]>(cacheKey);
+      if (cached) {
+        setMessages(cached.map(message => ({ ...message, attachment_url: "" })));
+        setNotice("Offline mode: showing group messages saved on this device. Sending requires internet.");
+      } else {
+        setMessages([]);
+        setNotice("No saved messages are available for this group offline yet.");
+      }
+      return;
+    }
     const { data, error } = await supabase.from("creator_group_messages").select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("group_id", groupId).order("created_at", { ascending: true }).limit(150);
     if (error) {
-      setNotice(error.message);
+      const cached = await readGroupChatCache<GroupMessage[]>(cacheKey);
+      if (cached) {
+        setMessages(cached.map(message => ({ ...message, attachment_url: "" })));
+        setNotice("Could not refresh this group. Showing messages saved on this device.");
+      } else setNotice(error.message);
       return;
     }
     const rows = data || [];
@@ -437,6 +528,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       return { ...row, sender: byId.get(row.sender_id), attachment_url: signed } as GroupMessage;
     });
     setMessages(resolved);
+    void writeGroupChatCache(cacheKey, resolved.map(message => ({ ...message, attachment_url: "" })));
     const messageIds = resolved.map(row => row.id);
     if (messageIds.length) {
       const reactionResult = await supabase.from("creator_group_reactions").select("id,message_id,group_id,user_id,emoji").in("message_id", messageIds);
@@ -462,19 +554,37 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   }, [user?.id, refreshGroupUnread]);
 
   const loadProfileAndSession = useCallback(async () => {
-    const { data } = await supabase.auth.getSession();
-    const current = data.session?.user || null;
-    setUser(current);
-    if (current?.id) {
-      const result = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", current.id).maybeSingle();
-      setProfile(result.data || null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const current = data.session?.user || null;
+      setUser(current);
+      setAuthReady(true);
+      if (current?.id) {
+        if (!navigator.onLine) {
+          const cachedProfile = await readGroupChatCache<GroupProfile>("profile:" + current.id);
+          if (cachedProfile) setProfile(cachedProfile);
+          return;
+        }
+        const result = await supabase.from("profiles").select("id,username,display_name,avatar_path").eq("id", current.id).maybeSingle();
+        if (result.data) {
+          setProfile(result.data);
+          void writeGroupChatCache("profile:" + current.id, result.data);
+        } else {
+          const cachedProfile = await readGroupChatCache<GroupProfile>("profile:" + current.id);
+          if (cachedProfile) setProfile(cachedProfile);
+        }
+      }
+    } catch {
+      setAuthReady(true);
     }
   }, []);
 
   useEffect(() => {
     void loadProfileAndSession();
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) setUser(session.user);
+      else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") setUser(null);
+      if (event === "INITIAL_SESSION") setAuthReady(true);
     });
     return () => data.subscription.unsubscribe();
   }, [loadProfileAndSession]);
@@ -714,6 +824,10 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     event.preventDefault();
     const selected = files.length ? files : file ? [file] : [];
     if (!selectedGroup || !user?.id || sending || (!draft.trim() && !selected.length)) return;
+    if (!navigator.onLine) {
+      setNotice("Connect to the internet to send group messages.");
+      return;
+    }
     setSending(true);
     const batchId = selected.length > 1 ? crypto.randomUUID() : null;
     const uploadedPaths: string[] = [];
@@ -1055,6 +1169,8 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
     setReactionMenuMessageId(null);
     setEmojiPickerMessageId(null);
   }
+
+  if (!authReady) return <section className="chat-platform chat-group-platform"><div className="chat-auth-card"><span>Restoring your account…</span></div></section>;
 
   return (
     <section className={"chat-platform chat-group-platform" + (selectedGroup ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
