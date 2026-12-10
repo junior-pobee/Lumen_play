@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
+import { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck } from "lucide-react";
 
 const bucket = "creator-videos";
@@ -781,6 +782,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function signOut() {
+    await removeCurrentDevicePushSubscription();
     if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
     setMessage("You have signed out.");
