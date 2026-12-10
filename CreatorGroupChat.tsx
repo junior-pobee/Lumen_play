@@ -6,7 +6,7 @@ import { supabase } from "./supabaseClient";
 type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
 type GroupMember = { id: string; group_id: string; user_id: string; added_by: string; is_active: boolean; profile?: GroupProfile };
 type GroupProfile = { id: string; username: string; display_name: string; avatar_path?: string | null };
-type GroupMessage = { id: string; group_id: string; sender_id: string; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size?: number | null; attachment_url?: string; sender?: GroupProfile; reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null };
+type GroupMessage = { id: string; group_id: string; sender_id: string; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size?: number | null; attachment_batch_id?: string | null; attachment_url?: string; sender?: GroupProfile; reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null };
 type GroupReaction = { id: string; message_id: string; group_id: string; user_id: string; emoji: string };
 type GroupSticker = { id: string; storage_path: string; sticker_name: string; mime_type: string; caption?: string | null; url?: string };
 type BuiltInSticker = { id: string; name: string; category: string; color: string; face: string; words: string; motion: string };
@@ -95,6 +95,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   const [replyTo, setReplyTo] = useState<NonNullable<GroupMessage["reply_to"]> | null>(null);
   const replyTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -685,35 +686,46 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
-    if (!selectedGroup || !user?.id || sending || (!draft.trim() && !file)) return;
+    const selected = files.length ? files : file ? [file] : [];
+    if (!selectedGroup || !user?.id || sending || (!draft.trim() && !selected.length)) return;
     setSending(true);
-    let attachment: Record<string, any> = {};
-    if (file) {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "attachment";
-      const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
-      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type || "application/octet-stream" });
-      if (uploadError) {
-        setNotice(uploadError.message);
-        setSending(false);
-        return;
+    const batchId = selected.length > 1 ? crypto.randomUUID() : null;
+    const uploadedPaths: string[] = [];
+    const inserted: any[] = [];
+    try {
+      for (let index = 0; index < Math.max(1, selected.length); index++) {
+        const currentFile = selected[index];
+        let attachment: Record<string, any> = {};
+        if (currentFile) {
+          const safeName = currentFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "attachment";
+          const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
+          const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, currentFile, { cacheControl: "3600", upsert: false, contentType: currentFile.type || "application/octet-stream" });
+          if (uploadError) throw uploadError;
+          uploadedPaths.push(path);
+          attachment = { attachment_path: path, attachment_name: currentFile.name, attachment_mime_type: currentFile.type || "application/octet-stream", attachment_size: currentFile.size, attachment_batch_id: batchId };
+        }
+        const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: index === 0 ? draft.trim() : "", reply_to: index === 0 ? replyTo : null, ...attachment }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,attachment_batch_id,reply_to").single();
+        if (error) throw error;
+        if (data) inserted.push(data);
       }
-      attachment = { attachment_path: path, attachment_name: file.name, attachment_mime_type: file.type || "application/octet-stream", attachment_size: file.size };
-    }
-    const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: draft.trim(), reply_to: replyTo, ...attachment }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
-    if (error) {
-      if (attachment.attachment_path) await supabase.storage.from("chat-attachments").remove([attachment.attachment_path]);
-      setNotice(error.message);
-    } else if (data) {
       const sender = profile || { id: user.id, username: "", display_name: "You" };
-      const signed = data.attachment_path ? await supabase.storage.from("chat-attachments").createSignedUrl(data.attachment_path, 3600) : { data: null };
-      setMessages(current => [...current, { ...data, sender, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
+      const resolved = await Promise.all(inserted.map(async item => {
+        const signed = item.attachment_path ? await supabase.storage.from("chat-attachments").createSignedUrl(item.attachment_path, 3600) : { data: null };
+        return { ...item, sender, attachment_url: signed.data?.signedUrl || "" } as GroupMessage;
+      }));
+      setMessages(current => [...current, ...resolved]);
       setDraft("");
       setReplyTo(null);
       setFile(null);
+      setFiles([]);
       setEmojiOpen(false);
       setStickersOpen(false);
+    } catch (error) {
+      if (uploadedPaths.length) await supabase.storage.from("chat-attachments").remove(uploadedPaths);
+      setNotice(error instanceof Error ? error.message : "Could not send the selected media.");
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   }
 
   async function saveGroupStickerFile(file: File, caption: string, name: string, captionOptions = { size: 5.5, x: 50, y: 82, ratio: "square", zoom: 1, outputSize: 100, shape: "rounded", color: "#ffffff", font: "system-ui" }) {
@@ -1066,9 +1078,9 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
             </div>
             <form className="chat-composer chat-group-composer" onSubmit={sendMessage}>
               {replyTo && <div className="chat-reply-composer"><div><b>Replying to {replyTo.sender_name}</b><span>{replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
-              {file && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {file.name}</span><button type="button" onClick={() => setFile(null)}><X size={13} /></button></div>}
+              {(files.length ? files : file ? [file] : []).map((item, index) => <div className="chat-selected-attachment" key={index}><span><Paperclip size={13} /> {item.name}</span><button type="button" onClick={() => { const next = (files.length ? files : file ? [file] : []).filter((_, itemIndex) => itemIndex !== index); setFiles(next); setFile(next[0] || null); }}><X size={13} /></button></div>)}
               <button type="button" className="chat-sticker-button" onClick={() => { setStickersOpen(value => !value); setEmojiOpen(false); }} title="Stickers" aria-label="Open stickers"><SmilePlus size={18} /></button>
-              <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input ref={fileInputRef} type="file" onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+              <label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input ref={fileInputRef} type="file" multiple accept="image/*,video/*" onChange={event => { const picked = Array.from(event.target.files || []); setFiles(picked); setFile(picked[0] || null); event.currentTarget.value = ""; }} /></label>
               <textarea value={draft} onChange={event => setDraft(event.target.value)} rows={1} maxLength={4000} placeholder={recording ? "Recording voice message..." : "Write a message..."} disabled={recording} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
               <button type="button" className={"chat-record-button" + (recording ? " recording" : "")} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} title={recording ? "Stop voice recording" : "Record voice note"} disabled={sending || (!!file && !recording)}>{recording ? <Square size={15} /> : <Mic size={17} />}</button>
               <button type="submit" disabled={sending || recording || (!draft.trim() && !file)} aria-label="Send message">{sending ? <Check size={16} /> : <Send size={16} />}</button>
