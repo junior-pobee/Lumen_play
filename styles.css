@@ -1555,3 +1555,31 @@ body{font-size:16px}
 .chat-notification-button:not(.chat-push-button){width:36px;min-width:36px;height:36px}
 .chat-push-notice{right:auto;left:0}
 }
+
+
+.chat-group-platform .chat-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;min-width:0;max-width:100%}
+.chat-group-platform .chat-heading>div:first-child{flex:1 1 220px;min-width:0;max-width:100%}
+.chat-group-platform .chat-heading h1,.chat-group-platform .chat-heading p{max-width:100%;overflow-wrap:anywhere}
+.chat-group-platform .chat-heading-actions{flex:0 1 auto;width:auto;min-width:0;max-width:100%;justify-content:flex-end}
+.chat-group-platform .chat-heading-actions .chat-push-setup{flex:0 1 auto;min-width:0;max-width:100%}
+.chat-group-platform .chat-heading-actions .outline-action{max-width:100%;white-space:normal}
+.chat-group-platform .chat-thread-header{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;overflow:hidden}
+.chat-group-platform .chat-thread-person{display:flex;align-items:center;flex:1 1 120px;min-width:0;max-width:100%}
+.chat-group-platform .chat-thread-person>span:last-child{display:block;flex:1 1 auto;min-width:0;max-width:100%}
+.chat-group-platform .chat-thread-person b,.chat-group-platform .chat-thread-person small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-group-platform .chat-thread-actions{display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.chat-group-platform .chat-thread-actions button{flex:0 0 32px;min-width:32px}
+@media(max-width:650px){
+.chat-group-platform .chat-heading{gap:10px}
+.chat-group-platform .chat-heading>div:first-child{flex:1 1 100%}
+.chat-group-platform .chat-heading-actions{width:100%;flex:1 1 100%;justify-content:flex-start}
+.chat-group-platform .chat-thread-header{align-items:flex-start;flex-wrap:wrap;gap:8px}
+.chat-group-platform .chat-thread-person{flex:1 1 100%}
+.chat-group-platform .chat-thread-actions{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}
+.chat-group-platform.chat-platform-fullscreen .chat-thread-actions{flex-wrap:wrap!important}
+}
+@media(max-width:380px){
+.chat-group-platform .chat-heading-actions{gap:6px}
+.chat-group-platform .chat-heading-actions .outline-action{font-size:9px;padding:8px 9px}
+.chat-group-platform .chat-thread-actions{gap:3px}
+}
