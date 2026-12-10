@@ -333,6 +333,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const partnerRef = useRef<ChatUser | null>(null);
   const latestMessageRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToLatestRef = useRef(false);
+  const scrollToUnreadMessageIdRef = useRef<string | null>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef("");
   const callAnsweredRef = useRef(false);
@@ -606,7 +607,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     } else {
       const readAt = new Date().toISOString();
       await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
-      state = { ...state, last_read_at: readAt };
+      state = { ...state, last_read_at: readAt, previous_read_at: previousReadAt } as typeof state & { previous_read_at: string | null };
     }
     const cacheKey = "messages:" + user.id + ":" + conversationId;
     const cachedMessages = await readChatCache<ChatMessage[]>(cacheKey);
@@ -622,6 +623,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const { data: rows, error: messageError } = await query;
     if (messageError) setNotice(messageError.message);
     const loaded = await resolveMessageAttachments((rows || []).reverse());
+    const previousReadAt = (state as any)?.previous_read_at || null;
+    const firstUnread = previousReadAt ? loaded.find(message => message.sender_id !== user.id && new Date(message.created_at).getTime() > new Date(previousReadAt).getTime()) : undefined;
+    scrollToUnreadMessageIdRef.current = firstUnread?.id || null;
     shouldScrollToLatestRef.current = true;
     setActiveConversation(conversation);
     setActivePartner(partner);
@@ -1606,7 +1610,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!shouldScrollToLatestRef.current) return;
     shouldScrollToLatestRef.current = false;
-    requestAnimationFrame(() => latestMessageRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
+    requestAnimationFrame(() => {
+      const unreadId = scrollToUnreadMessageIdRef.current;
+      scrollToUnreadMessageIdRef.current = null;
+      const unreadMessage = unreadId ? document.getElementById("chat-message-" + unreadId) : null;
+      (unreadMessage || latestMessageRef.current)?.scrollIntoView({ behavior: "smooth", block: unreadMessage ? "center" : "end" });
+    });
   }, [messages]);
 
   useEffect(() => {
