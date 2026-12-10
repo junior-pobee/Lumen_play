@@ -900,7 +900,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + ".svg";
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/svg+xml" });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       const [resolved] = await resolveMessageAttachments([data]);
       setMessages(current => [...current, resolved]);
@@ -924,7 +924,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "." + ext;
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "3600", upsert: false, contentType: sticker.mime_type });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       const [resolved] = await resolveMessageAttachments([data]); setMessages(current => [...current, resolved]); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send sticker."); }
@@ -1022,7 +1022,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       body,
       reply_to: replyTo,
       ...(attachment || {})
-    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
     if (error) {
       if (attachment) await supabase.storage.from("chat-attachments").remove([attachment.attachment_path]);
       setNotice(error.message);
@@ -1365,7 +1365,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       attachment_name: marker,
       attachment_mime_type: "application/x-lumen-call-event",
       attachment_size: 0
-    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
     if (error) {
       setNotice("Could not save the missed call in chat: " + error.message);
       return;
