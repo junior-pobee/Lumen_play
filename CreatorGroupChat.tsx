@@ -676,12 +676,20 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
           row.attachment_path ? supabase.storage.from("chat-attachments").createSignedUrl(row.attachment_path, 3600) : Promise.resolve({ data: null })
         ]);
         const incoming = { ...row, sender: senderResult.data || undefined, attachment_url: signedResult.data?.signedUrl || "" } as GroupMessage;
-        setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+        setMessages(current => {
+          const next = current.some(item => item.id === incoming.id) ? current : [...current, incoming];
+          void writeGroupChatCache("group-messages:" + user?.id + ":" + incoming.group_id, next.map(message => ({ ...message, attachment_url: "" })));
+          return next;
+        });
         if (selectedGroupRef.current?.id === incoming.group_id && document.visibilityState === "visible") void markGroupRead(incoming.group_id);
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "creator_group_messages", filter: "group_id=eq." + selectedGroup.id }, payload => {
         const row = payload.old as any;
-        setMessages(current => current.filter(item => item.id !== row.id));
+        setMessages(current => {
+          const next = current.filter(item => item.id !== row.id);
+          void writeGroupChatCache("group-messages:" + user?.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+          return next;
+        });
         setReactions(current => current.filter(item => item.message_id !== row.id));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMembers(selectedGroup.id); void loadGroups(); })
@@ -854,7 +862,11 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         const signed = item.attachment_path ? await supabase.storage.from("chat-attachments").createSignedUrl(item.attachment_path, 3600) : { data: null };
         return { ...item, sender, attachment_url: signed.data?.signedUrl || "" } as GroupMessage;
       }));
-      setMessages(current => [...current, ...resolved]);
+      setMessages(current => {
+        const next = [...current, ...resolved];
+        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        return next;
+      });
       setDraft("");
       setReplyTo(null);
       setFile(null);
@@ -1004,6 +1016,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
 
   async function sendSticker(sticker: GroupSticker) {
     if (!selectedGroup || !user?.id || sending) return;
+    if (!navigator.onLine) { setNotice("Connect to the internet to send group messages."); return; }
     setSending(true);
     try {
       const { data: blob, error: downloadError } = await supabase.storage.from("lumen-stickers").download(sticker.storage_path);
@@ -1016,7 +1029,11 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       if (error) throw error;
       void sendChatPushNotification("group", data.id);
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
-      setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
+      setMessages(current => {
+        const next = [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage];
+        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        return next;
+      });
       setStickersOpen(false);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Sticker could not be sent.");
@@ -1026,6 +1043,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
 
   async function sendBuiltInSticker(sticker: BuiltInSticker) {
     if (!selectedGroup || !user?.id || sending) return;
+    if (!navigator.onLine) { setNotice("Connect to the internet to send group messages."); return; }
     setSending(true);
     try {
       const blob = await builtInStickerPng(sticker);
@@ -1036,7 +1054,11 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("group", data.id);
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
-      setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
+      setMessages(current => {
+        const next = [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage];
+        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        return next;
+      });
       setStickersOpen(false);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not send built-in sticker.");
@@ -1104,7 +1126,11 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const { error } = await supabase.from("creator_group_message_hides").insert({ message_id: message.id, user_id: user.id });
       if (error && error.code !== "23505") { setNotice(error.message); return; }
     }
-    setMessages(current => current.filter(item => item.id !== message.id));
+    setMessages(current => {
+      const next = current.filter(item => item.id !== message.id);
+      if (user?.id && selectedGroup?.id) void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(item => ({ ...item, attachment_url: "" })));
+      return next;
+    });
     setReactions(current => current.filter(item => item.message_id !== message.id));
     setReactionMenuMessageId(null);
     setEmojiPickerMessageId(null);
