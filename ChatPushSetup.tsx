@@ -32,11 +32,23 @@ export default function ChatPushSetup() {
     return () => { alive = false; };
   }, []);
 
-  async function enableNotifications() {
+  async function toggleNotifications() {
     if (busy) return;
     setBusy(true);
     setNotice("");
     try {
+      if (enabled) {
+        const registration = await navigator.serviceWorker.getRegistration("/Lumen_play/");
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          const { error } = await supabase.rpc("remove_lumen_play_push_subscription", { subscription_endpoint: subscription.endpoint });
+          if (error) throw error;
+          await subscription.unsubscribe();
+        }
+        setEnabled(false);
+        setNotice("Phone notifications are turned off on this device.");
+        return;
+      }
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         throw new Error("This browser does not support phone notifications. Install Lumen Play as an app and try again.");
       }
@@ -73,9 +85,9 @@ export default function ChatPushSetup() {
 
   return (
     <div className="chat-push-setup">
-      <button type="button" className={"chat-notification-button chat-push-button" + (enabled ? " is-enabled" : "")} onClick={() => void enableNotifications()} disabled={busy || enabled} title={enabled ? "Phone notifications enabled" : "Enable phone notifications"}>
+      <button type="button" className={"chat-notification-button chat-push-button" + (enabled ? " is-enabled" : "")} onClick={() => void toggleNotifications()} disabled={busy} title={enabled ? "Turn off phone notifications" : "Enable phone notifications"}>
         {enabled ? <BellRing size={16} /> : <Bell size={16} />}
-        <span>{busy ? "Enabling…" : enabled ? "Phone alerts on" : "Enable phone alerts"}</span>
+        <span>{busy ? (enabled ? "Turning off…" : "Enabling…") : enabled ? "Phone alerts on" : "Enable phone alerts"}</span>
       </button>
       {notice && <span className="chat-push-notice" role="status">{notice}</span>}
     </div>
