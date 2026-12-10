@@ -449,13 +449,26 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     }
     let alive = true;
     const refreshGroupState = async () => {
+      if (!navigator.onLine) {
+        const cachedGroups = await readChatCache<any[]>("groups:" + user.id);
+        if (!alive) return;
+        setGroupChatCount(cachedGroups?.length || 0);
+        setGroupUnreadCount(0);
+        return;
+      }
       const [members, unread] = await Promise.all([
         supabase.from("creator_group_members").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_active", true),
         supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type", { count: "exact" }).eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(1)
       ]);
       if (!alive) return;
-      setGroupChatCount(members.count || 0);
-      setGroupUnreadCount(unread.count || 0);
+      if (members.error) {
+        const cachedGroups = await readChatCache<any[]>("groups:" + user.id);
+        if (!alive) return;
+        setGroupChatCount(cachedGroups?.length || 0);
+      } else {
+        setGroupChatCount(members.count || 0);
+      }
+      setGroupUnreadCount(unread.error ? 0 : unread.count || 0);
       if (!showGroupChats && unread.data?.length) {
         const latest = unread.data[0] as any;
         const [actor, group] = await Promise.all([
