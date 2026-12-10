@@ -21,6 +21,44 @@ self.addEventListener("activate", event => {
   );
 });
 
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : "You have a new message." };
+  }
+  const title = typeof payload.title === "string" ? payload.title : "Lumen Play";
+  const options = {
+    body: typeof payload.body === "string" ? payload.body : "You have a new message.",
+    icon: APP_ROOT + "icons/grand-lumen-icon.svg",
+    badge: APP_ROOT + "icons/grand-lumen-icon.svg",
+    tag: typeof payload.tag === "string" ? payload.tag : "lumen-play-message",
+    data: { url: typeof payload.url === "string" && payload.url.startsWith(APP_ROOT) ? payload.url : APP_ROOT },
+    renotify: false
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = event.notification.data && typeof event.notification.data.url === "string" && event.notification.data.url.startsWith(APP_ROOT)
+    ? event.notification.data.url
+    : APP_ROOT;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin + APP_ROOT) && "focus" in client) {
+          if ("navigate" in client) void client.navigate(target);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
