@@ -1135,7 +1135,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (!activeConversation || !messages.length || !user?.id) return;
     const before = messages[0].created_at;
     const state = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", activeConversation.id).eq("user_id", user.id).maybeSingle();
-    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
+    let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
     if (state.data?.cleared_at) query = query.gt("created_at", state.data.cleared_at);
     const { data } = await query;
     const older = await resolveMessageAttachments((data || []).reverse());
