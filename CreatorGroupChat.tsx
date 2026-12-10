@@ -578,7 +578,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const unreadMessage = unreadId ? document.getElementById("group-chat-message-" + unreadId) : null;
       (unreadMessage || messageEndRef.current)?.scrollIntoView({ behavior: "smooth", block: unreadMessage ? "center" : "end" });
     });
-  }, [messages.length]);
+  }, [messages, selectedGroup?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
