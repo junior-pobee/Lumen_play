@@ -33,6 +33,7 @@ type ChatMessage = {
   attachment_name?: string | null;
   attachment_mime_type?: string | null;
   attachment_size?: number | null;
+  attachment_batch_id?: string | null;
   attachment_url?: string | null;
   reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null;
 };
@@ -276,6 +277,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [replyTo, setReplyTo] = useState<NonNullable<ChatMessage["reply_to"]> | null>(null);
   const replyTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
   const [stickerLibrary, setStickerLibrary] = useState<any[]>([]);
   const [stickerSearch, setStickerSearch] = useState("");
@@ -999,48 +1001,56 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if ((!body && !selectedFile) || !user?.id || !activeConversation || sending) return;
+    const files = selectedFiles.length ? selectedFiles : selectedFile ? [selectedFile] : [];
+    if ((!body && !files.length) || !user?.id || !activeConversation || sending) return;
     setSending(true);
-    setUploadingAttachment(!!selectedFile);
+    setUploadingAttachment(files.length > 0);
     setNotice("");
-    let attachment: { attachment_path: string; attachment_name: string; attachment_mime_type: string; attachment_size: number } | null = null;
-    if (selectedFile) {
-      const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-180) || "attachment";
-      const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
-      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, selectedFile, { cacheControl: "3600", upsert: false, contentType: selectedFile.type || "application/octet-stream" });
-      if (uploadError) {
-        setNotice(uploadError.message);
-        setSending(false);
-        setUploadingAttachment(false);
-        return;
+    const batchId = files.length > 1 ? crypto.randomUUID() : null;
+    const uploadedPaths: string[] = [];
+    const inserted: any[] = [];
+    try {
+      for (let index = 0; index < Math.max(1, files.length); index++) {
+        const currentFile = files[index];
+        let attachment: Record<string, any> = {};
+        if (currentFile) {
+          const safeName = currentFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-180) || "attachment";
+          const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
+          const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, currentFile, { cacheControl: "3600", upsert: false, contentType: currentFile.type || "application/octet-stream" });
+          if (uploadError) throw uploadError;
+          uploadedPaths.push(path);
+          attachment = { attachment_path: path, attachment_name: currentFile.name, attachment_mime_type: currentFile.type || "application/octet-stream", attachment_size: currentFile.size, attachment_batch_id: batchId };
+        }
+        const { data, error } = await supabase.from("direct_messages").insert({
+          conversation_id: activeConversation.id,
+          sender_id: user.id,
+          body: index === 0 ? body : "",
+          reply_to: index === 0 ? replyTo : null,
+          ...attachment
+        }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,attachment_batch_id,reply_to").single();
+        if (error) throw error;
+        if (data) inserted.push(data);
       }
-      attachment = { attachment_path: path, attachment_name: selectedFile.name, attachment_mime_type: selectedFile.type || "application/octet-stream", attachment_size: selectedFile.size };
-    }
-    const { data, error } = await supabase.from("direct_messages").insert({
-      conversation_id: activeConversation.id,
-      sender_id: user.id,
-      body,
-      reply_to: replyTo,
-      ...(attachment || {})
-    }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
-    if (error) {
-      if (attachment) await supabase.storage.from("chat-attachments").remove([attachment.attachment_path]);
-      setNotice(error.message);
-    } else if (data) {
-      const [resolved] = await resolveMessageAttachments([data]);
+      const resolved = await resolveMessageAttachments(inserted);
       shouldScrollToLatestRef.current = true;
       setMessages(current => {
-        const next = current.some(item => item.id === resolved.id) ? current : [...current, resolved];
-        if (user?.id && activeConversationRef.current?.id === resolved.conversation_id) void writeChatCache("messages:" + user.id + ":" + resolved.conversation_id, next);
+        const next = [...current, ...resolved.filter(item => !current.some(existing => existing.id === item.id))];
+        if (user?.id && activeConversationRef.current?.id === activeConversation.id) void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next);
         return next;
       });
-      setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: resolved } : item));
+      const last = resolved[resolved.length - 1];
+      setConversations(current => current.map(item => item.conversation.id === activeConversation.id ? { ...item, preview: last } : item));
       setDraft("");
       setReplyTo(null);
       setSelectedFile(null);
+      setSelectedFiles([]);
+    } catch (error) {
+      if (uploadedPaths.length) await supabase.storage.from("chat-attachments").remove(uploadedPaths);
+      setNotice(error instanceof Error ? error.message : "Could not send the selected media.");
+    } finally {
+      setSending(false);
+      setUploadingAttachment(false);
     }
-    setSending(false);
-    setUploadingAttachment(false);
   }
 
   async function deleteMessage(message: ChatMessage, forEveryone: boolean) {
@@ -1722,8 +1732,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
                 {replyTo && <div className="chat-reply-composer"><div><b>Replying to {replyTo.sender_name}</b><span>{replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
-                <button type="button" className="chat-sticker-button" title="Stickers" aria-label="Open stickers" onClick={() => { const next = !stickerPickerOpen; setStickerPickerOpen(next); if (next) void loadStickerLibrary(); }}><SmilePlus size={18} /></button><label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { setSelectedFile(event.target.files?.[0] || null); event.currentTarget.value = ""; }} /></label>
-                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile) void sendMessage(event as any); } }} />
+                <button type="button" className="chat-sticker-button" title="Stickers" aria-label="Open stickers" onClick={() => { const next = !stickerPickerOpen; setStickerPickerOpen(next); if (next) void loadStickerLibrary(); }}><SmilePlus size={18} /></button><label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { const picked = Array.from(event.target.files || []); setSelectedFiles(picked); setSelectedFile(picked[0] || null); event.currentTarget.value = ""; }} /></label>
+                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile || selectedFiles.length) void sendMessage(event as any); } }} />
                 <button type="button" className={"chat-record-button" + (isRecordingAudio ? " recording" : "")} onClick={isRecordingAudio ? stopAudioRecording : startAudioRecording} disabled={sending || (!isRecordingAudio && !!selectedFile)} aria-label={isRecordingAudio ? "Stop recording" : "Record voice message"} title={isRecordingAudio ? "Stop recording" : "Record voice message"}>{isRecordingAudio ? <Square size={15} /> : <Mic size={17} />}</button>
                 <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending || isRecordingAudio} aria-label="Send message"><Send size={17} /></button>
               </form>
@@ -1743,7 +1753,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 <button type="button" className="chat-sticker-save" disabled={!stickerSourceFile || savingSticker} onClick={()=>void createSticker()}>{savingSticker?"Saving...":"Save sticker"}</button>
 </section></div>}
               {stickerMessageMenu && <div className="chat-sticker-context-backdrop" onClick={() => setStickerMessageMenu(null)}><div className="chat-sticker-context" onClick={event => event.stopPropagation()}><button type="button" onClick={() => { const item = messages.find(entry => entry.id === stickerMessageMenu); if (item) void saveReceivedSticker(item); }}><Check size={16} /> Add to my sticker pack</button><button type="button" onClick={() => setStickerMessageMenu(null)}><X size={16} /> Cancel</button></div></div>}
-              {selectedFile && <div className="chat-selected-attachment"><span><Paperclip size={13} /> {selectedFile.name}</span><button type="button" onClick={() => setSelectedFile(null)}><X size={13} /></button></div>}
+              {(selectedFiles.length ? selectedFiles : selectedFile ? [selectedFile] : []).map((item, index) => <div className="chat-selected-attachment" key={index}><span><Paperclip size={13} /> {item.name}</span><button type="button" onClick={() => { const next = (selectedFiles.length ? selectedFiles : selectedFile ? [selectedFile] : []).filter((_, itemIndex) => itemIndex !== index); setSelectedFiles(next); setSelectedFile(next[0] || null); }}><X size={13} /></button></div>)}
               <div className="chat-composer-hint">{uploadingAttachment ? "Uploading attachment..." : "Attach images, videos or files · Enter to send · Shift + Enter for a new line"}</div>
             </>
           )}
