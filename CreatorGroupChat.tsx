@@ -686,7 +686,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       }
       attachment = { attachment_path: path, attachment_name: file.name, attachment_mime_type: file.type || "application/octet-stream", attachment_size: file.size };
     }
-    const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: draft.trim(), reply_to: replyTo, ...attachment }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+    const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: draft.trim(), reply_to: replyTo, ...attachment }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
     if (error) {
       if (attachment.attachment_path) await supabase.storage.from("chat-attachments").remove([attachment.attachment_path]);
       setNotice(error.message);
@@ -846,7 +846,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "3600", upsert: false, contentType: sticker.mime_type });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) throw error;
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
       setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
@@ -865,7 +865,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + ".svg";
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/svg+xml" });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size").single();
+      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
       setMessages(current => [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage]);
