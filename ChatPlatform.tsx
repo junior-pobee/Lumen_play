@@ -1610,12 +1610,25 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!shouldScrollToLatestRef.current) return;
     shouldScrollToLatestRef.current = false;
-    requestAnimationFrame(() => {
-      const unreadId = scrollToUnreadMessageIdRef.current;
-      scrollToUnreadMessageIdRef.current = null;
-      const unreadMessage = unreadId ? document.getElementById("chat-message-" + unreadId) : null;
-      (unreadMessage || latestMessageRef.current)?.scrollIntoView({ behavior: "smooth", block: unreadMessage ? "center" : "end" });
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        const unreadId = scrollToUnreadMessageIdRef.current;
+        scrollToUnreadMessageIdRef.current = null;
+        const unreadMessage = unreadId ? document.getElementById("chat-message-" + unreadId) : null;
+        const container = latestMessageRef.current?.closest(".chat-messages") as HTMLElement | null;
+        if (!container) return;
+        if (unreadMessage) {
+          container.scrollTo({ top: Math.max(0, unreadMessage.offsetTop - container.offsetTop - container.clientHeight / 2), behavior: "auto" });
+        } else {
+          container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+        }
+      });
     });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      if (secondFrame) cancelAnimationFrame(secondFrame);
+    };
   }, [messages]);
 
   useEffect(() => {
