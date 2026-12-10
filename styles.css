@@ -1518,3 +1518,9 @@ body{font-size:16px}
   background: rgba(0, 0, 0, .58);
   font-size: 22px;
 }
+
+.chat-push-setup{position:relative;display:flex;align-items:center;flex:0 0 auto}
+.chat-push-button{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.chat-push-button.is-enabled{color:#16895b;border-color:#16895b35;background:#16895b0c}
+.chat-push-notice{position:absolute;z-index:80;top:calc(100% + 8px);right:0;width:max-content;max-width:min(300px,80vw);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 12px 32px #0002;color:var(--text);font-size:11px;line-height:1.45}
+@media(max-width:620px){.chat-push-button span{display:none}.chat-push-button{width:38px;min-width:38px;justify-content:center;padding:0}}
