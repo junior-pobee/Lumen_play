@@ -197,6 +197,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
 
 export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onlineUserIds = [], installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onlineUserIds?: string[]; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Creator | null>(null);
   const [editUsername, setEditUsername] = useState("");
   const [editDisplayName, setEditDisplayName] = useState("");
@@ -400,9 +401,19 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
-    return () => data.subscription.unsubscribe();
+    let alive = true;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!alive) return;
+      if (session?.user) setUser(session.user);
+      else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") setUser(null);
+      if (event === "INITIAL_SESSION") setAuthReady(true);
+    });
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (!alive) return;
+      setUser(sessionData.session?.user ?? null);
+      setAuthReady(true);
+    }).catch(() => { if (alive) setAuthReady(true); });
+    return () => { alive = false; data.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -1588,7 +1599,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           {offlineUrl && <div className="offline-player"><div><b>{offlineTitle}</b><button onClick={() => { URL.revokeObjectURL(offlineUrl); setOfflineUrl(""); setOfflineTitle(""); }}><X size={15} /> Close</button></div><video controls autoPlay src={offlineUrl} /></div>}
           {offlineVideos.length ? <div className="offline-list">{offlineVideos.map(video => <article key={video.id} className="offline-item"><div><b>{video.title}</b><small>@{video.creator} · {formatSize(video.blob.size)}</small></div><button onClick={() => playOffline(video)}><Play size={14} /> Play</button><button onClick={() => deleteOffline(video.id)}><X size={14} /> Remove</button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Download size={24} /></div><h3>No offline videos yet</h3><p>Open a creator video and choose Download when the creator allows it. Saved videos remain available on this device.</p></div>}
         </div>
-      ) : mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" ? null : !user && (mode === "upload" || mode === "profile") ? (
+      ) : mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" ? null : !authReady && (mode === "upload" || mode === "profile") ? (
+        <div className="creator-auth-layout"><div className="creator-auth-card"><LoaderCircle size={20} /><p>Restoring your account…</p></div></div>
+      ) : !user && (mode === "upload" || mode === "profile") ? (
         <div className="creator-auth-layout">
           <div className="creator-pitch"><Users size={28} /><h2>Your channel starts here.</h2><p>Create a Lumen Play account to publish videos, follow creators, like, comment and share your work.</p></div>
           <form className="creator-auth-card" onSubmit={submitAuth}>
