@@ -55,14 +55,12 @@ export default function ChatPushSetup() {
       }
       const serialized = subscription.toJSON();
       if (!serialized.endpoint || !serialized.keys?.p256dh || !serialized.keys?.auth) throw new Error("Your device did not return a valid push subscription.");
-      const { error } = await supabase.from("lumen_play_push_subscriptions").upsert({
-        user_id: authData.user.id,
-        endpoint: serialized.endpoint,
-        p256dh: serialized.keys.p256dh,
-        auth: serialized.keys.auth,
-        device_label: navigator.userAgent.slice(0, 180),
-        updated_at: new Date().toISOString()
-      }, { onConflict: "endpoint" });
+      const { error } = await supabase.rpc("register_lumen_play_push_subscription", {
+        subscription_endpoint: serialized.endpoint,
+        subscription_p256dh: serialized.keys.p256dh,
+        subscription_auth: serialized.keys.auth,
+        subscription_device_label: navigator.userAgent.slice(0, 180)
+      });
       if (error) throw error;
       setEnabled(true);
       setNotice("Phone notifications are enabled on this device.");
@@ -82,4 +80,17 @@ export default function ChatPushSetup() {
       {notice && <span className="chat-push-notice" role="status">{notice}</span>}
     </div>
   );
+}
+
+export async function removeCurrentDevicePushSubscription() {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration("/Lumen_play/");
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    await supabase.rpc("remove_lumen_play_push_subscription", { subscription_endpoint: subscription.endpoint });
+    await subscription.unsubscribe();
+  } catch {
+    return;
+  }
 }
