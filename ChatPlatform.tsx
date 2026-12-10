@@ -276,6 +276,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
 
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened, onlineUserIds = [] }: Props) {
   const [user, setUser] = useState<any>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
   const [showChatHistory, setShowChatHistory] = useState(false);
@@ -402,16 +403,18 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   useEffect(() => {
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (alive) setUser(data.session?.user ?? null);
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!alive) return;
+      if (session?.user) setUser(session.user);
+      else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") setUser(null);
+      if (event === "INITIAL_SESSION") setAuthReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-    return () => {
-      alive = false;
-      data.subscription.unsubscribe();
-    };
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (!alive) return;
+      setUser(sessionData.session?.user ?? null);
+      setAuthReady(true);
+    }).catch(() => { if (alive) setAuthReady(true); });
+    return () => { alive = false; data.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -526,12 +529,18 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       .select("id,user_one,user_two,created_at")
       .or("user_one.eq." + user.id + ",user_two.eq." + user.id)
       .order("created_at", { ascending: false });
-    if (error || !rows?.length) {
-      if (!rows?.length) {
-        setConversations([]);
-        setNotifications([]);
-        setPopupQueue([]);
+    if (error) {
+      if (!navigator.onLine) {
+        const cached = await readChatCache<ConversationItem[]>("conversations:" + user.id);
+        if (cached) setConversations(cached);
       }
+      return;
+    }
+    if (!rows?.length) {
+      setConversations([]);
+      setNotifications([]);
+      setPopupQueue([]);
+      void writeChatCache("conversations:" + user.id, []);
       return;
     }
     const ids = rows.map((row: ConversationRow) => row.id);
@@ -595,16 +604,51 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     if (!user?.id) return;
     setLoadingMessages(true);
     setNotice("");
-    const { data: conversation, error } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", conversationId).single();
-    if (error || !conversation) {
-      setNotice(error?.message || "This conversation is unavailable.");
+    const cacheKey = "messages:" + user.id + ":" + conversationId;
+    const cachedMessages = await readChatCache<ChatMessage[]>(cacheKey);
+    const cachedItem = conversationsRef.current.find(item => item.conversation.id === conversationId);
+    const cachedPartner = knownPartner || cachedItem?.partner || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
+    if (!navigator.onLine) {
+      if (!cachedItem && !cachedMessages) {
+        setNotice("This conversation has not been saved on this device. Connect to the internet to open it.");
+        setLoadingMessages(false);
+        return;
+      }
+      const offlineConversation = cachedItem?.conversation || { id: conversationId, user_one: user.id, user_two: partnerId, created_at: new Date().toISOString() };
+      setActiveConversation(offlineConversation);
+      setActivePartner(cachedPartner);
+      setMessages(cachedMessages || []);
+      setOlderAvailable((cachedMessages || []).length >= 40);
+      setMessageReactions([]);
+      setShowChatHistory(false);
+      setNotifications(current => current.filter(item => item.conversationId !== conversationId));
+      setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
+      setNotice("Offline mode: showing messages saved on this device. Connect to the internet to send messages.");
+      shouldScrollToLatestRef.current = true;
       setLoadingMessages(false);
       return;
     }
-    let partner = knownPartner;
-    if (!partner) {
+    const { data: conversation, error } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", conversationId).single();
+    if (error || !conversation) {
+      if (cachedItem || cachedMessages) {
+        const offlineConversation = cachedItem?.conversation || { id: conversationId, user_one: user.id, user_two: partnerId, created_at: new Date().toISOString() };
+        setActiveConversation(offlineConversation);
+        setActivePartner(cachedPartner);
+        setMessages(cachedMessages || []);
+        setOlderAvailable((cachedMessages || []).length >= 40);
+        setShowChatHistory(false);
+        setNotice("Could not reach the server. Showing messages saved on this device.");
+        shouldScrollToLatestRef.current = true;
+      } else {
+        setNotice(error?.message || "This conversation is unavailable.");
+      }
+      setLoadingMessages(false);
+      return;
+    }
+    let partner = cachedPartner;
+    if (!knownPartner) {
       const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", partnerId).maybeSingle();
-      partner = data || { id: partnerId, username: "creator", display_name: "Lumen Play user" };
+      partner = data || cachedPartner;
     }
     const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at,last_read_at,history_deleted_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
     if (stateError) {
@@ -636,8 +680,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       state = { ...state, last_read_at: readAt };
     }
-    const cacheKey = "messages:" + user.id + ":" + conversationId;
-    const cachedMessages = await readChatCache<ChatMessage[]>(cacheKey);
     if (cachedMessages?.length) {
       setActiveConversation(conversation);
       setActivePartner(partner);
@@ -648,7 +690,17 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
     if (state?.cleared_at) query = query.gt("created_at", state.cleared_at);
     const { data: rows, error: messageError } = await query;
-    if (messageError) setNotice(messageError.message);
+    if (messageError) {
+      if (cachedMessages) {
+        setNotice("Could not refresh this chat. Showing messages saved on this device.");
+        setActiveConversation(conversation);
+        setActivePartner(partner);
+        setMessages(cachedMessages);
+        setLoadingMessages(false);
+        return;
+      }
+      setNotice(messageError.message);
+    }
     const loaded = await resolveMessageAttachments((rows || []).reverse());
     shouldScrollToLatestRef.current = true;
     setActiveConversation(conversation);
@@ -1031,6 +1083,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const body = draft.trim();
     const files = selectedFiles.length ? selectedFiles : selectedFile ? [selectedFile] : [];
     if ((!body && !files.length) || !user?.id || !activeConversation || sending) return;
+    if (!navigator.onLine) {
+      setNotice("Connect to the internet to send messages.");
+      return;
+    }
     setSending(true);
     setUploadingAttachment(files.length > 0);
     setNotice("");
@@ -1172,6 +1228,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   async function loadOlderMessages() {
     if (!activeConversation || !messages.length || !user?.id) return;
+    if (!navigator.onLine) {
+      setNotice("Only messages already saved on this device are available offline.");
+      return;
+    }
     const before = messages[0].created_at;
     const state = await supabase.from("direct_conversation_state").select("cleared_at").eq("conversation_id", activeConversation.id).eq("user_id", user.id).maybeSingle();
     let query = supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("conversation_id", activeConversation.id).lt("created_at", before).order("created_at", { ascending: false }).limit(40);
@@ -1676,6 +1736,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   if (!active && callState === "idle") return popupQueue.length ? <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small>@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div> : null;
+
+  if (!authReady) {
+    return <section className="chat-platform"><div className="chat-auth-card"><Clock3 size={22} /><h2>Restoring your account</h2><p>Checking your saved Lumen Play session…</p></div></section>;
+  }
 
   if (!user) {
     return (
