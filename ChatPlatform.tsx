@@ -183,6 +183,28 @@ function builtInStickerSvg(item: BuiltInSticker) {
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 250"><style>.char{transform-origin:115px 120px;animation:' + item.motion + ' 1s ease-in-out infinite alternate}@keyframes bounce{to{transform:translateY(-12px) rotate(4deg)}}@keyframes wobble{to{transform:rotate(8deg)}}@keyframes shake{to{transform:translateX(7px) rotate(4deg)}}@keyframes float{to{transform:translateY(-8px)}}@keyframes dance{to{transform:rotate(-10deg) translateY(-8px)}}</style><g class="char">' + shape + eye + mouth + '</g><path d="M24 52l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM196 43l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffb703"/><rect x="22" y="207" width="186" height="32" rx="16" fill="#25253a"/><text x="115" y="229" text-anchor="middle" font-family="Arial" font-size="17" font-weight="900" fill="white">' + words + '</text></svg>';
 }
 
+async function builtInStickerPng(item: BuiltInSticker): Promise<Blob> {
+  const svgBlob = new Blob([builtInStickerSvg(item)], { type: "image/svg+xml" });
+  const objectUrl = URL.createObjectURL(svgBlob);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Built-in sticker could not be rendered."));
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 920;
+    canvas.height = 1000;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Sticker image conversion is unavailable.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Built-in sticker could not be converted.")), "image/png"));
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 type ChatCacheRecord = { key: string; value: any; saved_at: number };
 
 function openChatCache(): Promise<IDBDatabase> {
@@ -900,11 +922,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setSending(true);
     setUploadingAttachment(true);
     try {
-      const blob = new Blob([builtInStickerSvg(sticker)], { type: "image/svg+xml" });
-      const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + ".svg";
-      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/svg+xml" });
+      const blob = await builtInStickerPng(sticker);
+      const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + ".png";
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/png" });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/svg+xml", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       const [resolved] = await resolveMessageAttachments([data]);
       setMessages(current => [...current, resolved]);
