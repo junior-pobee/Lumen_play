@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import CreatorGroupChat from "./CreatorGroupChat";
-import ChatPushSetup from "./ChatPushSetup";
+import ChatPushSetup, { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import { sendChatPushNotification } from "./chatPushNotifications";
 
 type ChatUser = {
@@ -1669,6 +1669,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }, [remoteStream]);
 
   async function signOut() {
+    await removeCurrentDevicePushSubscription();
     await cleanupCall();
     if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
