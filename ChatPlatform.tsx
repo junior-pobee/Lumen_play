@@ -930,6 +930,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (uploadError) throw uploadError;
       const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
+      void sendChatPushNotification("private", data.id);
       const [resolved] = await resolveMessageAttachments([data]);
       setMessages(current => [...current, resolved]);
       setStickerPickerOpen(false);
@@ -954,6 +955,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (uploadError) throw uploadError;
       const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
+      void sendChatPushNotification("private", data.id);
       const [resolved] = await resolveMessageAttachments([data]); setMessages(current => [...current, resolved]); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send sticker."); }
     finally { setSending(false); setUploadingAttachment(false); }
@@ -1407,6 +1409,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       setNotice("Could not save the missed call in chat: " + error.message);
       return;
     }
+    if (data) void sendChatPushNotification("private", data.id);
     if (data && activeConversationRef.current?.id === conversationId) {
       shouldScrollToLatestRef.current = true;
       setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as ChatMessage]);
