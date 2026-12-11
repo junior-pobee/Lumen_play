@@ -29,3 +29,35 @@
 .lpg-request{background:linear-gradient(145deg,#fff,#fafbff)}
 .lpg-admin{background:linear-gradient(145deg,#fff,#fafbfe)}
 @media(max-width:680px){.lpg-header{padding:17px;border-radius:18px}.lpg-chat{min-height:calc(100vh - 250px)}.lpg-messages{padding:9px}.lpg-message{max-width:90%}}
+
+.lpg-admin-approved-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:10px}
+.lpg-admin-approved-card{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:13px;border:1px solid #e1e7f0;border-radius:15px;background:#fff;color:#24324a;text-align:left;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease}
+.lpg-admin-approved-card:hover,.lpg-admin-approved-card.selected{border-color:#9bcfac;box-shadow:0 6px 18px #27754512}
+.lpg-admin-approved-card>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.lpg-admin-approved-card b{font-size:13px}
+.lpg-admin-approved-card small{overflow:hidden;color:#758196;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.lpg-admin-approved-card em{font-style:normal}
+.lpg-admin-group-detail{display:grid;gap:12px;padding:17px;border:1px solid #dce9df;border-radius:17px;background:#f8fff9}
+.lpg-admin-group-detail>p{margin:0;color:#53645a;font-size:12px;line-height:1.6}
+.lpg-admin-policy{padding:12px;border:1px solid #e0ece3;border-radius:12px;background:#fff}
+.lpg-admin-policy b{font-size:11px}
+.lpg-admin-policy p{margin:7px 0 0;color:#66756a;font-size:11px;line-height:1.6;white-space:pre-wrap}
+.lpg-admin-group-detail .lpg-admin-actions{justify-content:flex-start}
+.lpg-chat{background:#e5ddd2!important;border-color:#d4c9bd!important;box-shadow:0 12px 35px #4c3b2b12!important}
+.lpg-chat-head{border-bottom-color:#d4c9bd!important}
+.lpg-chat-head>button{background:#f4f0eb!important;color:#74675b!important}
+.lpg-policy{border-color:#d4c9bd!important;background:#f7f2ec!important;color:#756b61!important}
+.lpg-member-strip{color:#756b61!important}
+.lpg-member-strip b{color:#4b4038!important}
+.lpg-member-strip span{border:1px solid #e4ded7!important;background:#fff!important;color:#5e554d!important}
+.lpg-messages{background:#e5ddd2!important;border:0!important;border-radius:12px!important;padding:14px!important;max-height:none!important}
+.lpg-message{border:1px solid #f0efeb!important;border-radius:10px!important;background:#fff!important;box-shadow:0 2px 2px #00000024!important}
+.lpg-message.mine{border-color:#9fe15f!important;border-radius:10px!important;background:#a9ed70!important;box-shadow:0 2px 2px #00000024!important}
+.lpg-message small{color:#776f66!important}
+.lpg-message>button{color:#776f66!important}
+.lpg-send{margin-top:auto;padding:8px 9px;border:1px solid #d4c9bd!important;border-radius:12px!important;background:#fff!important;box-shadow:0 5px 18px #4c3b2b12!important}
+.lpg-send input{border:0!important;background:transparent!important}
+.lpg-send button{background:#a9ed70!important;color:#29451b!important}
+.lpg-send button:hover{background:#96df5b!important}
+.lpg-notice{border-color:#d4c9bd;background:#f7f2ec;color:#756b61}
+@media(max-width:680px){.lpg-admin-approved-card{padding:11px}.lpg-admin-group-detail{padding:13px}.lpg-chat{background:#e5ddd2!important}.lpg-messages{padding:10px!important}}
