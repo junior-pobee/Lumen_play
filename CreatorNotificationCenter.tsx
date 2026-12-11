@@ -8,6 +8,7 @@ type FollowNotice = {
   actor_id: string;
   created_at: string;
   read_at: string | null;
+  notification_type: string;
   actor: {
     id: string;
     username: string;
@@ -31,7 +32,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
   async function loadNotifications(id: string) {
     const { data, error } = await supabase
       .from("creator_notifications")
-      .select("id,recipient_id,actor_id,created_at,read_at,actor:profiles!creator_notifications_actor_id_fkey(id,username,display_name,avatar_path)")
+      .select("id,recipient_id,actor_id,created_at,read_at,notification_type,actor:profiles!creator_notifications_actor_id_fkey(id,username,display_name,avatar_path)")
       .eq("recipient_id", id)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -116,9 +117,9 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
         <div className="creator-notification-panel-head"><b>Creator notifications</b><span>{items.length}</span></div>
         {items.filter(item => item.actor_id !== userId).length ? items.filter(item => item.actor_id !== userId).map(item => <div className="creator-notification-item" key={item.id}>
           <span className="creator-notification-avatar">{item.actor?.avatar_path ? <img src={avatarUrl(item.actor.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
-          <span className="creator-notification-copy"><b>{item.actor?.display_name || "A creator"}</b><small>@{item.actor?.username || "creator"}</small><span>started following you</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>
-          {followingIds.includes(item.actor_id) ? <span className="creator-followback-done"><Check size={14} /> Following</span> : <button className="creator-followback-button" onClick={() => void followBack(item)} disabled={busyIds.includes(item.actor_id)}><UserPlus size={14} /> Follow back</button>}
-        </div>) : <div className="creator-notification-empty">No creator notifications yet.</div>}
+          <span className="creator-notification-copy"><b>{item.actor?.display_name || "A creator"}</b><small>@{item.actor?.username || "creator"}</small><span>{item.notification_type === "group_request" ? "submitted a new group creation request for administrator review." : "started following you"}</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>
+          {item.notification_type === "group_request" ? <span className="creator-followback-done"><Check size={14} /> Review in Groups</span> : followingIds.includes(item.actor_id) ? <span className="creator-followback-done"><Check size={14} /> Following</span> : <button className="creator-followback-button" onClick={() => void followBack(item)} disabled={busyIds.includes(item.actor_id)}><UserPlus size={14} /> Follow back</button>}
+        </div>) : <div className="creator-notification-empty">No notifications yet.</div>}
         <button className="creator-notification-footer" onClick={() => { setOpen(false); onOpenCreators(); }}>Open creators</button>
       </div>}
     </div>
