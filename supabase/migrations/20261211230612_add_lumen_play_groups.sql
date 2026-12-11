@@ -76,7 +76,7 @@ create policy lumen_groups_insert on public.lumen_groups for insert to authentic
 drop policy if exists lumen_group_members_select on public.lumen_group_members;
 create policy lumen_group_members_select on public.lumen_group_members for select to authenticated using (public.lumen_is_groups_admin() or user_id=auth.uid() or public.lumen_group_is_member(group_id));
 drop policy if exists lumen_group_members_insert on public.lumen_group_members;
-create policy lumen_group_members_insert on public.lumen_group_members for insert to authenticated with check (public.lumen_is_groups_admin() or public.lumen_group_can_manage(group_id));
+create policy lumen_group_members_insert on public.lumen_group_members for insert to authenticated with check (public.lumen_is_groups_admin() or exists(select 1 from public.lumen_group_members mine where mine.group_id=group_id and mine.user_id=auth.uid() and mine.role in ('owner','admin')));
 drop policy if exists lumen_group_members_delete on public.lumen_group_members;
 create policy lumen_group_members_delete on public.lumen_group_members for delete to authenticated using (public.lumen_is_groups_admin() or (user_id=auth.uid() and role<>'owner') or public.lumen_group_can_manage(group_id));
 drop policy if exists lumen_group_messages_select on public.lumen_group_messages;
