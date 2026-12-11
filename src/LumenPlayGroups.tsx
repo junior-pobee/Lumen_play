@@ -73,6 +73,7 @@ export default function LumenPlayGroups() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminView, setAdminView] = useState(false);
+  const [adminSearch, setAdminSearch] = useState("");
 
   const isAdmin = useMemo(() => (user?.email || "").toLowerCase() === ADMIN_EMAIL, [user?.email]);
   const activeGroups = useMemo(() => groups.filter(group => group.status === "active"), [groups]);
@@ -368,7 +369,8 @@ export default function LumenPlayGroups() {
             <div><small>Open reports</small><b>{reports.filter(report => report.status === "open").length}</b></div>
           </div>
           <div className="lpg-section-heading"><h3>All group requests and groups</h3><span>{groups.length} total</span></div>
-          {groups.map(group => <article className="lpg-admin-group" key={group.id}>
+          <input className="lpg-admin-search" value={adminSearch} onChange={event => setAdminSearch(event.target.value)} placeholder="Search groups by name, purpose or status..." />
+          {groups.filter(group => (group.name + " " + group.purpose + " " + group.status).toLowerCase().includes(adminSearch.toLowerCase())).map(group => <article className="lpg-admin-group" key={group.id}>
             <div><b>{group.name}</b><span className={"lpg-status " + group.status}>{group.status}</span><p>{group.purpose}</p><small>Created {new Date(group.created_at).toLocaleString()}</small></div>
             <div className="lpg-admin-actions">
               {group.status === "pending" && <><button onClick={() => void adminAction(group,"approve")} disabled={busy}><Check size={14} /> Approve</button><button onClick={() => void adminAction(group,"reject")} disabled={busy}>Reject</button></>}
