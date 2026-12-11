@@ -155,6 +155,7 @@ export default function LumenPlayGroups() {
     if (!user?.id) {
       setProfile(null);
       setGroups([]);
+      setMyGroupIds(new Set());
       setQueue([]);
       return;
     }
