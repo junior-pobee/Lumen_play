@@ -75,6 +75,7 @@ export default function LumenPlayGroups() {
   const [notice, setNotice] = useState("");
   const [adminView, setAdminView] = useState(false);
   const [adminSearch, setAdminSearch] = useState("");
+  const [selectedAdminGroup, setSelectedAdminGroup] = useState<Group | null>(null);
 
   const isAdmin = useMemo(() => (user?.email || "").toLowerCase() === ADMIN_EMAIL, [user?.email]);
   const activeGroups = useMemo(() => groups.filter(group => group.status === "active"), [groups]);
@@ -340,6 +341,7 @@ export default function LumenPlayGroups() {
       return;
     }
     if (selected?.id === group.id) setSelected(null);
+    if (selectedAdminGroup?.id === group.id) setSelectedAdminGroup(null);
     setNotice(action === "delete" ? "Group permanently deleted." : "Group status updated.");
     void loadGroups();
   }
@@ -385,6 +387,26 @@ export default function LumenPlayGroups() {
             <div><small>Active groups</small><b>{activeGroups.length}</b></div>
             <div><small>Open reports</small><b>{reports.filter(report => report.status === "open").length}</b></div>
           </div>
+          <div className="lpg-section-heading"><h3>Approved groups</h3><span>{activeGroups.length} active</span></div>
+          <div className="lpg-admin-approved-list">
+            {activeGroups.length ? activeGroups.map(group => <button className={selectedAdminGroup?.id === group.id ? "lpg-admin-approved-card selected" : "lpg-admin-approved-card"} key={group.id} onClick={() => setSelectedAdminGroup(group)}>
+              <span className="lpg-group-icon"><Users size={20} /></span>
+              <span><b>{group.name}</b><small>{group.purpose}</small><em className="lpg-status active">Approved · Active</em></span>
+              <span className="lpg-group-arrow">›</span>
+            </button>) : <p className="lpg-muted">No approved groups yet.</p>}
+          </div>
+          {selectedAdminGroup && <section className="lpg-admin-group-detail">
+            <div className="lpg-panel-title"><div><b>{selectedAdminGroup.name}</b><small>Group management · Conversation content is not available in this panel.</small></div><button type="button" onClick={() => setSelectedAdminGroup(null)} aria-label="Close"><X size={17} /></button></div>
+            <span className={"lpg-status " + selectedAdminGroup.status}>{selectedAdminGroup.status}</span>
+            <p>{selectedAdminGroup.purpose}</p>
+            <div className="lpg-admin-policy"><b>Group policies</b><p>{selectedAdminGroup.policies}</p></div>
+            <div className="lpg-admin-actions">
+              {selectedAdminGroup.status === "active" && <button onClick={() => void adminAction(selectedAdminGroup,"suspend")} disabled={busy}><ShieldAlert size={14} /> Hide temporarily</button>}
+              {selectedAdminGroup.status === "suspended" && <button onClick={() => void adminAction(selectedAdminGroup,"activate")} disabled={busy}>Restore group</button>}
+              {selectedAdminGroup.status !== "terminated" && <button onClick={() => void adminAction(selectedAdminGroup,"terminate")} disabled={busy}>Terminate group</button>}
+              <button className="danger" onClick={() => { if (window.confirm("Permanently delete this group and its messages, members and reports?")) void adminAction(selectedAdminGroup,"delete"); }} disabled={busy}><Trash2 size={14} /> Delete permanently</button>
+            </div>
+          </section>}
           <div className="lpg-section-heading"><h3>All group requests and groups</h3><span>{groups.length} total</span></div>
           <input className="lpg-admin-search" value={adminSearch} onChange={event => setAdminSearch(event.target.value)} placeholder="Search groups by name, purpose or status..." />
           {groups.filter(group => (group.name + " " + group.purpose + " " + group.status).toLowerCase().includes(adminSearch.toLowerCase())).map(group => <article className="lpg-admin-group" key={group.id}>
