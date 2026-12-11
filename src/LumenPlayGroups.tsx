@@ -56,6 +56,7 @@ export default function LumenPlayGroups() {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [myGroupIds, setMyGroupIds] = useState<Set<string>>(() => new Set());
   const [members, setMembers] = useState<any[]>([]);
   const [reports, setReports] = useState<GroupReport[]>([]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
@@ -78,6 +79,7 @@ export default function LumenPlayGroups() {
   const isAdmin = useMemo(() => (user?.email || "").toLowerCase() === ADMIN_EMAIL, [user?.email]);
   const activeGroups = useMemo(() => groups.filter(group => group.status === "active"), [groups]);
   const pendingGroups = useMemo(() => groups.filter(group => group.status === "pending"), [groups]);
+  const memberVisibleGroups = useMemo(() => groups.filter(group => myGroupIds.has(group.id) || (group.creator_id === user?.id && group.status !== "active")), [groups, myGroupIds, user?.id]);
 
   const loadGroups = useCallback(async () => {
     if (!user?.id) return;
@@ -87,6 +89,19 @@ export default function LumenPlayGroups() {
       return;
     }
     setGroups((data || []) as Group[]);
+  }, [user?.id]);
+
+  const loadMyMemberships = useCallback(async () => {
+    if (!user?.id) {
+      setMyGroupIds(new Set());
+      return;
+    }
+    const { data, error } = await supabase.from("lumen_group_members").select("group_id").eq("user_id", user.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setMyGroupIds(new Set((data || []).map(row => row.group_id)));
   }, [user?.id]);
 
   const loadReports = useCallback(async () => {
@@ -147,7 +162,8 @@ export default function LumenPlayGroups() {
     const saved = readQueue(user.id);
     setQueue(saved);
     void loadGroups();
-  }, [user?.id, loadGroups]);
+    void loadMyMemberships();
+  }, [user?.id, loadGroups, loadMyMemberships]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -398,10 +414,10 @@ export default function LumenPlayGroups() {
         </div>
       ) : (
         <div className="lpg-list">
-          {groups.filter(group => group.status === "active" || group.creator_id === user.id || isAdmin).map(group => <button className="lpg-group-card" key={group.id} onClick={() => { if (group.status === "active") setSelected(group); else if (group.creator_id === user.id) setNotice("This group request is " + group.status + "."); }}>
+          {memberVisibleGroups.map(group => <button className="lpg-group-card" key={group.id} onClick={() => { if (group.status === "active" && myGroupIds.has(group.id)) setSelected(group); else if (group.creator_id === user.id) setNotice("This group request is " + group.status + "."); }}>
             <span className="lpg-group-icon"><Users size={21} /></span><span className="lpg-group-copy"><b>{group.name}</b><small>{group.purpose}</small><em className={"lpg-status " + group.status}>{group.status}</em></span><span className="lpg-group-arrow">›</span>
           </button>)}
-          {!groups.some(group => group.status === "active" || group.creator_id === user.id || isAdmin) && <div className="lpg-empty"><Users size={30} /><h3>Your groups start here</h3><p>Request a group and, once approved, invite people to build your community.</p><button className="lpg-primary" onClick={() => setShowRequest(true)}><Plus size={15} /> Request a group</button></div>}
+          {!memberVisibleGroups.length && <div className="lpg-empty"><Users size={30} /><h3>Your groups start here</h3><p>Request a group and, once approved, invite people to build your community.</p><button className="lpg-primary" onClick={() => setShowRequest(true)}><Plus size={15} /> Request a group</button></div>}
         </div>
       )}
       <footer className="lpg-footer"><Crown size={13} /> {profile?.display_name || profile?.username || "Lumen Play"} · {queue.length} message{queue.length === 1 ? "" : "s"} waiting to sync</footer>
