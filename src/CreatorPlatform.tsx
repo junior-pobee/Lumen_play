@@ -859,11 +859,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat, onOp
       </div>
       <div className="creator-tabs">
         <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Videos</button>
-        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Users size={15} /> Explore</button>
-        <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
-        <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
-        <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
         <button className={mode === "groups" ? "selected" : ""} onClick={() => setMode("groups")}><Users size={15} /> Groups</button>
+        <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
+        <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
+        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Search size={15} /> Explore</button>
+        <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
       </div>
 
       {followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={() => { setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-profile-trigger" tabIndex={0} aria-label={"Open " + (person.display_name || person.username) + " profile"} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
