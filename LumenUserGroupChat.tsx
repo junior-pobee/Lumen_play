@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { FormEvent } from "react";
 import { ArrowLeft, BadgeCheck, Bell, Camera, CircleAlert, CameraOff, Check, CheckCheck, Copy, Eraser, FileText, ImagePlus, MessageCircle, Mic, MicOff, Paperclip, Phone, PhoneOff, Plus, Search, Send, ShieldCheck, SmilePlus, Square, Trash2, Users, Video, X } from "lucide-react";
 import { supabase } from "./supabaseClient";
@@ -181,6 +182,9 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reportTarget, setReportTarget] = useState<GroupMessage | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberResults, setMemberResults] = useState<GroupProfile[]>([]);
   const [memberSearchBusy, setMemberSearchBusy] = useState(false);
@@ -822,6 +826,32 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     setRenaming(false);
   }
 
+  async function submitMessageReport(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedGroup || !user?.id || !reportTarget || reportTarget.sender_id === user.id || reportBusy) return;
+    const reason = reportReason.trim();
+    if (reason.length < 5) {
+      setNotice("Please provide at least 5 characters explaining the report.");
+      return;
+    }
+    if (!navigator.onLine) {
+      setNotice("Connect to the internet to submit a report.");
+      return;
+    }
+    setReportBusy(true);
+    try {
+      const { error } = await supabase.from("lumen_group_reports").insert({ group_id: selectedGroup.id, reporter_id: user.id, message_id: reportTarget.id, reason });
+      if (error) throw error;
+      setReportTarget(null);
+      setReportReason("");
+      setNotice("Your report has been sent to the Lumen Play administrator.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Your report could not be submitted. Please try again.");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const selected = files.length ? files : file ? [file] : [];
@@ -1274,7 +1304,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
                     </div>
                   )}<footer><time>{groupTime(message.created_at)}</time>{own && <CheckCheck size={12} />}</footer></div>
                   {messageReactions.length > 0 && <div className="chat-message-reactions">{quickEmojis.filter(emoji => messageReactions.some(item => item.emoji === emoji)).map(emoji => <button type="button" key={emoji} className={messageReactions.some(item => item.emoji === emoji && item.user_id === user?.id) ? "active" : ""} onClick={() => void setReaction(message, emoji)}>{emoji}<small>{messageReactions.filter(item => item.emoji === emoji).length}</small></button>)}</div>}
-                  {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{["👍","❤️","😂","😮","😢","🙏","👏"].map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.attachment_name?.startsWith("sticker:") && <button type="button" className="chat-reaction-save" onClick={() => void saveReceivedGroupSticker(message)} title="Add to my sticker pack"><Check size={14}/><small>Add sticker</small></button>}{message.body && !message.attachment_name?.startsWith("sticker:") && <button type="button" className="chat-reaction-copy" onClick={() => void copyGroupMessage(message)} title="Copy message text"><span><Copy size={14}/></span><small>Copy</small></button>}<button type="button" className="chat-reaction-copy" onClick={() => { onReportMessage?.(message); setReactionMenuMessageId(null); }} title="Report message"><CircleAlert size={14}/><small>Report</small></button><button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button>{emojiPickerMessageId === message.id && <div className="chat-emoji-picker" onClick={event => event.stopPropagation()}><div className="chat-emoji-picker-head"><b>All emojis</b><button type="button" onClick={() => setEmojiPickerMessageId(null)}><X size={15}/></button></div><input value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis or paste one" /><div className="chat-emoji-grid">{REACTION_EMOJIS.filter((emoji, index, list) => list.indexOf(emoji) === index && (!emojiSearch || emoji.includes(emojiSearch))).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div></div>}</div>}
+                  {reactionMenuMessageId === message.id && <div className="chat-reaction-toolbar" onClick={event => event.stopPropagation()}>{["👍","❤️","😂","😮","😢","🙏","👏"].map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}<button type="button" className="chat-reaction-more" onClick={() => { setEmojiPickerMessageId(message.id); setEmojiSearch(""); }} aria-label="More emojis"><Plus size={18}/></button>{message.attachment_name?.startsWith("sticker:") && <button type="button" className="chat-reaction-save" onClick={() => void saveReceivedGroupSticker(message)} title="Add to my sticker pack"><Check size={14}/><small>Add sticker</small></button>}{message.body && !message.attachment_name?.startsWith("sticker:") && <button type="button" className="chat-reaction-copy" onClick={() => void copyGroupMessage(message)} title="Copy message text"><span><Copy size={14}/></span><small>Copy</small></button>}{!own && <button type="button" className="chat-reaction-copy" onClick={() => { setReportTarget(message); setReportReason(""); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Report message"><CircleAlert size={14}/><small>Report</small></button>}<button type="button" className="chat-reaction-close" onClick={() => setReactionMenuMessageId(null)} aria-label="Close reactions"><X size={14}/></button>{emojiPickerMessageId === message.id && <div className="chat-emoji-picker" onClick={event => event.stopPropagation()}><div className="chat-emoji-picker-head"><b>All emojis</b><button type="button" onClick={() => setEmojiPickerMessageId(null)}><X size={15}/></button></div><input value={emojiSearch} onChange={event => setEmojiSearch(event.target.value)} placeholder="Search emojis or paste one" /><div className="chat-emoji-grid">{REACTION_EMOJIS.filter((emoji, index, list) => list.indexOf(emoji) === index && (!emojiSearch || emoji.includes(emojiSearch))).map(emoji => <button type="button" key={emoji} onClick={() => void setReaction(message, emoji)}>{emoji}</button>)}</div></div>}</div>}
                   <div className="chat-message-actions"><button type="button" onClick={() => void deleteGroupMessage(message, false)} title="Delete for me"><Trash2 size={12} /> For me</button>{own && <button type="button" onClick={() => void deleteGroupMessage(message, true)} title="Delete for everyone"><X size={12} /> For everyone</button>}</div>
                 </article>;
               }) : <div className="chat-thread-empty">Start the conversation with your group.</div>}
@@ -1306,6 +1336,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
           </>}
         </main>
       </div>
+      {reportTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="community-message-report-title"><form className="creator-report-dialog" onSubmit={submitMessageReport}><div className="creator-delete-account-icon"><CircleAlert size={23}/></div><span className="eyebrow">COMMUNITY GROUP REPORT</span><h2 id="community-message-report-title">Report this message?</h2><p>Your report will be sent privately to the Lumen Play administrator for review. The message author will not be notified who submitted it.</p><div className="creator-report-message-preview">{reportTarget.body || reportTarget.attachment_name || "Attachment or media message"}</div><label>Reason for reporting<textarea value={reportReason} onChange={event => setReportReason(event.target.value)} minLength={5} maxLength={1200} placeholder="Explain why this message should be reviewed…" required /></label><div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { if (!reportBusy) { setReportTarget(null); setReportReason(""); } }} disabled={reportBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={reportBusy || reportReason.trim().length < 5}>{reportBusy ? "Submitting…" : "Submit report"}</button></div></form></div>, document.body)}
     </section>
   );
 }
