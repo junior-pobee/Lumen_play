@@ -279,6 +279,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [newGroupName, setNewGroupName] = useState("");
   const [groupAdminBusy, setGroupAdminBusy] = useState(false);
   const [adminGroups, setAdminGroups] = useState<Array<{ id: string; name: string; created_at: string; memberCount: number }>>([]);
+  const [adminReports, setAdminReports] = useState<any[]>([]);
+  const [adminReportsLoading, setAdminReportsLoading] = useState(false);
+  const [adminReportsError, setAdminReportsError] = useState("");
   const [adminDeleteTarget, setAdminDeleteTarget] = useState<Creator | null>(null);
   const [adminDeletePassword, setAdminDeletePassword] = useState("");
   const [adminDeleteError, setAdminDeleteError] = useState("");
@@ -445,7 +448,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, [user?.id]);
 
   useEffect(() => {
-    if (mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com") void loadAdminGroups();
+    if (mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com") {
+      void loadAdminGroups();
+      void loadAdminReports();
+    }
   }, [mode, user?.id]);
 
   function requestAnnouncementVerification(event: FormEvent) {
@@ -888,6 +894,25 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       return { ...group, memberCount: count.count || 0 };
     }));
     setAdminGroups(groups);
+  }
+
+  async function loadAdminReports() {
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com") return;
+    setAdminReportsLoading(true);
+    setAdminReportsError("");
+    try {
+      const { data, error } = await supabase.from("lumen_group_reports").select("id,group_id,reporter_id,message_id,reason,status,created_at,group:lumen_groups(name),reported_message:lumen_group_messages(body,attachment_name,sender_id,created_at)").order("created_at", { ascending: false });
+      if (error) throw error;
+      const userIds = Array.from(new Set((data || []).flatMap((report: any) => [report.reporter_id, report.reported_message?.sender_id]).filter(Boolean)));
+      const profilesResult = userIds.length ? await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id", userIds) : { data: [], error: null };
+      if (profilesResult.error) throw profilesResult.error;
+      const profileMap = new Map((profilesResult.data || []).map((person: any) => [person.id, person]));
+      setAdminReports((data || []).map((report: any) => ({ ...report, reporter: profileMap.get(report.reporter_id) || null, messageAuthor: profileMap.get(report.reported_message?.sender_id) || null })));
+    } catch (error) {
+      setAdminReportsError(error instanceof Error ? error.message : "Community group reports could not be loaded.");
+    } finally {
+      setAdminReportsLoading(false);
+    }
   }
 
   function requestAdminAccountDeletion(person: Creator) {
@@ -1623,6 +1648,12 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           <button type="submit" disabled={announcementBusy}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
         </form>
         {announcementNotice && <small>{announcementNotice}</small>}
+      </section>}
+      {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-reports">
+        <div className="creator-admin-heading"><span className="eyebrow"><ShieldCheck size={14} /> COMMUNITY SAFETY</span><h2>Reports</h2><p>Review messages reported by members of Community Groups. Direct chats and Creator Groups are not included.</p></div>
+        <div className="creator-admin-report-toolbar"><b>{adminReports.length} reports</b><button type="button" onClick={() => void loadAdminReports()} disabled={adminReportsLoading}>{adminReportsLoading ? "Refreshing…" : "Refresh reports"}</button></div>
+        {adminReportsError && <p className="creator-admin-report-error">{adminReportsError}</p>}
+        {adminReportsLoading && !adminReports.length ? <p className="creator-follow-empty">Loading community group reports…</p> : adminReports.length ? <div className="creator-admin-report-list">{adminReports.map(report => <article key={report.id} className="creator-admin-report-card"><header><div><b>{report.group?.name || "Community group"}</b><small>{new Date(report.created_at).toLocaleString()}</small></div><span className={"creator-admin-report-status status-" + report.status}>{report.status}</span></header><div className="creator-admin-report-parties"><span>Reported by <b>{report.reporter?.display_name || report.reporter?.username || "Member"}</b></span><span>Message author <b>{report.messageAuthor?.display_name || report.messageAuthor?.username || "Member"}</b></span></div><div className="creator-admin-report-message"><small>Reported message</small><p>{report.reported_message?.body || report.reported_message?.attachment_name || "Attachment or media message"}</p></div><div className="creator-admin-report-reason"><small>Reason given</small><p>{report.reason}</p></div></article>)}</div> : <div className="creator-follow-empty">{adminReportsError ? "Reports are unavailable." : "No community group reports have been submitted."}</div>}
       </section>}
       {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-groups">
         <div className="creator-admin-heading"><span className="eyebrow"><Users size={14} /> CREATOR COMMUNITY</span><h2>Creator groups</h2><p>Explore creators, create a group and bring selected accounts into one shared chat space.</p></div>
