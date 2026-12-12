@@ -1801,7 +1801,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   if (showGroupChats) return <section className="chat-group-inbox-shell">
-    {groupChatCount > 0 && <div className="chat-group-inbox-switch"><button type="button" className={!showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(false)}>Creator Groups</button><button type="button" className={showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(true)}>Community Groups{communityGroupCount > 0 ? " · " + communityGroupCount : ""}</button></div>}
+    {groupChatCount > 0 && communityGroupCount > 0 && <div className="chat-group-inbox-switch"><button type="button" className={!showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(false)}>Creator Groups</button><button type="button" className={showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(true)}>Community Groups{communityGroupCount > 0 ? " · " + communityGroupCount : ""}</button></div>}
     {groupChatCount > 0 && !showCommunityGroups
       ? <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} />
       : <LumenUserGroupChat active={active} targetGroupId={groupToastGroupId || ""} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} />}
