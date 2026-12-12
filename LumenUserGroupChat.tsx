@@ -701,7 +701,13 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
           return [...current.filter(item => item.id !== changed.id && !(item.message_id === changed.message_id && item.user_id === changed.user_id)), payload.new as GroupReaction];
         });
       })
-      .subscribe((status: string) => setGroupCallChannelReady(status === "SUBSCRIBED"));
+      .subscribe((status: string, error?: Error) => {
+        const connected = status === "SUBSCRIBED";
+        setGroupCallChannelReady(connected);
+        if (!connected && (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED")) {
+          setNotice(error?.message || "Live group messaging connection interrupted. Reconnecting…");
+        }
+      });
     groupCallChannelRef.current = channel;
     setGroupCallChannelReady(false);
     return () => { if (groupCallChannelRef.current === channel) groupCallChannelRef.current = null; setGroupCallChannelReady(false); void supabase.removeChannel(channel); };
