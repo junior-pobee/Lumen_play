@@ -689,7 +689,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function loadSharedCreator(creatorName: string) {
-    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").eq("username", creatorName.toLowerCase()).eq("is_deactivated", false).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated,is_explore_visible").eq("username", creatorName.toLowerCase()).eq("is_deactivated", false).maybeSingle();
     if (error || !data) {
       setMessage(error?.message || "This creator profile could not be found.");
       return;
@@ -1024,7 +1024,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     try {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: deactivationPassword });
       if (authError || data.user?.id !== user.id) throw new Error("Password verification failed. Check your password and try again.");
-      const { data: updated, error } = await supabase.from("profiles").update({ is_deactivated: true, is_online: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
+      const { data: updated, error } = await supabase.from("profiles").update({ is_deactivated: true, is_online: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated,is_explore_visible").single();
       if (error) throw error;
       setProfile(updated as Creator);
       setCreators(current => current.filter(person => person.id !== user.id));
@@ -1121,7 +1121,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setDeactivationBusy(true);
     setMessage("");
     try {
-      const { data, error } = await supabase.from("profiles").update({ is_deactivated: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
+      const { data, error } = await supabase.from("profiles").update({ is_deactivated: false }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated,is_explore_visible").single();
       if (error) throw error;
       setProfile(data as Creator);
       setMessage("Your creator account is active again and visible in Explore and searches.");
@@ -1179,7 +1179,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         if (lookupError) throw lookupError;
         if (existing) throw new Error("That username is already taken. Choose another one.");
       }
-      const { data, error } = await supabase.from("profiles").update({ username: cleanUsername, display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated").single();
+      const { data, error } = await supabase.from("profiles").update({ username: cleanUsername, display_name: editDisplayName.trim(), bio: editBio.trim(), website: editWebsite.trim() || null, social_links: socialLinks }).eq("id", user.id).select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_deactivated,is_explore_visible").single();
       if (error) {
         if (error.code === "23505") throw new Error("That username is already taken. Choose another one.");
         throw error;
