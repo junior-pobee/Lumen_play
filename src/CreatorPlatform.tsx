@@ -179,7 +179,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat, onOp
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
   const [creators, setCreators] = useState<Creator[]>([]);
   const [exploreLoading, setExploreLoading] = useState(false);
-  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "groups">(initialMode);
+  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads">(initialMode);
+  const [showGroupsMenu, setShowGroupsMenu] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -855,11 +856,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat, onOp
     <section className="creator-platform">
       <div className="creator-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / CREATOR NETWORK</div><h1>Creator <span>Studio.</span></h1><p>Meet creators, publish your videos and build your audience.</p></div>
-        {user && <button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button>}
+        {user && <div className="creator-heading-actions"><div className="creator-groups-launcher"><button type="button" className="creator-groups-launch" onClick={() => setShowGroupsMenu(value => !value)} aria-expanded={showGroupsMenu}><span><Users size={19} /></span><small>Groups</small></button>{showGroupsMenu && <div className="creator-groups-dropdown"><div className="creator-groups-dropdown-head"><b>Groups</b><button type="button" onClick={() => setShowGroupsMenu(false)} aria-label="Close groups"><X size={16} /></button></div><LumenPlayGroups onOpenChat={onOpenChat} onOpenProfile={onOpenProfile} /></div>}</div><button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button></div>}
       </div>
       <div className="creator-tabs">
         <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Videos</button>
-        <button className={mode === "groups" ? "selected" : ""} onClick={() => setMode("groups")}><Users size={15} /> Groups</button>
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
         <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Search size={15} /> Explore</button>
@@ -868,9 +868,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenChat, onOp
 
       {followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={() => { setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-profile-trigger" tabIndex={0} aria-label={"Open " + (person.display_name || person.username) + " profile"} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
-      {mode === "groups" ? (
-        <LumenPlayGroups onOpenChat={onOpenChat} onOpenProfile={onOpenProfile} />
-      ) : mode === "downloads" ? (
+      {mode === "downloads" ? (
         <div className="offline-library">
           <div className="creator-feed-heading"><h2>Offline library</h2><span>{offlineVideos.length} saved</span></div>
           {offlineUrl && <div className="offline-player"><div><b>{offlineTitle}</b><button onClick={() => { URL.revokeObjectURL(offlineUrl); setOfflineUrl(""); setOfflineTitle(""); }}><X size={15} /> Close</button></div><video controls autoPlay src={offlineUrl} /></div>}
