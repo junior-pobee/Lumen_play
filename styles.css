@@ -1639,3 +1639,5 @@ body{font-size:16px}
 @media(max-width:600px){.creator-heading-actions{gap:9px}.creator-groups-launch>span{width:38px;height:38px}.creator-groups-dropdown{top:78px;right:10px;width:min(520px,calc(100vw - 20px));max-height:calc(100dvh - 90px)}.chat-group-inbox-switch{gap:6px;padding:8px}.chat-group-inbox-switch button{padding:8px 10px;font-size:10px}}
 
 .creator-explore-visibility-trigger{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:12px 15px;border:1px solid #cbd9e8;border-radius:13px;background:#f5f9ff;color:#294b70;font:inherit;font-weight:800;cursor:pointer}.creator-explore-visibility-trigger:hover{background:#eaf2fc;border-color:#9fb8d5}.creator-explore-visibility-trigger:disabled{opacity:.55;cursor:wait}
+
+.creator-explore-visibility-trigger,.creator-delete-account-trigger{padding:12px 15px;font-size:11px;line-height:normal;border-radius:9px}
