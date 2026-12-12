@@ -247,7 +247,9 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
   const messageEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const selectedGroupRef = useRef<GroupRow | null>(null);
+  const onCloseRef = useRef(onClose);
   selectedGroupRef.current = selectedGroup;
+  onCloseRef.current = onClose;
   groupCallStateRef.current = groupCallState;
 
   async function restorePendingGroupCall(groupId: string, callerId: string) {
@@ -474,10 +476,20 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     const next = (data || []).map((row: any) => Array.isArray(row.lumen_groups) ? row.lumen_groups[0] : row.lumen_groups).filter((group: any) => group && group.status === "active").map((group: any) => ({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at, purpose: group.purpose, policies: group.policies, disabled_at: null })) as GroupRow[];
     setGroups(next);
     void writeGroupChatCache(cacheKey, next);
-    setSelectedGroup(current => {
-      const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
-      return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : null);
-    });
+    const currentGroup = selectedGroupRef.current;
+    if (currentGroup && !next.some(group => group.id === currentGroup.id)) {
+      setSelectedGroup(null);
+      setMembers([]);
+      setMessages([]);
+      setReactions([]);
+      setMembersOpen(false);
+      onCloseRef.current();
+    } else {
+      setSelectedGroup(current => {
+        const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
+        return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : null);
+      });
+    }
     setLoading(false);
   }, [user?.id, targetGroupId]);
 
