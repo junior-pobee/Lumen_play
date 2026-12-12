@@ -1717,6 +1717,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       .on("postgres_changes", {
         event: "DELETE",
         schema: "public",
+        table: "direct_message_reactions"
+      }, payload => {
+        const removed = payload.old as MessageReaction;
+        if (removed?.conversation_id !== activeConversation.id || !removed.id) return;
+        setMessageReactions(current => current.filter(item => item.id !== removed.id));
+      })
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
         table: "direct_messages",
         filter: "conversation_id=eq." + activeConversation.id
       }, payload => {
