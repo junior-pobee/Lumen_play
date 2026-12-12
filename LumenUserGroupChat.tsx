@@ -6,7 +6,7 @@ import ChatPushSetup from "./ChatPushSetup";
 import { sendChatPushNotification } from "./chatPushNotifications";
 
 type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
-type GroupMember = { id: string; group_id: string; user_id: string; added_by: string; is_active: boolean; profile?: GroupProfile };
+type GroupMember = { id: string; group_id: string; user_id: string; added_by: string; is_active: boolean; role?: string; profile?: GroupProfile };
 type GroupProfile = { id: string; username: string; display_name: string; avatar_path?: string | null };
 type GroupMessage = { id: string; group_id: string; sender_id: string; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size?: number | null; attachment_batch_id?: string | null; attachment_url?: string; sender?: GroupProfile; reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null };
 type GroupReaction = { id: string; message_id: string; group_id: string; user_id: string; emoji: string };
@@ -250,9 +250,9 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     if (!user?.id || groupCallStateRef.current !== "idle") return;
     const { data: call } = await supabase.from("lumen_group_calls").select("id,group_id,caller_id,media_type,created_at").eq("group_id", groupId).eq("caller_id", callerId).eq("status", "ringing").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!call || Date.now() - new Date(call.created_at).getTime() > 45000) return;
-    const { data: group } = await supabase.from("lumen_groups").select("id,name,admin_id,created_at,disabled_at").eq("id", groupId).maybeSingle();
-    if (!group) return;
-    setSelectedGroup(group as GroupRow);
+    const { data: group } = await supabase.from("lumen_groups").select("id,name,creator_id,created_at,status").eq("id", groupId).maybeSingle();
+    if (!group || group.status !== "active") return;
+    setSelectedGroup({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at });
     setGroupCallId(call.id);
     groupCallSessionRef.current = call.id;
     setGroupCallCaller(callerId);
@@ -443,7 +443,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       setLoading(false);
       return;
     }
-    const cacheKey = "groups:" + user.id;
+    const cacheKey = "lumen-groups:" + user.id;
     if (!navigator.onLine) {
       const cached = await readGroupChatCache<GroupRow[]>(cacheKey);
       const next = cached || [];
@@ -491,7 +491,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
   }, []);
 
   const loadMessages = useCallback(async (groupId: string) => {
-    const cacheKey = "group-messages:" + user?.id + ":" + groupId;
+    const cacheKey = "lumen-group-messages:" + user?.id + ":" + groupId;
     if (!navigator.onLine) {
       const cached = await readGroupChatCache<GroupMessage[]>(cacheKey);
       if (cached) {
@@ -503,7 +503,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       }
       return;
     }
-    const { data, error } = await supabase.from("lumen_group_messages").select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").eq("group_id", groupId).order("created_at", { ascending: true }).limit(150);
+    const { data, error } = await supabase.from("lumen_group_messages").select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,attachment_batch_id,reply_to").eq("group_id", groupId).order("created_at", { ascending: true }).limit(150);
     if (error) {
       const cached = await readGroupChatCache<GroupMessage[]>(cacheKey);
       if (cached) {
@@ -678,7 +678,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
         const incoming = { ...row, sender: senderResult.data || undefined, attachment_url: signedResult.data?.signedUrl || "" } as GroupMessage;
         setMessages(current => {
           const next = current.some(item => item.id === incoming.id) ? current : [...current, incoming];
-          void writeGroupChatCache("group-messages:" + user?.id + ":" + incoming.group_id, next.map(message => ({ ...message, attachment_url: "" })));
+          void writeGroupChatCache("lumen-group-messages:" + user?.id + ":" + incoming.group_id, next.map(message => ({ ...message, attachment_url: "" })));
           return next;
         });
         if (selectedGroupRef.current?.id === incoming.group_id && document.visibilityState === "visible") void markGroupRead(incoming.group_id);
@@ -687,7 +687,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
         const row = payload.old as any;
         setMessages(current => {
           const next = current.filter(item => item.id !== row.id);
-          void writeGroupChatCache("group-messages:" + user?.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+          void writeGroupChatCache("lumen-group-messages:" + user?.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
           return next;
         });
         setReactions(current => current.filter(item => item.message_id !== row.id));
@@ -852,7 +852,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       }));
       setMessages(current => {
         const next = [...current, ...resolved];
-        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        void writeGroupChatCache("lumen-group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
         return next;
       });
       setDraft("");
@@ -1019,7 +1019,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
       setMessages(current => {
         const next = [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage];
-        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        void writeGroupChatCache("lumen-group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
         return next;
       });
       setStickersOpen(false);
@@ -1044,7 +1044,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
       setMessages(current => {
         const next = [...current, { ...data, sender: profile || undefined, attachment_url: signed.data?.signedUrl || "" } as GroupMessage];
-        void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
+        void writeGroupChatCache("lumen-group-messages:" + user.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
         return next;
       });
       setStickersOpen(false);
@@ -1116,7 +1116,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     }
     setMessages(current => {
       const next = current.filter(item => item.id !== message.id);
-      if (user?.id && selectedGroup?.id) void writeGroupChatCache("group-messages:" + user.id + ":" + selectedGroup.id, next.map(item => ({ ...item, attachment_url: "" })));
+      if (user?.id && selectedGroup?.id) void writeGroupChatCache("lumen-group-messages:" + user.id + ":" + selectedGroup.id, next.map(item => ({ ...item, attachment_url: "" })));
       return next;
     });
     setReactions(current => current.filter(item => item.message_id !== message.id));
