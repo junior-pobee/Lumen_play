@@ -709,6 +709,11 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
         });
         setReactions(current => current.filter(item => item.message_id !== deleted.message_id));
       })
+      .on("broadcast", { event: "group-reaction-removed" }, payload => {
+        const removed = payload.payload as { group_id?: string; reaction_id?: string };
+        if (removed.group_id !== selectedGroup.id || !removed.reaction_id) return;
+        setReactions(current => current.filter(item => item.id !== removed.reaction_id));
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_members", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMembers(selectedGroup.id); void loadGroups(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_reactions", filter: "group_id=eq." + selectedGroup.id }, payload => {
         const changed = (payload.eventType === "DELETE" ? payload.old : payload.new) as GroupReaction;
@@ -1229,7 +1234,13 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     if (current?.emoji === emoji) {
       const { error } = await supabase.from("lumen_group_reactions").delete().eq("id", current.id);
       if (error) setNotice(error.message);
-      else setReactions(rows => rows.filter(item => item.id !== current.id));
+      else {
+        setReactions(rows => rows.filter(item => item.id !== current.id));
+        const channel = groupCallChannelRef.current;
+        if (channel && groupCallChannelReady) {
+          void channel.send({ type: "broadcast", event: "group-reaction-removed", payload: { group_id: selectedGroup.id, reaction_id: current.id } });
+        }
+      }
       setReactionMenuMessageId(null);
       setEmojiPickerMessageId(null);
       return;
