@@ -252,6 +252,21 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
   onCloseRef.current = onClose;
   groupCallStateRef.current = groupCallState;
 
+  useEffect(() => {
+    const handleGroupDeleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ groupId?: string }>).detail;
+      if (!detail?.groupId || selectedGroupRef.current?.id !== detail.groupId) return;
+      setSelectedGroup(null);
+      setMembers([]);
+      setMessages([]);
+      setReactions([]);
+      setMembersOpen(false);
+      onCloseRef.current();
+    };
+    window.addEventListener("lumen-community-group-deleted", handleGroupDeleted);
+    return () => window.removeEventListener("lumen-community-group-deleted", handleGroupDeleted);
+  }, []);
+
   async function restorePendingGroupCall(groupId: string, callerId: string) {
     if (!user?.id || groupCallStateRef.current !== "idle") return;
     const { data: call } = await supabase.from("lumen_group_calls").select("id,group_id,caller_id,media_type,created_at").eq("group_id", groupId).eq("caller_id", callerId).eq("status", "ringing").order("created_at", { ascending: false }).limit(1).maybeSingle();
