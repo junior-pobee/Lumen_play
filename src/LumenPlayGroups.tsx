@@ -53,7 +53,7 @@ function readQueue(userId: string): PendingMessage[] {
   }
 }
 
-export default function LumenPlayGroups() {
+export default function LumenPlayGroups({ onOpenChat, onOpenProfile }: { onOpenChat?: (creator: any) => void; onOpenProfile?: (creator: any) => void }) {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -425,7 +425,7 @@ export default function LumenPlayGroups() {
         </div>
        ) : selected ? (
         <>
-          <LumenUserGroupChat targetGroupId={selected.id} onClose={() => setSelected(null)} onReportMessage={message => setReportMessage({ id: message.id, group_id: selected.id, sender_id: message.sender_id, body: message.body, created_at: message.created_at })} />
+          <LumenUserGroupChat targetGroupId={selected.id} onClose={() => setSelected(null)} onOpenPrivateChat={onOpenChat} onOpenProfile={onOpenProfile} onReportMessage={message => setReportMessage({ id: message.id, group_id: selected.id, sender_id: message.sender_id, body: message.body, created_at: message.created_at })} />
           {reportMessage && <form className="lpg-report-form" onSubmit={submitReport}><div><b>Report a message</b><button type="button" onClick={() => setReportMessage(null)}><X size={15} /></button></div><textarea required minLength={5} maxLength={1200} value={reportReason} onChange={event => setReportReason(event.target.value)} placeholder="Explain which group policy may have been violated..." /><button className="lpg-primary">Send report to administrator</button></form>}
         </>
       ) : (
