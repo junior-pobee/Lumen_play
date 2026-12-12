@@ -334,6 +334,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
   const [emojiSearch, setEmojiSearch] = useState("");
   const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
+  const activeChatChannelRef = useRef<any>(null);
   const stickerLongPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
@@ -1087,6 +1088,14 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const { error } = await supabase.from("direct_message_reactions").delete().eq("id", current.id);
       if (error) { setNotice(error.message); return; }
       setMessageReactions(items => items.filter(item => item.id !== current.id));
+      const channel = activeChatChannelRef.current;
+      if (channel) {
+        void channel.send({
+          type: "broadcast",
+          event: "reaction-removed",
+          payload: { conversationId: activeConversation.id, reactionId: current.id }
+        });
+      }
     } else {
       const { data, error } = await supabase.from("direct_message_reactions").upsert({ message_id: message.id, conversation_id: message.conversation_id, user_id: user.id, emoji }, { onConflict: "message_id,user_id" }).select("id,message_id,conversation_id,user_id,emoji,created_at").single();
       if (error || !data) { setNotice(error?.message || "Could not save your reaction."); return; }
@@ -1684,7 +1693,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!active || !activeConversation?.id) return;
     const channel = supabase.channel("lumen-chat:" + activeConversation.id);
+    activeChatChannelRef.current = channel;
     channel
+      .on("broadcast", { event: "reaction-removed" }, ({ payload }) => {
+        if (payload?.conversationId !== activeConversation.id || !payload?.reactionId) return;
+        setMessageReactions(current => current.filter(item => item.id !== payload.reactionId));
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -1735,6 +1749,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       })
       .subscribe();
     return () => {
+      if (activeChatChannelRef.current === channel) activeChatChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, [active, activeConversation?.id, loadConversations, realtimeResumeKey]);
