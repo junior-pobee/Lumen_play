@@ -353,6 +353,7 @@ export default function LumenPlayGroups({ onOpenChat, onOpenProfile }: { onOpenC
     }
     if (selected?.id === group.id) setSelected(null);
     if (selectedAdminGroup?.id === group.id) setSelectedAdminGroup(null);
+    if (action === "delete") window.dispatchEvent(new CustomEvent("lumen-community-group-deleted", { detail: { groupId: group.id } }));
     setNotice(action === "delete" ? "Group permanently deleted." : "Group status updated.");
     void loadGroups();
   }
