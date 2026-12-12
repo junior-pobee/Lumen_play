@@ -1801,7 +1801,6 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   if (showGroupChats) return <section className="chat-group-inbox-shell">
-    <div className="chat-group-inbox-topbar"><button type="button" className="chat-group-back-to-chats" onClick={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }}><ArrowLeft size={16} /> Back to chats</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
     {groupChatCount > 0 && communityGroupCount > 0 && <div className="chat-group-inbox-switch"><button type="button" className={!showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(false)}>Creator Groups</button><button type="button" className={showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(true)}>Community Groups{communityGroupCount > 0 ? " · " + communityGroupCount : ""}</button></div>}
     {groupChatCount > 0 && !showCommunityGroups
       ? <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} />
