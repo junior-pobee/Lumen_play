@@ -379,6 +379,17 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   callStateRef.current = callState;
 
   useEffect(() => {
+    const handleCommunityGroupDeleted = () => {
+      setShowGroupChats(false);
+      setShowCommunityGroups(false);
+      setGroupToastGroupId(null);
+      setGroupUnreadCount(0);
+    };
+    window.addEventListener("lumen-community-group-deleted", handleCommunityGroupDeleted);
+    return () => window.removeEventListener("lumen-community-group-deleted", handleCommunityGroupDeleted);
+  }, []);
+
+  useEffect(() => {
     const applyPeople = (current: ChatUser[]) => {
       let changed = false;
       const next = current.map(person => {
