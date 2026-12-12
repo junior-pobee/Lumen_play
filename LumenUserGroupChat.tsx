@@ -631,6 +631,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     void loadGroups();
     const channel = supabase.channel("creator-groups-user-" + user.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_members", filter: "user_id=eq." + user.id }, () => { void loadGroups(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "lumen_groups" }, () => { void loadGroups(); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "lumen_group_notifications", filter: "recipient_id=eq." + user.id }, async payload => {
         const row = payload.new as any;
         if (row.notification_type === "group_message") {
