@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import CreatorGroupChat from "./CreatorGroupChat";
+import LumenUserGroupChat from "./LumenUserGroupChat";
 import ChatPushSetup, { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import { sendChatPushNotification } from "./chatPushNotifications";
 
@@ -284,6 +285,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [popupQueue, setPopupQueue] = useState<ChatNotification[]>([]);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [showGroupChats, setShowGroupChats] = useState(false);
+  const [showCommunityGroups, setShowCommunityGroups] = useState(false);
+  const [communityGroupCount, setCommunityGroupCount] = useState(0);
   const [groupChatCount, setGroupChatCount] = useState(0);
   const [groupUnreadCount, setGroupUnreadCount] = useState(0);
   const [groupToast, setGroupToast] = useState("");
@@ -456,9 +459,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         setGroupUnreadCount(0);
         return;
       }
-      const [members, unread] = await Promise.all([
+      const [members, unread, communityMembers] = await Promise.all([
         supabase.from("creator_group_members").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_active", true),
-        supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type", { count: "exact" }).eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(1)
+        supabase.from("creator_group_notifications").select("id,group_id,actor_id,notification_type", { count: "exact" }).eq("recipient_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(1),
+        supabase.from("lumen_group_members").select("group_id", { count: "exact", head: true }).eq("user_id", user.id)
       ]);
       if (!alive) return;
       if (members.error) {
@@ -469,6 +473,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         setGroupChatCount(members.count || 0);
       }
       setGroupUnreadCount(unread.error ? 0 : unread.count || 0);
+      setCommunityGroupCount(communityMembers.error ? 0 : communityMembers.count || 0);
       if (!showGroupChats && unread.data?.length) {
         const latest = unread.data[0] as any;
         const [actor, group] = await Promise.all([
@@ -1794,13 +1799,18 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       )}</section>;
   }
 
-  if (showGroupChats) return <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); }} />;
+  if (showGroupChats) return <section className="chat-group-inbox-shell">
+    <div className="chat-group-inbox-switch"><button type="button" className={!showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(false)}>Creator Groups</button><button type="button" className={showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(true)}>Community Groups{communityGroupCount > 0 ? " · " + communityGroupCount : ""}</button><button type="button" onClick={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} aria-label="Back to chat"><ArrowLeft size={16} /> Back to Chat</button></div>
+    {showCommunityGroups
+      ? <LumenUserGroupChat active={active} targetGroupId={groupToastGroupId || ""} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} />
+      : <CreatorGroupChat active={active} targetGroupId={groupToastGroupId} onOpenProfile={onOpenProfile} onOpenPrivateChat={openWithUser} onClose={() => { setShowGroupChats(false); setGroupToastGroupId(null); setShowCommunityGroups(false); }} />}
+  </section>;
 
   return (
     <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
-        <div className="chat-heading-actions"><ChatPushSetup />{groupChatCount > 0 && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setGroupToast(""); setGroupUnreadCount(0); }} aria-label="Open creator groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
+        <div className="chat-heading-actions"><ChatPushSetup />{(groupChatCount > 0 || communityGroupCount > 0) && <button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setShowCommunityGroups(false); setGroupToast(""); setGroupUnreadCount(0); }} aria-label="Open groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button>}<button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button><div className="chat-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><b>{myProfile?.display_name || "Your account"}</b><small>@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div></div>
       </div>
       <div className="chat-layout">
         <aside className="chat-sidebar">
