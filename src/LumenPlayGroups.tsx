@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { ArrowLeft, Check, CircleAlert, Crown, MessageCircle, Plus, Send, Shield, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import "./LumenPlayGroups.css";
-import LumenUserGroupChat from "../LumenUserGroupChat";
 
 type Group = {
   id: string;
@@ -424,13 +423,14 @@ export default function LumenPlayGroups({ onOpenChat, onOpenProfile }: { onOpenC
           {reports.length ? reports.map(report => <article className="lpg-report" key={report.id}><div><b>{groups.find(group => group.id === report.group_id)?.name || "Deleted group"}</b><p>{report.reason}</p><small>{new Date(report.created_at).toLocaleString()} · {report.status}</small></div><div><button onClick={() => void updateReport(report,"reviewed")}>Reviewed</button><button onClick={() => void updateReport(report,"actioned")}>Actioned</button><button onClick={() => void updateReport(report,"dismissed")}>Dismiss</button></div></article>) : <p className="lpg-muted">No reports have been submitted.</p>}
         </div>
        ) : selected ? (
-        <>
-          <LumenUserGroupChat targetGroupId={selected.id} onClose={() => setSelected(null)} onOpenPrivateChat={onOpenChat} onOpenProfile={onOpenProfile} onReportMessage={message => setReportMessage({ id: message.id, group_id: selected.id, sender_id: message.sender_id, body: message.body, created_at: message.created_at })} />
-          {reportMessage && <form className="lpg-report-form" onSubmit={submitReport}><div><b>Report a message</b><button type="button" onClick={() => setReportMessage(null)}><X size={15} /></button></div><textarea required minLength={5} maxLength={1200} value={reportReason} onChange={event => setReportReason(event.target.value)} placeholder="Explain which group policy may have been violated..." /><button className="lpg-primary">Send report to administrator</button></form>}
-        </>
+        <div className="lpg-selected-status">
+          <div className="lpg-panel-title"><div><b>{selected.name}</b><small>Your group request status</small></div><button type="button" onClick={() => setSelected(null)} aria-label="Close"><X size={17} /></button></div>
+          <span className={"lpg-status " + selected.status}>{selected.status}</span>
+          <p>{selected.status === "active" ? "This group is approved. Open the main Chat section and choose Community Groups to start chatting." : "Chat access will appear in the main Chat section after the administrator approves this request."}</p>
+        </div>
       ) : (
         <div className="lpg-list">
-          {memberVisibleGroups.map(group => <button className="lpg-group-card" key={group.id} onClick={() => { if (group.status === "active" && myGroupIds.has(group.id)) setSelected(group); else if (group.creator_id === user.id) setNotice("This group request is " + group.status + "."); }}>
+          {memberVisibleGroups.map(group => <button className="lpg-group-card" key={group.id} onClick={() => { if (group.creator_id === user.id) setSelected(group); }}>
             <span className="lpg-group-icon"><Users size={21} /></span><span className="lpg-group-copy"><b>{group.name}</b><small>{group.purpose}</small><em className={"lpg-status " + group.status}>{group.status}</em></span><span className="lpg-group-arrow">›</span>
           </button>)}
           {!memberVisibleGroups.length && <div className="lpg-empty"><Users size={30} /><h3>Your groups start here</h3><p>Request a group and, once approved, invite people to build your community.</p><button className="lpg-primary" onClick={() => setShowRequest(true)}><Plus size={15} /> Request a group</button></div>}
