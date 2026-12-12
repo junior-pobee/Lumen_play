@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { ArrowLeft, Check, CircleAlert, Crown, MessageCircle, Plus, Send, Shield, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import "./LumenPlayGroups.css";
+import LumenUserGroupChat from "../LumenUserGroupChat";
 
 type Group = {
   id: string;
@@ -422,19 +423,11 @@ export default function LumenPlayGroups() {
           <div className="lpg-section-heading"><h3>Policy reports</h3><span>{reports.length} reports</span></div>
           {reports.length ? reports.map(report => <article className="lpg-report" key={report.id}><div><b>{groups.find(group => group.id === report.group_id)?.name || "Deleted group"}</b><p>{report.reason}</p><small>{new Date(report.created_at).toLocaleString()} · {report.status}</small></div><div><button onClick={() => void updateReport(report,"reviewed")}>Reviewed</button><button onClick={() => void updateReport(report,"actioned")}>Actioned</button><button onClick={() => void updateReport(report,"dismissed")}>Dismiss</button></div></article>) : <p className="lpg-muted">No reports have been submitted.</p>}
         </div>
-      ) : selected ? (
-        <div className="lpg-chat">
-          <div className="lpg-chat-head"><button onClick={() => setSelected(null)}><ArrowLeft size={16} /> Groups</button><div><b>{selected.name}</b><small>{members.length} members · {selected.purpose}</small></div><span className="lpg-active-dot" /></div>
-          <div className="lpg-policy"><Shield size={15} /><span>{selected.policies}</span></div>
-          <div className="lpg-member-strip"><b>Members</b>{members.map(member => <span key={member.user_id}>{member.profile?.display_name || member.profile?.username || "Member"}{member.role === "owner" ? " · Owner" : ""}</span>)}</div>
-          {members.some(member => member.user_id === user.id && ["owner","admin"].includes(member.role)) && <form className="lpg-add-member" onSubmit={addMember}><input value={memberUsername} onChange={event => setMemberUsername(event.target.value)} placeholder="Add member by username" /><button disabled={busy}><Plus size={14} /> Add</button></form>}
-          <div className="lpg-messages">
-            {messages.map(item => <article className={"lpg-message " + (item.sender_id === user.id ? "mine" : "")} key={item.id}><p>{item.body}</p><small>{item.sender_id === user.id ? "You" : members.find(member => member.user_id === item.sender_id)?.profile?.display_name || "Member"} · {new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{item.pending ? " · Waiting for connection" : ""}</small><button onClick={() => setReportMessage(item)} aria-label="Report message"><CircleAlert size={13} /></button></article>)}
-            {!messages.length && <div className="lpg-empty"><MessageCircle size={26} /><p>Start the conversation in {selected.name}.</p></div>}
-          </div>
-          <form className="lpg-send" onSubmit={sendMessage}><input value={draft} onChange={event => setDraft(event.target.value)} placeholder={navigator.onLine ? "Write a group message..." : "Offline — message will send when connected"} /><button disabled={!draft.trim()}><Send size={17} /></button></form>
+       ) : selected ? (
+        <>
+          <LumenUserGroupChat targetGroupId={selected.id} onClose={() => setSelected(null)} onReportMessage={message => setReportMessage({ id: message.id, group_id: selected.id, sender_id: message.sender_id, body: message.body, created_at: message.created_at })} />
           {reportMessage && <form className="lpg-report-form" onSubmit={submitReport}><div><b>Report a message</b><button type="button" onClick={() => setReportMessage(null)}><X size={15} /></button></div><textarea required minLength={5} maxLength={1200} value={reportReason} onChange={event => setReportReason(event.target.value)} placeholder="Explain which group policy may have been violated..." /><button className="lpg-primary">Send report to administrator</button></form>}
-        </div>
+        </>
       ) : (
         <div className="lpg-list">
           {memberVisibleGroups.map(group => <button className="lpg-group-card" key={group.id} onClick={() => { if (group.status === "active" && myGroupIds.has(group.id)) setSelected(group); else if (group.creator_id === user.id) setNotice("This group request is " + group.status + "."); }}>
