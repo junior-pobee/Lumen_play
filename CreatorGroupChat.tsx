@@ -1199,7 +1199,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
   if (!authReady) return <section className="chat-platform chat-group-platform"><div className="chat-auth-card"><span>Restoring your account…</span></div></section>;
 
   return (
-    <section className={"chat-platform chat-group-platform" + (selectedGroup ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
+    <section className="chat-platform chat-group-platform" onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / CREATOR GROUPS</div><h1>Group <span>conversations.</span></h1><p>Creator communities, connected in real time.</p></div>
         <div className="chat-heading-actions"><ChatPushSetup /><button type="button" className="chat-notification-button" onClick={() => { setUnreadCount(0); setNotification(""); }} aria-label="Dismiss group notifications"><Bell size={17} />{unreadCount > 0 && <small>{unreadCount}</small>}</button><button type="button" className="outline-action" onClick={onClose}><ArrowLeft size={15} /> Private chats</button></div>
