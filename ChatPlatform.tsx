@@ -490,6 +490,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     void refreshGroupState();
     const channel = supabase.channel("chat-group-inbox-" + user.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "creator_group_members", filter: "user_id=eq." + user.id }, () => { void refreshGroupState(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_members", filter: "user_id=eq." + user.id }, () => { void refreshGroupState(); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_group_notifications", filter: "recipient_id=eq." + user.id }, async payload => {
         const row = payload.new as any;
         const [actor, group] = await Promise.all([
