@@ -450,7 +450,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       setGroups(next);
       setSelectedGroup(current => {
         const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
-        return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
+        return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : null);
       });
       setLoading(false);
       setNotice(cached ? "Offline mode: showing groups and messages saved on this device. Sending requires internet." : "No saved group chats are available offline yet.");
@@ -461,7 +461,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       const cached = await readGroupChatCache<GroupRow[]>(cacheKey);
       if (cached) {
         setGroups(cached);
-        setSelectedGroup(current => current || cached[0] || null);
+        setSelectedGroup(current => current);
         setNotice("Could not reach the server. Showing groups saved on this device.");
       } else setNotice(error.message);
       setLoading(false);
@@ -472,7 +472,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     void writeGroupChatCache(cacheKey, next);
     setSelectedGroup(current => {
       const target = targetGroupId ? next.find(group => group.id === targetGroupId) : null;
-      return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : next[0] || null);
+      return target || (current && next.some(group => group.id === current.id) ? next.find(group => group.id === current.id) || current : null);
     });
     setLoading(false);
   }, [user?.id, targetGroupId]);
