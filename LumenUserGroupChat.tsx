@@ -5,7 +5,7 @@ import { supabase } from "./supabaseClient";
 import ChatPushSetup from "./ChatPushSetup";
 import { sendChatPushNotification } from "./chatPushNotifications";
 
-type GroupRow = { id: string; name: string; admin_id: string; created_at: string; disabled_at?: string | null };
+type GroupRow = { id: string; name: string; admin_id: string; created_at: string; purpose?: string; policies?: string; disabled_at?: string | null };
 type GroupMember = { id: string; group_id: string; user_id: string; added_by: string; is_active: boolean; role?: string; profile?: GroupProfile };
 type GroupProfile = { id: string; username: string; display_name: string; avatar_path?: string | null };
 type GroupMessage = { id: string; group_id: string; sender_id: string; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size?: number | null; attachment_batch_id?: string | null; attachment_url?: string; sender?: GroupProfile; reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null };
@@ -250,9 +250,9 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     if (!user?.id || groupCallStateRef.current !== "idle") return;
     const { data: call } = await supabase.from("lumen_group_calls").select("id,group_id,caller_id,media_type,created_at").eq("group_id", groupId).eq("caller_id", callerId).eq("status", "ringing").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!call || Date.now() - new Date(call.created_at).getTime() > 45000) return;
-    const { data: group } = await supabase.from("lumen_groups").select("id,name,creator_id,created_at,status").eq("id", groupId).maybeSingle();
+    const { data: group } = await supabase.from("lumen_groups").select("id,name,creator_id,created_at,status,purpose,policies").eq("id", groupId).maybeSingle();
     if (!group || group.status !== "active") return;
-    setSelectedGroup({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at });
+    setSelectedGroup({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at, purpose: group.purpose, policies: group.policies });
     setGroupCallId(call.id);
     groupCallSessionRef.current = call.id;
     setGroupCallCaller(callerId);
@@ -456,7 +456,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       setNotice(cached ? "Offline mode: showing groups and messages saved on this device. Sending requires internet." : "No saved group chats are available offline yet.");
       return;
     }
-    const { data, error } = await supabase.from("lumen_group_members").select("group_id,lumen_groups(id,name,creator_id,created_at,status)").eq("user_id", user.id);
+    const { data, error } = await supabase.from("lumen_group_members").select("group_id,lumen_groups(id,name,creator_id,created_at,status,purpose,policies)").eq("user_id", user.id);
     if (error) {
       const cached = await readGroupChatCache<GroupRow[]>(cacheKey);
       if (cached) {
@@ -467,7 +467,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       setLoading(false);
       return;
     }
-    const next = (data || []).map((row: any) => Array.isArray(row.lumen_groups) ? row.lumen_groups[0] : row.lumen_groups).filter((group: any) => group && group.status === "active").map((group: any) => ({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at, disabled_at: null })) as GroupRow[];
+    const next = (data || []).map((row: any) => Array.isArray(row.lumen_groups) ? row.lumen_groups[0] : row.lumen_groups).filter((group: any) => group && group.status === "active").map((group: any) => ({ id: group.id, name: group.name, admin_id: group.creator_id, created_at: group.created_at, purpose: group.purpose, policies: group.policies, disabled_at: null })) as GroupRow[];
     setGroups(next);
     void writeGroupChatCache(cacheKey, next);
     setSelectedGroup(current => {
@@ -1205,9 +1205,10 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
         <main className={"chat-panel " + (selectedGroup ? "chat-panel-active" : "")}>
           {!selectedGroup ? <div className="chat-welcome"><div className="chat-welcome-icon"><Users size={30} /></div><h2>Your creator groups.</h2><p>When a creator adds you to a group, it appears here with a notification.</p></div> : <>
             <header className="chat-thread-header">
-              <div className="chat-thread-person"><span className="chat-avatar"><Users size={18} /></span><span><b>{selectedGroup.name}</b><small>{members.length} active members</small></span></div>
+              <div className="chat-thread-person"><span className="chat-avatar"><Users size={18} /></span><span><b>{selectedGroup.name}</b><small>{members.length} active members{selectedGroup.purpose ? " · " + selectedGroup.purpose : ""}</small></span></div>
               <div className="chat-thread-actions"><button type="button" onClick={() => void startGroupCall("audio")} disabled={groupCallState !== "idle" || !groupCallChannelReady} title="Start group audio call"><Phone size={16} /></button><button type="button" onClick={() => void startGroupCall("video")} disabled={groupCallState !== "idle" || !groupCallChannelReady} title="Start group video call"><Video size={16} /></button><button type="button" onClick={() => { setSelectedGroup(null); setMembersOpen(false); setEmojiOpen(false); setStickersOpen(false); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }} title="Close group and return to groups"><ArrowLeft size={17} /></button><button type="button" onClick={() => setMembersOpen(value => !value)} title="View members and add creators"><Users size={16} /></button><button type="button" onClick={() => { setEmojiOpen(value => !value); setStickersOpen(false); }} title="Emoji"><SmilePlus size={16} /></button><button type="button" onClick={() => void clearGroupWorkspace()} disabled={sending} title="Clear workspace"><Eraser size={16} /></button>{isAdmin && <button type="button" onClick={() => setGroupNameDraft(selectedGroup.name)} title="Edit group name"><BadgeCheck size={16} /></button>}</div>
             </header>
+            {selectedGroup.policies && <div className="chat-data-note"><ShieldCheck size={15}/><span>{selectedGroup.policies}</span></div>}
             {isAdmin && <form className="chat-group-rename" onSubmit={renameGroup}><input value={groupNameDraft} onChange={event => setGroupNameDraft(event.target.value)} maxLength={80} aria-label="Group name" /><button type="submit" disabled={renaming || !groupNameDraft.trim()}>{renaming ? "Saving…" : "Save name"}</button></form>}
             {membersOpen && <section className="chat-group-members"><div className="chat-group-members-head"><b>Group members</b><button type="button" onClick={() => setMembersOpen(false)}><X size={15} /></button></div>{members.map(member => <div className="chat-group-member" key={member.id}><button type="button" className="chat-group-member-avatar" onClick={() => member.profile && onOpenProfile?.(member.profile)} aria-label={"Open " + (member.profile?.display_name || "creator") + " profile"}>{member.profile?.avatar_path ? <img src={avatarUrl(member.profile.avatar_path)} alt="" /> : <Users size={15} />}</button><button type="button" className="chat-group-member-profile-link" onClick={() => member.profile && onOpenPrivateChat?.(member.profile)}><b>{member.profile?.display_name || "Creator"}</b><small>@{member.profile?.username || "creator"}{member.user_id === selectedGroup.admin_id ? " · Admin" : ""}</small></button>{isAdmin && member.user_id !== user?.id && <button type="button" onClick={() => void removeGroupMember(member)} title="Remove member"><Trash2 size={14} /></button>}</div>)}<form className="chat-group-member-search" onSubmit={searchGroupMembers}><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Find creators to add" /><button type="submit" disabled={memberSearchBusy || !memberSearch.trim()}><Search size={15} /></button></form>{memberSearchBusy && <small>Searching creators…</small>}{memberResults.map(person => <button type="button" className="chat-group-add-result" key={person.id} disabled={addingMemberId !== null} onClick={() => void addGroupMember(person)}><span><b>{person.display_name}</b><small>@{person.username}</small></span>{addingMemberId === person.id ? <small>Adding…</small> : <Plus size={16} />}</button>)}</section>}
             {groupCallState !== "idle" && <section className="chat-group-call-panel">
