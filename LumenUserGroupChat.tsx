@@ -699,14 +699,15 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
         });
         if (selectedGroupRef.current?.id === incoming.group_id && document.visibilityState === "visible") void markGroupRead(incoming.group_id);
       })
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "lumen_group_messages", filter: "group_id=eq." + selectedGroup.id }, payload => {
-        const row = payload.old as any;
+      .on("broadcast", { event: "group-message-deleted" }, payload => {
+        const deleted = payload.payload as { group_id?: string; message_id?: string };
+        if (deleted.group_id !== selectedGroup.id || !deleted.message_id) return;
         setMessages(current => {
-          const next = current.filter(item => item.id !== row.id);
+          const next = current.filter(item => item.id !== deleted.message_id);
           void writeGroupChatCache("lumen-group-messages:" + user?.id + ":" + selectedGroup.id, next.map(message => ({ ...message, attachment_url: "" })));
           return next;
         });
-        setReactions(current => current.filter(item => item.message_id !== row.id));
+        setReactions(current => current.filter(item => item.message_id !== deleted.message_id));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_members", filter: "group_id=eq." + selectedGroup.id }, () => { void loadMembers(selectedGroup.id); void loadGroups(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_group_reactions", filter: "group_id=eq." + selectedGroup.id }, payload => {
@@ -1157,6 +1158,14 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     if (forEveryone) {
       const { error } = await supabase.from("lumen_group_messages").delete().eq("id", message.id).eq("sender_id", user.id);
       if (error) { setNotice(error.message); return; }
+      if (groupCallChannelRef.current) {
+        const broadcastStatus = await groupCallChannelRef.current.send({
+          type: "broadcast",
+          event: "group-message-deleted",
+          payload: { group_id: selectedGroup.id, message_id: message.id }
+        });
+        if (broadcastStatus !== "ok") setNotice("Message deleted, but the live update could not be delivered to every member.");
+      }
       if (message.attachment_path) await supabase.storage.from("chat-attachments").remove([message.attachment_path]);
     } else {
       const { error } = await supabase.from("lumen_group_message_hides").insert({ message_id: message.id, user_id: user.id });
