@@ -223,8 +223,17 @@ export default function LumenPlayGroups({ onOpenChat, onOpenProfile }: { onOpenC
 
   async function submitRequest(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!user) {
       setNotice("Sign in before requesting a group.");
+      return;
+    }
+    if (!navigator.onLine) {
+      setNotice("Connect to the internet to submit your group for approval.");
+      return;
+    }
+    if (groupName.trim().length < 3 || purpose.trim().length < 10 || policies.trim().length < 10) {
+      setNotice("Please complete the group name, purpose and policies before submitting.");
       return;
     }
     if (!accepted) {
@@ -232,25 +241,27 @@ export default function LumenPlayGroups({ onOpenChat, onOpenProfile }: { onOpenC
       return;
     }
     setBusy(true);
-    const { error } = await supabase.from("lumen_groups").insert({
-      creator_id: user.id,
-      name: groupName.trim(),
-      purpose: purpose.trim(),
-      policies: policies.trim(),
-      status: "pending"
-    });
-    setBusy(false);
-    if (error) {
-      setNotice(error.message);
-      return;
+    try {
+      const { error } = await supabase.from("lumen_groups").insert({
+        creator_id: user.id,
+        name: groupName.trim(),
+        purpose: purpose.trim(),
+        policies: policies.trim(),
+        status: "pending"
+      });
+      if (error) throw error;
+      setGroupName("");
+      setPurpose("");
+      setPolicies("");
+      setAccepted(false);
+      setShowRequest(false);
+      setNotice("Your group request has been sent to the Lumen Play administrator.");
+      await loadGroups();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Your group request could not be submitted. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    setGroupName("");
-    setPurpose("");
-    setPolicies("");
-    setAccepted(false);
-    setShowRequest(false);
-    setNotice("Your group request has been sent to the Lumen Play administrator.");
-    void loadGroups();
   }
 
   async function sendMessage(event: React.FormEvent) {
