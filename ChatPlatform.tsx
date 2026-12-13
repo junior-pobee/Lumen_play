@@ -379,15 +379,18 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   callStateRef.current = callState;
 
   useEffect(() => {
+    if (!user?.id) return;
     const handleCommunityGroupDeleted = () => {
-      setShowGroupChats(false);
-      setShowCommunityGroups(false);
-      setGroupToastGroupId(null);
-      setGroupUnreadCount(0);
+      void supabase.from("lumen_group_members").select("group_id", { count: "exact", head: true }).eq("user_id", user.id).then(({ count, error }) => {
+        if (error) return;
+        const remainingGroups = count || 0;
+        setCommunityGroupCount(remainingGroups);
+        if (remainingGroups === 0) setShowCommunityGroups(false);
+      });
     };
     window.addEventListener("lumen-community-group-deleted", handleCommunityGroupDeleted);
     return () => window.removeEventListener("lumen-community-group-deleted", handleCommunityGroupDeleted);
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     const applyPeople = (current: ChatUser[]) => {
