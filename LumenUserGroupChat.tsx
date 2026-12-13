@@ -261,7 +261,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       setMessages([]);
       setReactions([]);
       setMembersOpen(false);
-      onCloseRef.current();
+      setNotice("This community group was deleted. Your other groups and private chats are still available.");
     };
     window.addEventListener("lumen-community-group-deleted", handleGroupDeleted);
     return () => window.removeEventListener("lumen-community-group-deleted", handleGroupDeleted);
