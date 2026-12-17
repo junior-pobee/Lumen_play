@@ -333,7 +333,7 @@ function App() {
       <aside className={"sidebar " + (mobileMenu ? "sidebar-open" : "")}>
         <button className="brand-lockup" onClick={() => selectSection("Home")}>
           <span className="brand-symbol"><img className="lumen-brand-logo" src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></span>
-          <span><strong>LUMEN <span style={{ color: "#3569b8" }}>PLAY</span></strong><small>WATCH BEYOND</small></span>
+          <span><strong>LUMEN <span className="brand-play">PLAY</span></strong><small>WATCH BEYOND</small></span>
         </button>
         <div className="nav-caption">YOUR SPACE</div>
         <nav className="side-nav">
