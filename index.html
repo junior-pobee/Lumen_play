@@ -20,18 +20,6 @@
   <body>
     <div id="root"><div class="gl-html-startup"><img src="%BASE_URL%icons/grand-lumen-icon.svg" alt="Lumen Play" /></div></div>
     <script type="module" src="/main.tsx"></script>
-    <script>
-      if ("serviceWorker" in navigator) {
-        let reloading = false;
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (reloading) return;
-          reloading = true;
-          window.location.reload();
-        });
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("/Lumen_play/sw.js", { scope: "/Lumen_play/", updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
-        });
-      }
-    </script>
+
   </body>
 </html>
