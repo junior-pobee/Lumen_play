@@ -1505,12 +1505,13 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function recordStatusView(video: CreatorVideo) {
-    if (!user || user.id === video.user_id) return;
-    const { error } = await supabase.from("video_views").upsert(
-      { video_id: video.id, viewer_id: user.id },
-      { onConflict: "video_id,viewer_id", ignoreDuplicates: true }
+    const { data: authResult, error: authError } = await supabase.auth.getUser();
+    const viewerId = authResult.user?.id;
+    if (authError || !viewerId || viewerId === video.user_id) return;
+    const { error } = await supabase.from("video_views").insert(
+      { video_id: video.id, viewer_id: viewerId }
     );
-    if (error) setMessage(error.message);
+    if (error && error.code !== "23505") setMessage(error.message);
   }
 
   async function openStatus(index: number) {
