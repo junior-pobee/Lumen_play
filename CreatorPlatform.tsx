@@ -322,61 +322,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, []);
 
   useEffect(() => {
-    if (mode !== "feed" || !showAllVideos || feedPaused || !feedViewportRef.current) return;
-    const postCount = activeCreator ? videos.filter(video => video.user_id === activeCreator.id).length : videos.length;
-    if (postCount < 2) return;
-    const viewport = feedViewportRef.current;
-    let frame = 0;
-    let previousTime = 0;
-    let pauseUntil = 0;
-    const speed = 76;
-    const move = (time: number) => {
-      if (pauseUntil) {
-        if (time < pauseUntil) {
-          previousTime = time;
-          frame = window.requestAnimationFrame(move);
-          return;
-        }
-        viewport.scrollLeft = 0;
-        pauseUntil = 0;
-        previousTime = time;
-        frame = window.requestAnimationFrame(move);
-        return;
-      }
-      if (previousTime) {
-        const cycleEnd = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-        if (cycleEnd > 0) {
-          viewport.scrollLeft += speed * Math.min((time - previousTime) / 1000, 0.05);
-          if (viewport.scrollLeft >= cycleEnd) {
-            viewport.scrollLeft = cycleEnd;
-            pauseUntil = time + 1500;
-          }
-        }
-      }
-      previousTime = time;
-      frame = window.requestAnimationFrame(move);
-    };
-    frame = window.requestAnimationFrame(move);
-    return () => window.cancelAnimationFrame(frame);
-  }, [mode, showAllVideos, feedPaused, videos, activeCreator?.id]);
-
-  useEffect(() => {
-    const viewport = feedViewportRef.current;
-    if (mode !== "feed" || !showAllVideos || !viewport) return;
-    const handleWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-        event.preventDefault();
-        viewport.scrollLeft += event.deltaY;
-      }
-      setFeedPaused(true);
-      scheduleFeedResume(viewport);
-    };
-    viewport.addEventListener("wheel", handleWheel, { passive: false });
-    return () => viewport.removeEventListener("wheel", handleWheel);
-  }, [mode, showAllVideos]);
-
-
-  useEffect(() => {
     let alive = true;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
