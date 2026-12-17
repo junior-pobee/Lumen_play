@@ -1585,7 +1585,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         {user && <div className="creator-heading-actions"><div className="creator-groups-launcher"><button type="button" className="creator-groups-launch" onClick={() => setShowGroupsMenu(value => !value)} aria-expanded={showGroupsMenu} aria-label="Open Groups"><span><Users size={19} /></span><small>Groups</small></button>{showGroupsMenu && <div className="creator-groups-dropdown"><div className="creator-groups-dropdown-head"><b>Groups</b><button type="button" onClick={() => setShowGroupsMenu(false)} aria-label="Close groups"><X size={16} /></button></div><LumenPlayGroups /></div>}</div><button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button></div>}
       </div>
       <div className="creator-tabs">
-        <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Videos</button>
+        <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Posts</button>
         <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Search size={15} /> Explore</button>
         <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
