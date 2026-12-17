@@ -2,6 +2,10 @@ const CACHE_NAME = "lumen-play-shell-v24";
 const APP_ROOT = "/Lumen_play/";
 const BLOCKED_PATHS = ["/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/"];
 
+self.addEventListener("message", event => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("install", event => {
   event.waitUntil(
     fetch(APP_ROOT, { cache: "no-store" })
@@ -9,7 +13,7 @@ self.addEventListener("install", event => {
         if (!response.ok) throw new Error("App shell update failed");
         return caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, response));
       })
-      .then(() => self.skipWaiting())
+      
   );
 });
 
