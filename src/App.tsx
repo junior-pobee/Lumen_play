@@ -103,6 +103,8 @@ function App() {
   const [profilePopup, setProfilePopup] = useState<any>(null);
   const [profileFollowing, setProfileFollowing] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(saved));
@@ -138,6 +140,48 @@ function App() {
     document.documentElement.dataset.theme = "light";
     const startupTimer = window.setTimeout(() => setStartupVisible(false), 1200);
     return () => window.clearTimeout(startupTimer);
+  }, []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let registration: ServiceWorkerRegistration | null = null;
+    let applyingUpdate = false;
+    let intervalId = 0;
+    const handleControllerChange = () => {
+      if (applyingUpdate) window.location.reload();
+    };
+    const checkForUpdate = () => {
+      if (document.visibilityState === "visible") void registration?.update().catch(() => {});
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js", {
+      scope: import.meta.env.BASE_URL,
+      updateViaCache: "none"
+    }).then(nextRegistration => {
+      registration = nextRegistration;
+      if (nextRegistration.waiting && navigator.serviceWorker.controller) setWaitingWorker(nextRegistration.waiting);
+      nextRegistration.addEventListener("updatefound", () => {
+        const installingWorker = nextRegistration.installing;
+        if (!installingWorker) return;
+        installingWorker.addEventListener("statechange", () => {
+          if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+            setWaitingWorker(nextRegistration.waiting || installingWorker);
+            setUpdateDismissed(false);
+          }
+        });
+      });
+      checkForUpdate();
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+      intervalId = window.setInterval(checkForUpdate, 30 * 60 * 1000);
+    }).catch(() => {});
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (intervalId) window.clearInterval(intervalId);
+    };
   }, []);
 
   useEffect(() => {
@@ -439,6 +483,22 @@ function App() {
               }}><MessageCircle size={16} /> Message</button>
             </div>
           </section>
+        </div>
+      )}
+      {waitingWorker && !updateDismissed && (
+        <div className="lumen-update-banner" role="status" aria-live="polite">
+          <div className="lumen-update-copy">
+            <span className="lumen-update-icon"><Sparkles size={17} /></span>
+            <span><strong>Update available</strong><small>A newer version of Lumen Play is ready.</small></span>
+          </div>
+          <div className="lumen-update-actions">
+            <button type="button" className="lumen-update-later" onClick={() => setUpdateDismissed(true)}>Later</button>
+            <button type="button" className="lumen-update-now" onClick={() => {
+              setUpdateDismissed(true);
+              waitingWorker.postMessage({ type: "SKIP_WAITING" });
+              window.setTimeout(() => window.location.reload(), 8000);
+            }}>Update now</button>
+          </div>
         </div>
       )}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
