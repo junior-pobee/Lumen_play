@@ -1481,6 +1481,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   async function toggleCreatorVideoRail() {
     if (showAllVideos) {
+      setStatusViewerOpen(false);
+      setStatusActivityVideo(null);
       setShowAllVideos(false);
       return;
     }
