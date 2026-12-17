@@ -16,6 +16,31 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>Lumen Play — Watch Beyond</title>
+    <script>
+      (() => {
+        let lastTouchY = 0;
+        const hasScrollableParentAboveTop = target => {
+          let element = target instanceof Element ? target : null;
+          while (element && element !== document.documentElement) {
+            const style = window.getComputedStyle(element);
+            const scrollable = /(auto|scroll|overlay)/.test(style.overflowY) && element.scrollHeight > element.clientHeight;
+            if (scrollable && element.scrollTop > 0) return true;
+            element = element.parentElement;
+          }
+          return (document.scrollingElement?.scrollTop || window.scrollY || 0) > 0;
+        };
+        document.addEventListener("touchstart", event => {
+          if (event.touches.length === 1) lastTouchY = event.touches[0].clientY;
+        }, { passive: true, capture: true });
+        document.addEventListener("touchmove", event => {
+          if (event.touches.length !== 1) return;
+          const currentTouchY = event.touches[0].clientY;
+          const movingDown = currentTouchY > lastTouchY;
+          lastTouchY = currentTouchY;
+          if (movingDown && !hasScrollableParentAboveTop(event.target)) event.preventDefault();
+        }, { passive: false, capture: true });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"><div class="gl-html-startup"><img src="%BASE_URL%icons/grand-lumen-icon.svg" alt="Lumen Play" /></div></div>
