@@ -635,4 +635,3 @@ body,.app-shell{overscroll-behavior-y:none!important;overscroll-behavior-x:none!
 .lumen-update-now{border:1px solid #1c4f91;background:#1c4f91;color:#fff}
 @media(max-width:480px){.lumen-update-banner{align-items:flex-start;flex-direction:column;gap:11px;padding:12px}.lumen-update-actions{width:100%;justify-content:flex-end}.lumen-update-actions button{min-width:78px}}
 
-.brand-lockup .brand-play{color:#3569b8!important}
