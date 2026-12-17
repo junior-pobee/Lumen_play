@@ -1709,3 +1709,22 @@ body{font-size:16px}
 .creator-status-activity-list small{color:#8090a5;font-size:9px}
 .creator-status-activity-list time{color:#7b8799;font-size:9px;text-align:right}
 @media(max-width:620px){.creator-status-screen{margin:14px 0 24px;padding:14px;border-radius:17px}.creator-status-screen-head{align-items:flex-start}.creator-status-screen-head p{max-width:230px;font-size:10px}.creator-status-card{gap:9px;padding:9px}.creator-status-thumb{flex-basis:52px;width:52px;height:64px}.creator-status-viewer{padding:10px 9px 12px}.creator-status-media{border-radius:12px}.creator-status-media video{max-height:calc(100dvh - 255px)}.creator-status-nav{top:45%;width:32px;height:44px;font-size:24px}.creator-status-prev{left:5px}.creator-status-next{right:5px}.creator-status-actions{gap:5px}.creator-status-actions button{padding:7px 8px;font-size:9px}.creator-status-activity-backdrop{padding:8px}.creator-status-activity{max-height:82dvh}.creator-status-activity-list time{max-width:112px}}
+
+
+
+.creator-status-screen{margin:22px 0 34px;padding:clamp(8px,1.5vw,18px) 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--text)}
+.creator-status-screen-head h2,.creator-status-group-title,.creator-status-copy b{color:var(--text)}
+.creator-status-screen-head .eyebrow{color:var(--muted,#718096)}
+.creator-status-screen-head p,.creator-status-group-title span,.creator-status-copy small{color:var(--muted,#64748b)}
+.creator-status-close{border:1px solid var(--line);background:transparent;color:var(--text)}
+.creator-status-group{margin-top:24px}
+.creator-status-card{gap:14px;padding:12px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);box-shadow:none}
+.creator-status-card:hover{border-color:var(--line);background:transparent;transform:none}
+.creator-status-row-avatar{width:54px;height:54px;flex-basis:54px;border:2px solid #56a7e8;background:var(--surface-2,#eef2f7);color:var(--text);font-size:16px}
+.creator-status-row-avatar img{width:100%;height:100%;object-fit:cover}
+.creator-status-copy{gap:5px}
+.creator-status-copy b{font-size:13px;font-weight:750}
+.creator-status-copy small{font-size:11px;line-height:1.45}
+.creator-status-copy small:last-child{overflow-wrap:anywhere;white-space:normal}
+.creator-status-arrow{color:var(--muted,#718096);font-size:22px}
+@media(max-width:620px){.creator-status-screen{margin:14px 0 24px;padding:8px 0}.creator-status-card{gap:11px;padding:11px 2px}.creator-status-row-avatar{width:48px;height:48px;flex-basis:48px}}
