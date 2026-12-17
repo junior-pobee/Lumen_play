@@ -35,6 +35,8 @@ jobs:
             echo "VITE_YOUTUBE_API_KEY is missing from GitHub Actions secrets."
             exit 1
           fi
+      - name: Create release version
+        run: printf '{"version":"%s"}\n' "$GITHUB_SHA" > public/version.json
       - name: Build application
         run: npm run build
       - name: Upload Pages artifact
