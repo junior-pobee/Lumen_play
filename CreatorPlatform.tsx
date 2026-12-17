@@ -309,57 +309,17 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [exploreVisibilityPassword, setExploreVisibilityPassword] = useState("");
   const [exploreVisibilityError, setExploreVisibilityError] = useState("");
   const [exploreVisibilityBusy, setExploreVisibilityBusy] = useState(false);
-  const [feedPaused, setFeedPaused] = useState(false);
-  const [feedTiming, setFeedTiming] = useState({ duration: 26, interval: 6.2 });
   const [profileActionCreator, setProfileActionCreator] = useState<Creator | null>(null);
   const [profilePreview, setProfilePreview] = useState<Creator | null>(null);
-  const feedViewportRef = useRef<HTMLDivElement | null>(null);
-  const feedResumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const profilePreviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingProfileCreator = useRef<Creator | null>(null);
   const profileLongPressTriggered = useRef(false);
   const suppressProfileClick = useRef(false);
   const likeRequests = useRef(new Set<string>());
 
-  function scheduleFeedResume(viewport: HTMLDivElement) {
-    if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current);
-    feedResumeTimer.current = setTimeout(() => {
-      const activeElement = document.activeElement;
-      const editingComment = Boolean(activeElement && viewport.contains(activeElement) && activeElement.matches("input,textarea,[contenteditable='true']"));
-      if (!viewport.matches(":hover") && !editingComment) setFeedPaused(false);
-    }, 5000);
-  }
-
   useEffect(() => () => {
-    if (feedResumeTimer.current) clearTimeout(feedResumeTimer.current);
     if (profilePreviewTimer.current) clearTimeout(profilePreviewTimer.current);
   }, []);
-
-  useEffect(() => {
-    if (mode !== "feed" || !showAllVideos || !feedViewportRef.current) return;
-    const viewport = feedViewportRef.current;
-    const updateTiming = () => {
-      const parentWidth = viewport.parentElement?.clientWidth || viewport.clientWidth;
-      const mobile = window.innerWidth <= 760;
-      const itemCount = activeCreator ? videos.filter(video => video.user_id === activeCreator.id).length : videos.length;
-      const gap = mobile ? 14 : 16;
-      const cardWidth = mobile
-        ? Math.min(310, Math.max(180, parentWidth * 0.78))
-        : Math.max(220, (parentWidth - Math.max(itemCount, 1) * gap) / Math.max(itemCount, 1));
-      const cycleWidth = itemCount > 1 ? itemCount * (cardWidth + gap) : parentWidth;
-      const speed = 105;
-      viewport.style.width = "100%";
-      viewport.style.maxWidth = "100%";
-      viewport.style.marginInline = "0";
-      viewport.style.setProperty("--creator-card-width", cardWidth + "px");
-      viewport.style.setProperty("--creator-feed-gap", gap + "px");
-      setFeedTiming({ duration: Math.max(3, cycleWidth / speed), interval: (cardWidth + gap) / speed });
-    };
-    updateTiming();
-    const observer = new ResizeObserver(updateTiming);
-    if (viewport.parentElement) observer.observe(viewport.parentElement);
-    return () => observer.disconnect();
-  }, [mode, showAllVideos, activeCreator?.id, videos]);
 
   useEffect(() => {
     if (mode !== "feed" || !showAllVideos || feedPaused || !feedViewportRef.current) return;
@@ -1769,7 +1729,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
             <div className="creator-feed-video-toggle"><button className="primary-button creator-see-all-button" onClick={() => void toggleCreatorVideoRail()}><span className="creator-see-all-label">{showAllVideos ? "Hide Posts" : "See All Posts"}</span><span className="creator-see-all-count">{visibleVideos.length}</span><span className="creator-see-all-arrow">→</span></button></div>
             {showAllVideos && <div className="creator-status-screen">
               <div className="creator-status-screen-head"><div><span className="eyebrow">LUMEN PLAY / UPDATES</span><h2>Updates</h2><p>Recent posts from creators and your own status activity.</p></div><button type="button" className="creator-status-close" onClick={() => setShowAllVideos(false)}><X size={17} /> Close</button></div>
-              {user && <section className="creator-status-group"><div className="creator-status-group-title"><b>My Status</b><span>{visibleVideos.filter(item => item.user_id === user.id).length} updates</span></div><div className="creator-status-list">{visibleVideos.filter(item => item.user_id === user.id).map(video => <button type="button" className="creator-status-card creator-status-own" key={video.id} onClick={() => void openStatus(visibleVideos.findIndex(item => item.id === video.id))}><span className="creator-status-thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <Play size={24} />}</span><span className="creator-status-copy"><b>{video.title}</b><small>{new Date(video.created_at).toLocaleString()}</small><small><Eye size={13} /> {statusViewCounts[video.id] ?? "View"} views · <Heart size={13} /> {video.likes || 0} likes</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>}
+              {user && <section className="creator-status-group"><div className="creator-status-group-title"><b>My Status</b><span>{videos.filter(item => item.user_id === user.id).length} updates</span></div><div className="creator-status-list">{videos.filter(item => item.user_id === user.id).map(video => <button type="button" className="creator-status-card creator-status-own" key={video.id} onClick={() => void openStatus(visibleVideos.findIndex(item => item.id === video.id))}><span className="creator-status-thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <Play size={24} />}</span><span className="creator-status-copy"><b>{video.title}</b><small>{new Date(video.created_at).toLocaleString()}</small><small><Eye size={13} /> {statusViewCounts[video.id] ?? "View"} views · <Heart size={13} /> {video.likes || 0} likes</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>}
               <section className="creator-status-group"><div className="creator-status-group-title"><b>Recent Updates</b><span>{visibleVideos.filter(item => item.user_id !== user?.id).length} updates</span></div><div className="creator-status-list">{visibleVideos.filter(item => item.user_id !== user?.id).map(video => <button type="button" className="creator-status-card" key={video.id} onClick={() => void openStatus(visibleVideos.findIndex(item => item.id === video.id))}><span className="creator-status-thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <Play size={24} />}</span><span className="creator-status-copy"><b>{video.profiles?.display_name || video.profiles?.username || "Creator"}</b><small>@{video.profiles?.username || "creator"} · {new Date(video.created_at).toLocaleString()}</small><small>{video.title}</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>
               {!visibleVideos.length && <div className="creator-status-empty">No updates are available yet.</div>}
               {statusViewerOpen && visibleVideos[statusIndex] && createPortal(<div className="creator-status-viewer" role="dialog" aria-modal="true" aria-label="Status viewer">
