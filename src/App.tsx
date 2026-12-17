@@ -137,6 +137,35 @@ function App() {
   }, [history]);
 
   useEffect(() => {
+    let startY = 0;
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length === 1) startY = event.touches[0].clientY;
+    };
+    const handleTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const currentY = event.touches[0].clientY;
+      if (currentY <= startY || window.scrollY > 0) {
+        startY = currentY;
+        return;
+      }
+      let element = event.target instanceof Element ? event.target : null;
+      while (element && element !== document.documentElement) {
+        const style = window.getComputedStyle(element);
+        const canScrollVertically = /(auto|scroll|overlay)/.test(style.overflowY) && element.scrollHeight > element.clientHeight;
+        if (canScrollVertically && element.scrollTop > 0) return;
+        element = element.parentElement;
+      }
+      event.preventDefault();
+    };
+    document.addEventListener("touchstart", handleTouchStart, { passive: true, capture: true });
+    document.addEventListener("touchmove", handleTouchMove, { passive: false, capture: true });
+    return () => {
+      document.removeEventListener("touchstart", handleTouchStart, true);
+      document.removeEventListener("touchmove", handleTouchMove, true);
+    };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = "light";
     const startupTimer = window.setTimeout(() => setStartupVisible(false), 1200);
     return () => window.clearTimeout(startupTimer);
