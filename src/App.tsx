@@ -104,6 +104,7 @@ function App() {
   const [profileFollowing, setProfileFollowing] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [availableRelease, setAvailableRelease] = useState("");
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
   useEffect(() => {
@@ -144,44 +145,39 @@ function App() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    let registration: ServiceWorkerRegistration | null = null;
-    let applyingUpdate = false;
-    let intervalId = 0;
-    const handleControllerChange = () => {
-      if (applyingUpdate) window.location.reload();
-    };
-    const checkForUpdate = () => {
-      if (document.visibilityState === "visible") void registration?.update().catch(() => {});
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") checkForUpdate();
-    };
-    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    const hadControllerBeforeRegistration = Boolean(navigator.serviceWorker.controller);
+    const releaseKey = "lumen-play-release-version";
+    const dismissedKey = "lumen-play-dismissed-release";
     navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js", {
       scope: import.meta.env.BASE_URL,
       updateViaCache: "none"
     }).then(nextRegistration => {
-      registration = nextRegistration;
       if (nextRegistration.waiting && navigator.serviceWorker.controller) setWaitingWorker(nextRegistration.waiting);
       nextRegistration.addEventListener("updatefound", () => {
         const installingWorker = nextRegistration.installing;
         if (!installingWorker) return;
         installingWorker.addEventListener("statechange", () => {
-          if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-            setWaitingWorker(nextRegistration.waiting || installingWorker);
-            setUpdateDismissed(false);
-          }
+          if (installingWorker.state === "installed" && navigator.serviceWorker.controller) setWaitingWorker(nextRegistration.waiting || installingWorker);
         });
       });
-      checkForUpdate();
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-      intervalId = window.setInterval(checkForUpdate, 30 * 60 * 1000);
+      void nextRegistration.update().catch(() => {});
     }).catch(() => {});
-    return () => {
-      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      if (intervalId) window.clearInterval(intervalId);
-    };
+    fetch(import.meta.env.BASE_URL + "version.json", { cache: "no-store" })
+      .then(response => {
+        if (!response.ok) throw new Error("Release check unavailable");
+        return response.json();
+      })
+      .then(data => {
+        if (typeof data.version !== "string" || !data.version) return;
+        const installedVersion = localStorage.getItem(releaseKey);
+        if (sessionStorage.getItem(dismissedKey) === data.version) return;
+        if ((installedVersion && installedVersion !== data.version) || (!installedVersion && hadControllerBeforeRegistration)) {
+          setAvailableRelease(data.version);
+          return;
+        }
+        if (!installedVersion) localStorage.setItem(releaseKey, data.version);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -485,18 +481,23 @@ function App() {
           </section>
         </div>
       )}
-      {waitingWorker && !updateDismissed && (
+      {availableRelease && !updateDismissed && (
         <div className="lumen-update-banner" role="status" aria-live="polite">
           <div className="lumen-update-copy">
             <span className="lumen-update-icon"><Sparkles size={17} /></span>
             <span><strong>Update available</strong><small>A newer version of Lumen Play is ready.</small></span>
           </div>
           <div className="lumen-update-actions">
-            <button type="button" className="lumen-update-later" onClick={() => setUpdateDismissed(true)}>Later</button>
+            <button type="button" className="lumen-update-later" onClick={() => { sessionStorage.setItem("lumen-play-dismissed-release", availableRelease); setUpdateDismissed(true); }}>Later</button>
             <button type="button" className="lumen-update-now" onClick={() => {
+              localStorage.setItem("lumen-play-release-version", availableRelease);
               setUpdateDismissed(true);
-              waitingWorker.postMessage({ type: "SKIP_WAITING" });
-              window.setTimeout(() => window.location.reload(), 8000);
+              if (waitingWorker) {
+                waitingWorker.postMessage({ type: "SKIP_WAITING" });
+                window.setTimeout(() => window.location.reload(), 8000);
+              } else {
+                window.location.reload();
+              }
             }}>Update now</button>
           </div>
         </div>
