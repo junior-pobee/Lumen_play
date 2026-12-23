@@ -438,10 +438,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, []);
 
   useEffect(() => {
-    if (mode !== "feed") return;
+    if (mode !== "feed" && mode !== "profile") return;
     const refreshFeed = () => {
       if (document.visibilityState !== "visible") return;
-      if (!activeCreator?.id) {
+      if (mode === "profile" || !activeCreator?.id) {
         void loadFeed();
         return;
       }
