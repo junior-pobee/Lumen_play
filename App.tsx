@@ -123,7 +123,7 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [startupVisible, setStartupVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsStage, setSettingsStage] = useState<"setup" | "verify" | "panel">("setup");
+  const [settingsStage, setSettingsStage] = useState<"loading" | "auth" | "error" | "setup" | "verify" | "panel">("loading");
   const [settingsLifetime, setSettingsLifetime] = useState("");
   const [settingsPassword, setSettingsPassword] = useState("");
   const [settingsConfirm, setSettingsConfirm] = useState("");
@@ -458,27 +458,29 @@ function App() {
   }
 
   async function openSettings() {
+    setSettingsOpen(true);
+    setSettingsStage("loading");
+    setSettingsBusy(true);
     setSettingsError("");
     setSettingsPassword("");
     setSettingsConfirm("");
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user) {
-      setSection("Creators");
-      setError("Sign in to open your settings.");
-      return;
-    }
-    setSettingsAccountEmail(authData.user.email || "");
-    setSettingsBusy(true);
     try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) {
+        setSettingsStage("auth");
+        setSettingsError("Sign in to your creator account to manage post duration and account settings.");
+        return;
+      }
+      setSettingsAccountEmail(authData.user.email || "");
       const { data, error: settingsErrorResult } = await supabase.rpc("get_lumen_play_settings");
       if (settingsErrorResult) throw settingsErrorResult;
       const settings = Array.isArray(data) ? data[0] : data;
       setSettingsLifetime(settings?.post_lifetime_hours == null ? "" : String(settings.post_lifetime_hours));
       setSettingsStage(!settings?.initialized ? "setup" : settings?.has_password ? "verify" : "panel");
-      setSettingsOpen(true);
     } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded.");
-      setSettingsOpen(true);
+      setSettingsStage("error");
+      setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded. Please try again.");
     } finally {
       setSettingsBusy(false);
     }
@@ -728,7 +730,10 @@ function App() {
         </div>
         <div className="lumen-settings-page-content">
           <div className="lumen-settings-page-intro"><span className="lumen-settings-kicker">YOUR SPACE · YOUR RULES</span><h1>Settings</h1><p>Manage your creator experience, privacy and account preferences.</p></div>
-          <section className="lumen-settings-page-card">
+          {settingsStage === "loading" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><Settings size={22} /></span><h2>Loading your settings</h2><p>Securely checking your account and preferences…</p><span className="lumen-settings-loader" /></section>}
+          {settingsStage === "auth" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><LockKeyhole size={22} /></span><h2>Creator sign-in required</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => { setSettingsOpen(false); setSection("Creators"); }}>Continue to creator sign-in <ArrowRight size={16} /></button></section>}
+          {settingsStage === "error" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><ShieldCheck size={22} /></span><h2>Settings could not load</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => void openSettings()}>Try again</button></section>}
+          {(settingsStage === "setup" || settingsStage === "verify") && <section className="lumen-settings-page-card">
             <div className="lumen-settings-heading"><span><Settings size={21} /></span><div><h2>Personal settings</h2><p>{settingsAccountEmail}</p></div></div>
             {settingsStage === "setup" && <form className="lumen-settings-form" onSubmit={createSettingsPassword}>
               <div className="lumen-settings-intro"><LockKeyhole size={20} /><div><b>Protect your settings</b><p>Create a separate password to protect access to this page. This is optional.</p></div></div>
@@ -743,7 +748,7 @@ function App() {
               {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
               <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Verifying…" : "Unlock settings"}</button>
             </form>}
-          </section>
+          </section>}
           {settingsStage === "panel" && <>
             <section className="lumen-settings-page-card">
               <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your pictures and videos remain visible on the Creators page.</p></div></div>
