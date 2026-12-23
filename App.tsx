@@ -7,7 +7,7 @@ import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
-  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck
+  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut
 } from "lucide-react";
 
 type Video = {
@@ -121,6 +121,14 @@ function App() {
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [startupVisible, setStartupVisible] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsStage, setSettingsStage] = useState<"setup" | "verify" | "panel">("setup");
+  const [settingsLifetime, setSettingsLifetime] = useState("");
+  const [settingsPassword, setSettingsPassword] = useState("");
+  const [settingsConfirm, setSettingsConfirm] = useState("");
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
   const [profilePopupLoading, setProfilePopupLoading] = useState(false);
@@ -448,6 +456,139 @@ function App() {
     return <div className="video-grid">{items.map(video => <VideoCard key={video.id} video={video} />)}</div>;
   }
 
+  async function openSettings() {
+    setSettingsError("");
+    setSettingsPassword("");
+    setSettingsConfirm("");
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      setSection("Creators");
+      setError("Sign in to open your settings.");
+      return;
+    }
+    setSettingsAccountEmail(authData.user.email || "");
+    setSettingsBusy(true);
+    try {
+      const { data, error: settingsErrorResult } = await supabase.rpc("get_lumen_play_settings");
+      if (settingsErrorResult) throw settingsErrorResult;
+      const settings = Array.isArray(data) ? data[0] : data;
+      setSettingsLifetime(settings?.post_lifetime_hours == null ? "" : String(settings.post_lifetime_hours));
+      setSettingsStage(!settings?.initialized ? "setup" : settings?.has_password ? "verify" : "panel");
+      setSettingsOpen(true);
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded.");
+      setSettingsOpen(true);
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function skipSettingsPassword() {
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
+        p_post_lifetime_hours: settingsLifetime.trim() ? Number(settingsLifetime) : null,
+        p_password: null,
+        p_clear_password: false
+      });
+      if (saveError) throw saveError;
+      setSettingsStage("panel");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Your settings could not be initialized.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function createSettingsPassword(event: React.FormEvent) {
+    event.preventDefault();
+    if (settingsPassword.length < 6) {
+      setSettingsError("Use at least 6 characters for your settings password.");
+      return;
+    }
+    if (settingsPassword !== settingsConfirm) {
+      setSettingsError("The passwords do not match.");
+      return;
+    }
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
+        p_post_lifetime_hours: settingsLifetime.trim() ? Number(settingsLifetime) : null,
+        p_password: settingsPassword,
+        p_clear_password: false
+      });
+      if (saveError) throw saveError;
+      setSettingsPassword("");
+      setSettingsConfirm("");
+      setSettingsStage("verify");
+      setSettingsError("Password created. Verify it to open your settings.");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Your settings password could not be created.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function verifySettingsPassword(event: React.FormEvent) {
+    event.preventDefault();
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const { data, error: verifyError } = await supabase.rpc("verify_lumen_play_settings_password", {
+        p_password: settingsPassword
+      });
+      if (verifyError) throw verifyError;
+      if (!data) throw new Error("That password is incorrect. Try again.");
+      setSettingsPassword("");
+      setSettingsStage("panel");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Password verification failed.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function saveCreatorSettings(event: React.FormEvent) {
+    event.preventDefault();
+    const hours = settingsLifetime.trim() ? Number(settingsLifetime) : null;
+    if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours > 8760)) {
+      setSettingsError("Enter a whole number of hours between 1 and 8760, or leave it empty for no expiry.");
+      return;
+    }
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
+        p_post_lifetime_hours: hours,
+        p_password: null,
+        p_clear_password: false
+      });
+      if (saveError) throw saveError;
+      setSettingsError("Settings saved. Your previous and future posts now follow this expiry duration.");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Your settings could not be saved.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function switchCreatorAccount() {
+    setSettingsBusy(true);
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      setSettingsOpen(false);
+      setSection("Creators");
+      setMessage("Sign in with another account to switch creators.");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Account switching could not be started.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
   return (
     <div className="app-shell">
       <div className="ambient ambient-one" />
@@ -484,6 +625,7 @@ function App() {
           </div>
           <div className="topbar-actions">
             <CreatorNotificationCenter onOpenCreators={() => selectSection("Creators")} />
+            <button className="lumen-settings-trigger" onClick={() => void openSettings()} aria-label="Open settings" title="Settings" disabled={settingsBusy}><Settings size={17} strokeWidth={2.1} /></button>
             <div className="connection-state"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "CONNECTED" : "PREVIEW MODE"}</div>
             <button className="profile-button" aria-label="Profile settings"><span>LP</span></button>
           </div>
@@ -577,6 +719,42 @@ function App() {
             {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
           </div>
         </div>
+      </div>}
+      {settingsOpen && <div className="lumen-settings-backdrop" role="dialog" aria-modal="true" aria-label="Lumen Play settings" onClick={() => setSettingsOpen(false)}>
+        <section className="lumen-settings-panel" onClick={event => event.stopPropagation()}>
+          <button className="lumen-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={18} /></button>
+          <div className="lumen-settings-heading"><span><Settings size={19} /></span><div><h2>Settings</h2><p>{settingsAccountEmail}</p></div></div>
+          {settingsStage === "setup" && <form className="lumen-settings-form" onSubmit={createSettingsPassword}>
+            <div className="lumen-settings-intro"><LockKeyhole size={19} /><div><b>Protect your settings</b><p>Create a separate password before opening your settings. This is optional.</p></div></div>
+            <label>New settings password<input type="password" autoComplete="new-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="At least 6 characters" /></label>
+            <label>Verify settings password<input type="password" autoComplete="new-password" value={settingsConfirm} onChange={event => setSettingsConfirm(event.target.value)} placeholder="Enter it again" /></label>
+            {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
+            <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Create password"}</button>
+            <button className="lumen-settings-skip" type="button" onClick={() => void skipSettingsPassword()} disabled={settingsBusy}>Skip password protection</button>
+          </form>}
+          {settingsStage === "verify" && <form className="lumen-settings-form" onSubmit={verifySettingsPassword}>
+            <div className="lumen-settings-intro"><LockKeyhole size={19} /><div><b>Verify your password</b><p>Enter your settings password to continue.</p></div></div>
+            <label>Settings password<input type="password" autoComplete="current-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="Enter your password" /></label>
+            {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
+            <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Verifying…" : "Unlock settings"}</button>
+          </form>}
+          {settingsStage === "panel" && <div className="lumen-settings-content">
+            <form className="lumen-settings-form" onSubmit={saveCreatorSettings}>
+              <div className="lumen-settings-section-title"><b>Post duration</b><p>Choose how long your pictures and videos stay visible on the Creators page.</p></div>
+              <label>Post expiry in hours<input type="number" min="1" max="8760" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="Leave empty for no expiry" /></label>
+              <div className="lumen-settings-presets">
+                <button type="button" onClick={() => setSettingsLifetime("1")}>1 hour</button>
+                <button type="button" onClick={() => setSettingsLifetime("24")}>24 hours</button>
+                <button type="button" onClick={() => setSettingsLifetime("168")}>7 days</button>
+                <button type="button" onClick={() => setSettingsLifetime("")}>No expiry</button>
+              </div>
+              <p className="lumen-settings-note">This setting applies to all your existing posts and every new post. Expired posts are hidden across all devices; your creator account and profile remain.</p>
+              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
+              <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Save settings"}</button>
+            </form>
+            <div className="lumen-settings-account"><div><b>Account</b><p>{settingsAccountEmail || "Signed-in creator"}</p></div><button onClick={() => void switchCreatorAccount()} disabled={settingsBusy}><LogOut size={15} /> Switch account</button></div>
+          </div>}
+        </section>
       </div>}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
