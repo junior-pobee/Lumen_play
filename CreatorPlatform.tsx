@@ -77,6 +77,7 @@ type CreatorVideo = {
   file_size: number;
   download_allowed: boolean;
   created_at: string;
+  expires_at?: string | null;
   profiles?: Creator | null;
   playbackUrl?: string;
   likes?: number;
@@ -437,6 +438,20 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, []);
 
   useEffect(() => {
+    const removeExpiredPosts = () => {
+      const now = Date.now();
+      setVideos(current => current.filter(video => !video.expires_at || new Date(video.expires_at).getTime() > now));
+      setExpandedVideo(current => current && current.expires_at && new Date(current.expires_at).getTime() <= now ? null : current);
+    };
+    const timer = window.setInterval(removeExpiredPosts, 15000);
+    document.addEventListener("visibilitychange", removeExpiredPosts);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", removeExpiredPosts);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       setProfile(null);
       return;
@@ -592,7 +607,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function loadSharedVideo(videoId: string) {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("id", videoId).eq("status", "published").eq("visibility", "public").maybeSingle();
     if (error || !data) {
       setMessage(error?.message || "This shared post is unavailable or is no longer public.");
       return;
@@ -615,7 +630,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function loadFeed() {
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false }).limit(30);
     if (error) {
       setMessage(error.message);
       return;
@@ -901,7 +916,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setFollowing(!!follow);
       setFollowsYou(!!followsCurrentUser);
     }
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creator.id).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
     if (error) setMessage(error.message);
     const rows = (data || []).map((video: any) => ({ ...video, playbackUrl: "" }));
     setVideos(rows);
