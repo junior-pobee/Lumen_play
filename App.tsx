@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
@@ -501,7 +501,7 @@ function App() {
     }
   }
 
-  async function createSettingsPassword(event: React.FormEvent) {
+  async function createSettingsPassword(event: FormEvent) {
     event.preventDefault();
     if (settingsPassword.length < 6) {
       setSettingsError("Use at least 6 characters for your settings password.");
@@ -531,7 +531,7 @@ function App() {
     }
   }
 
-  async function verifySettingsPassword(event: React.FormEvent) {
+  async function verifySettingsPassword(event: FormEvent) {
     event.preventDefault();
     setSettingsBusy(true);
     setSettingsError("");
@@ -550,7 +550,7 @@ function App() {
     }
   }
 
-  async function saveCreatorSettings(event: React.FormEvent) {
+  async function saveCreatorSettings(event: FormEvent) {
     event.preventDefault();
     const hours = settingsLifetime.trim() ? Number(settingsLifetime) : null;
     if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours > 8760)) {
@@ -581,7 +581,7 @@ function App() {
       if (signOutError) throw signOutError;
       setSettingsOpen(false);
       setSection("Creators");
-      setMessage("Sign in with another account to switch creators.");
+      setError("Sign in with another account to switch creators.");
     } catch (error) {
       setSettingsError(error instanceof Error ? error.message : "Account switching could not be started.");
     } finally {
