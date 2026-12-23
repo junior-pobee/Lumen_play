@@ -553,8 +553,8 @@ function App() {
   async function saveCreatorSettings(event: FormEvent) {
     event.preventDefault();
     const hours = settingsLifetime.trim() ? Number(settingsLifetime) : null;
-    if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours < 1)) {
-      setSettingsError("Enter a whole number of hours between 1 and 8760, or leave it empty for no expiry.");
+    if (hours !== null && (!Number.isInteger(hours) || hours < 1)) {
+      setSettingsError("Enter a whole number of hours greater than 0, or leave it empty for no expiry.");
       return;
     }
     setSettingsBusy(true);
