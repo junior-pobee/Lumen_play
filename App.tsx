@@ -553,7 +553,7 @@ function App() {
   async function saveCreatorSettings(event: FormEvent) {
     event.preventDefault();
     const hours = settingsLifetime.trim() ? Number(settingsLifetime) : null;
-    if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours > 8760)) {
+    if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours < 1)) {
       setSettingsError("Enter a whole number of hours between 1 and 8760, or leave it empty for no expiry.");
       return;
     }
@@ -741,7 +741,7 @@ function App() {
           {settingsStage === "panel" && <div className="lumen-settings-content">
             <form className="lumen-settings-form" onSubmit={saveCreatorSettings}>
               <div className="lumen-settings-section-title"><b>Post duration</b><p>Choose how long your pictures and videos stay visible on the Creators page.</p></div>
-              <label>Post expiry in hours<input type="number" min="1" max="8760" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="Leave empty for no expiry" /></label>
+              <label>Post expiry in hours<input type="number" min="1" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="Leave empty for no expiry" /></label>
               <div className="lumen-settings-presets">
                 <button type="button" onClick={() => setSettingsLifetime("1")}>1 hour</button>
                 <button type="button" onClick={() => setSettingsLifetime("24")}>24 hours</button>
