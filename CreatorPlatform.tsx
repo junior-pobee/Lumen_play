@@ -440,7 +440,24 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   useEffect(() => {
     if (mode !== "feed") return;
     const refreshFeed = () => {
-      if (document.visibilityState === "visible") void loadFeed();
+      if (document.visibilityState !== "visible") return;
+      if (!activeCreator?.id) {
+        void loadFeed();
+        return;
+      }
+      void supabase.from("videos")
+        .select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)")
+        .eq("user_id", activeCreator.id)
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("created_at", { ascending: false })
+        .then(({ data, error }) => {
+          if (error) {
+            setMessage(error.message);
+            return;
+          }
+          setVideos((data || []).map((video: any) => ({ ...video, playbackUrl: "" })));
+        });
     };
     const timer = window.setInterval(refreshFeed, 60000);
     document.addEventListener("visibilitychange", refreshFeed);
@@ -448,7 +465,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshFeed);
     };
-  }, [mode, user?.id]);
+  }, [mode, user?.id, activeCreator?.id]);
 
   useEffect(() => {
     const removeExpiredPosts = () => {
