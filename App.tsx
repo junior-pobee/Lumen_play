@@ -718,7 +718,10 @@ function App() {
             {profilePopup.social_links?.tiktok && <a href={getProfileSocialUrl(profilePopup.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}
             {profilePopup.social_links?.youtube && <a href={getProfileSocialUrl(profilePopup.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
             {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
-          {settingsOpen && createPortal(<main className="lumen-settings-page" role="dialog" aria-modal="true" aria-label="Lumen Play settings">
+          </div>
+        </div>
+      </div>}
+      {settingsOpen && createPortal(<main className="lumen-settings-page" role="dialog" aria-modal="true" aria-label="Lumen Play settings">
         <div className="lumen-settings-page-top">
           <div className="lumen-settings-brand"><span><Settings size={19} /></span><div><b>LUMEN PLAY</b><small>PERSONAL CONTROL CENTRE</small></div></div>
           <button className="lumen-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={19} /></button>
@@ -765,9 +768,6 @@ function App() {
         </div>
         <div className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</div>
       </main>, document.body)}
- </div>}
-        </section>
-      </div>}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
     </div>
