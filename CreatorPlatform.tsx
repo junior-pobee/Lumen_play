@@ -438,6 +438,19 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, []);
 
   useEffect(() => {
+    if (mode !== "feed") return;
+    const refreshFeed = () => {
+      if (document.visibilityState === "visible") void loadFeed();
+    };
+    const timer = window.setInterval(refreshFeed, 60000);
+    document.addEventListener("visibilitychange", refreshFeed);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshFeed);
+    };
+  }, [mode, user?.id]);
+
+  useEffect(() => {
     const removeExpiredPosts = () => {
       const now = Date.now();
       setVideos(current => current.filter(video => !video.expires_at || new Date(video.expires_at).getTime() > now));
