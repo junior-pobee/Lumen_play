@@ -1,5 +1,6 @@
 import { Component, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
@@ -717,43 +718,54 @@ function App() {
             {profilePopup.social_links?.tiktok && <a href={getProfileSocialUrl(profilePopup.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}
             {profilePopup.social_links?.youtube && <a href={getProfileSocialUrl(profilePopup.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
             {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
-          </div>
+          {settingsOpen && createPortal(<main className="lumen-settings-page" role="dialog" aria-modal="true" aria-label="Lumen Play settings">
+        <div className="lumen-settings-page-top">
+          <div className="lumen-settings-brand"><span><Settings size={19} /></span><div><b>LUMEN PLAY</b><small>PERSONAL CONTROL CENTRE</small></div></div>
+          <button className="lumen-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={19} /></button>
         </div>
-      </div>}
-      {settingsOpen && <div className="lumen-settings-backdrop" role="dialog" aria-modal="true" aria-label="Lumen Play settings" onClick={() => setSettingsOpen(false)}>
-        <section className="lumen-settings-panel" onClick={event => event.stopPropagation()}>
-          <button className="lumen-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={18} /></button>
-          <div className="lumen-settings-heading"><span><Settings size={19} /></span><div><h2>Settings</h2><p>{settingsAccountEmail}</p></div></div>
-          {settingsStage === "setup" && <form className="lumen-settings-form" onSubmit={createSettingsPassword}>
-            <div className="lumen-settings-intro"><LockKeyhole size={19} /><div><b>Protect your settings</b><p>Create a separate password before opening your settings. This is optional.</p></div></div>
-            <label>New settings password<input type="password" autoComplete="new-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="At least 6 characters" /></label>
-            <label>Verify settings password<input type="password" autoComplete="new-password" value={settingsConfirm} onChange={event => setSettingsConfirm(event.target.value)} placeholder="Enter it again" /></label>
-            {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-            <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Create password"}</button>
-            <button className="lumen-settings-skip" type="button" onClick={() => void skipSettingsPassword()} disabled={settingsBusy}>Skip password protection</button>
-          </form>}
-          {settingsStage === "verify" && <form className="lumen-settings-form" onSubmit={verifySettingsPassword}>
-            <div className="lumen-settings-intro"><LockKeyhole size={19} /><div><b>Verify your password</b><p>Enter your settings password to continue.</p></div></div>
-            <label>Settings password<input type="password" autoComplete="current-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="Enter your password" /></label>
-            {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-            <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Verifying…" : "Unlock settings"}</button>
-          </form>}
-          {settingsStage === "panel" && <div className="lumen-settings-content">
-            <form className="lumen-settings-form" onSubmit={saveCreatorSettings}>
-              <div className="lumen-settings-section-title"><b>Post duration</b><p>Choose how long your pictures and videos stay visible on the Creators page.</p></div>
-              <label>Post expiry in hours<input type="number" min="1" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="Leave empty for no expiry" /></label>
-              <div className="lumen-settings-presets">
-                <button type="button" onClick={() => setSettingsLifetime("1")}>1 hour</button>
-                <button type="button" onClick={() => setSettingsLifetime("24")}>24 hours</button>
-                <button type="button" onClick={() => setSettingsLifetime("168")}>7 days</button>
-                <button type="button" onClick={() => setSettingsLifetime("")}>No expiry</button>
-              </div>
-              <p className="lumen-settings-note">This setting applies to all your existing posts and every new post. Expired posts are hidden across all devices; your creator account and profile remain.</p>
+        <div className="lumen-settings-page-content">
+          <div className="lumen-settings-page-intro"><span className="lumen-settings-kicker">YOUR SPACE · YOUR RULES</span><h1>Settings</h1><p>Manage your creator experience, privacy and account preferences.</p></div>
+          <section className="lumen-settings-page-card">
+            <div className="lumen-settings-heading"><span><Settings size={21} /></span><div><h2>Personal settings</h2><p>{settingsAccountEmail}</p></div></div>
+            {settingsStage === "setup" && <form className="lumen-settings-form" onSubmit={createSettingsPassword}>
+              <div className="lumen-settings-intro"><LockKeyhole size={20} /><div><b>Protect your settings</b><p>Create a separate password to protect access to this page. This is optional.</p></div></div>
+              <label>New settings password<input type="password" autoComplete="new-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="At least 6 characters" /></label>
+              <label>Confirm settings password<input type="password" autoComplete="new-password" value={settingsConfirm} onChange={event => setSettingsConfirm(event.target.value)} placeholder="Enter it again" /></label>
               {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-              <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Save settings"}</button>
-            </form>
-            <div className="lumen-settings-account"><div><b>Account</b><p>{settingsAccountEmail || "Signed-in creator"}</p></div><button onClick={() => void switchCreatorAccount()} disabled={settingsBusy}><LogOut size={15} /> Switch account</button></div>
-          </div>}
+              <div className="lumen-settings-actions"><button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Create password"}</button><button className="lumen-settings-skip" type="button" onClick={() => void skipSettingsPassword()} disabled={settingsBusy}>Skip for now</button></div>
+            </form>}
+            {settingsStage === "verify" && <form className="lumen-settings-form" onSubmit={verifySettingsPassword}>
+              <div className="lumen-settings-intro"><LockKeyhole size={20} /><div><b>Settings are protected</b><p>Enter your settings password to unlock your personal controls.</p></div></div>
+              <label>Settings password<input type="password" autoComplete="current-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="Enter your password" /></label>
+              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
+              <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Verifying…" : "Unlock settings"}</button>
+            </form>}
+          </section>
+          {settingsStage === "panel" && <>
+            <section className="lumen-settings-page-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your pictures and videos remain visible on the Creators page.</p></div></div>
+              <form className="lumen-settings-form" onSubmit={saveCreatorSettings}>
+                <label>Post expiry duration <span className="lumen-settings-label-note">Enter a whole number of hours</span><input type="number" min="1" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="No expiry" /></label>
+                <div className="lumen-settings-presets">
+                  <button type="button" onClick={() => setSettingsLifetime("1")}>1 hour</button>
+                  <button type="button" onClick={() => setSettingsLifetime("24")}>24 hours</button>
+                  <button type="button" onClick={() => setSettingsLifetime("168")}>7 days</button>
+                  <button type="button" onClick={() => setSettingsLifetime("")}>No expiry</button>
+                </div>
+                <p className="lumen-settings-note">Your selection applies to existing posts and all new posts. Expired posts are hidden across devices, while your creator profile remains active.</p>
+                {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
+                <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Save post settings"}</button>
+              </form>
+            </section>
+            <section className="lumen-settings-page-card lumen-settings-account-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Users size={19} /></span><div><b>Account</b><p>Currently signed in as {settingsAccountEmail || "your creator account"}.</p></div></div>
+              <button className="lumen-settings-switch" onClick={() => void switchCreatorAccount()} disabled={settingsBusy}><LogOut size={16} /> Switch account <ArrowRight size={16} /></button>
+            </section>
+          </>}
+        </div>
+        <div className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</div>
+      </main>, document.body)}
+ </div>}
         </section>
       </div>}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
