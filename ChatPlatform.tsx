@@ -664,17 +664,20 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     }
     const { data: conversation, error } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("id", conversationId).single();
     if (error || !conversation) {
-      if (cachedItem || cachedMessages) {
+      if (!navigator.onLine && (cachedItem || cachedMessages)) {
         const offlineConversation = cachedItem?.conversation || { id: conversationId, user_one: user.id, user_two: partnerId, created_at: new Date().toISOString() };
         setActiveConversation(offlineConversation);
         setActivePartner(cachedPartner);
         setMessages(cachedMessages || []);
         setOlderAvailable((cachedMessages || []).length >= 40);
         setShowChatHistory(false);
-        setNotice("Could not reach the server. Showing messages saved on this device.");
+        setNotice("Offline mode: showing messages saved on this device. Sending is unavailable until you reconnect.");
         shouldScrollToLatestRef.current = true;
       } else {
-        setNotice(error?.message || "This conversation is unavailable.");
+        setActiveConversation(null);
+        setActivePartner(null);
+        setMessages([]);
+        setNotice("This conversation is unavailable.");
       }
       setLoadingMessages(false);
       return;
