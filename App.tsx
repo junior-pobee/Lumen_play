@@ -125,10 +125,12 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsStage, setSettingsStage] = useState<"loading" | "auth" | "error" | "setup" | "verify" | "panel">("loading");
   const [settingsLifetime, setSettingsLifetime] = useState("");
-  const [settingsPassword, setSettingsPassword] = useState("");
-  const [settingsConfirm, setSettingsConfirm] = useState("");
   const [settingsError, setSettingsError] = useState("");
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsBlockedUsers, setSettingsBlockedUsers] = useState<PublicProfile[]>([]);
+  const [settingsBlockSearch, setSettingsBlockSearch] = useState("");
+  const [settingsBlockResults, setSettingsBlockResults] = useState<PublicProfile[]>([]);
+  const [settingsBlockLoading, setSettingsBlockLoading] = useState(false);
   const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
@@ -457,100 +459,64 @@ function App() {
     return <div className="video-grid">{items.map(video => <VideoCard key={video.id} video={video} />)}</div>;
   }
 
+  async function loadBlockedUsers() {
+    const { data: rows, error } = await supabase.from("lumen_play_blocked_users").select("blocked_user_id").order("created_at", { ascending: false });
+    if (error) throw error;
+    const ids = (rows || []).map(row => row.blocked_user_id);
+    if (!ids.length) { setSettingsBlockedUsers([]); return; }
+    const { data, error: profileError } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path").in("id", ids);
+    if (profileError) throw profileError;
+    const profiles = new Map((data || []).map(profile => [profile.id, profile as PublicProfile]));
+    setSettingsBlockedUsers(ids.map(id => profiles.get(id)).filter((profile): profile is PublicProfile => !!profile));
+  }
+
   async function openSettings() {
     setSettingsOpen(true);
     setSettingsStage("loading");
     setSettingsBusy(true);
     setSettingsError("");
-    setSettingsPassword("");
-    setSettingsConfirm("");
+    setSettingsBlockSearch("");
+    setSettingsBlockResults([]);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
-      if (!authData.user) {
-        setSettingsStage("auth");
-        setSettingsError("Sign in to your creator account to manage post duration and account settings.");
-        return;
-      }
+      if (!authData.user) { setSettingsStage("auth"); setSettingsError("Sign in to manage your personal settings."); return; }
       setSettingsAccountEmail(authData.user.email || "");
-      const { data, error: settingsErrorResult } = await supabase.rpc("get_lumen_play_settings");
-      if (settingsErrorResult) throw settingsErrorResult;
-      const settings = Array.isArray(data) ? data[0] : data;
+      const [settingsResult] = await Promise.all([supabase.rpc("get_lumen_play_settings"), loadBlockedUsers()]);
+      if (settingsResult.error) throw settingsResult.error;
+      const settings = Array.isArray(settingsResult.data) ? settingsResult.data[0] : settingsResult.data;
       setSettingsLifetime(settings?.post_lifetime_hours == null ? "" : String(settings.post_lifetime_hours));
-      setSettingsStage(!settings?.initialized ? "setup" : settings?.has_password ? "verify" : "panel");
-    } catch (error) {
-      setSettingsStage("error");
-      setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded. Please try again.");
-    } finally {
-      setSettingsBusy(false);
-    }
-  }
-
-  async function skipSettingsPassword() {
-    setSettingsBusy(true);
-    setSettingsError("");
-    try {
-      const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
-        p_post_lifetime_hours: settingsLifetime.trim() ? Number(settingsLifetime) : null,
-        p_password: null,
-        p_clear_password: false
-      });
-      if (saveError) throw saveError;
       setSettingsStage("panel");
-    } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : "Your settings could not be initialized.");
-    } finally {
-      setSettingsBusy(false);
-    }
+    } catch (error) { setSettingsStage("error"); setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded."); }
+    finally { setSettingsBusy(false); }
   }
 
-  async function createSettingsPassword(event: FormEvent) {
-    event.preventDefault();
-    if (settingsPassword.length < 6) {
-      setSettingsError("Use at least 6 characters for your settings password.");
-      return;
-    }
-    if (settingsPassword !== settingsConfirm) {
-      setSettingsError("The passwords do not match.");
-      return;
-    }
-    setSettingsBusy(true);
-    setSettingsError("");
-    try {
-      const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
-        p_post_lifetime_hours: settingsLifetime.trim() ? Number(settingsLifetime) : null,
-        p_password: settingsPassword,
-        p_clear_password: false
-      });
-      if (saveError) throw saveError;
-      setSettingsPassword("");
-      setSettingsConfirm("");
-      setSettingsStage("verify");
-      setSettingsError("Password created. Verify it to open your settings.");
-    } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : "Your settings password could not be created.");
-    } finally {
-      setSettingsBusy(false);
-    }
+  async function searchSettingsBlockUsers(value: string) {
+    setSettingsBlockSearch(value);
+    const term = value.trim().replace(/^@/, "");
+    if (term.length < 2) { setSettingsBlockResults([]); return; }
+    setSettingsBlockLoading(true);
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path").ilike("username", "%" + term + "%").neq("id", presenceUserId || "").limit(8);
+    setSettingsBlockResults(error ? [] : (data || []) as PublicProfile[]);
+    setSettingsBlockLoading(false);
   }
 
-  async function verifySettingsPassword(event: FormEvent) {
-    event.preventDefault();
+  async function blockSettingsUser(profile: PublicProfile) {
+    if (!presenceUserId || settingsBusy) return;
     setSettingsBusy(true);
-    setSettingsError("");
-    try {
-      const { data, error: verifyError } = await supabase.rpc("verify_lumen_play_settings_password", {
-        p_password: settingsPassword
-      });
-      if (verifyError) throw verifyError;
-      if (!data) throw new Error("That password is incorrect. Try again.");
-      setSettingsPassword("");
-      setSettingsStage("panel");
-    } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : "Password verification failed.");
-    } finally {
-      setSettingsBusy(false);
-    }
+    const { error } = await supabase.from("lumen_play_blocked_users").insert({ blocker_id: presenceUserId, blocked_user_id: profile.id });
+    if (error && error.code !== "23505") setSettingsError(error.message);
+    else { await loadBlockedUsers(); setSettingsBlockResults([]); setSettingsBlockSearch(""); setSettingsError("Account blocked."); }
+    setSettingsBusy(false);
+  }
+
+  async function unblockSettingsUser(profile: PublicProfile) {
+    if (!presenceUserId || settingsBusy) return;
+    setSettingsBusy(true);
+    const { error } = await supabase.from("lumen_play_blocked_users").delete().eq("blocker_id", presenceUserId).eq("blocked_user_id", profile.id);
+    if (error) setSettingsError(error.message);
+    else { setSettingsBlockedUsers(current => current.filter(item => item.id !== profile.id)); setSettingsError("Account unblocked."); }
+    setSettingsBusy(false);
   }
 
   async function saveCreatorSettings(event: FormEvent) {
@@ -564,9 +530,7 @@ function App() {
     setSettingsError("");
     try {
       const { error: saveError } = await supabase.rpc("save_lumen_play_settings", {
-        p_post_lifetime_hours: hours,
-        p_password: null,
-        p_clear_password: false
+        p_post_lifetime_hours: hours
       });
       if (saveError) throw saveError;
       setSettingsError("Settings saved. Your previous and future posts now follow this expiry duration.");
@@ -733,22 +697,6 @@ function App() {
           {settingsStage === "loading" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><Settings size={22} /></span><h2>Loading your settings</h2><p>Securely checking your account and preferences…</p><span className="lumen-settings-loader" /></section>}
           {settingsStage === "auth" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><LockKeyhole size={22} /></span><h2>Creator sign-in required</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => { setSettingsOpen(false); setSection("Creators"); }}>Continue to creator sign-in <ArrowRight size={16} /></button></section>}
           {settingsStage === "error" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><ShieldCheck size={22} /></span><h2>Settings could not load</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => void openSettings()}>Try again</button></section>}
-          {(settingsStage === "setup" || settingsStage === "verify") && <section className="lumen-settings-page-card">
-            <div className="lumen-settings-heading"><span><Settings size={21} /></span><div><h2>Personal settings</h2><p>{settingsAccountEmail}</p></div></div>
-            {settingsStage === "setup" && <form className="lumen-settings-form" onSubmit={createSettingsPassword}>
-              <div className="lumen-settings-intro"><LockKeyhole size={20} /><div><b>Protect your settings</b><p>Create a separate password to protect access to this page. This is optional.</p></div></div>
-              <label>New settings password<input type="password" autoComplete="new-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="At least 6 characters" /></label>
-              <label>Confirm settings password<input type="password" autoComplete="new-password" value={settingsConfirm} onChange={event => setSettingsConfirm(event.target.value)} placeholder="Enter it again" /></label>
-              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-              <div className="lumen-settings-actions"><button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Create password"}</button><button className="lumen-settings-skip" type="button" onClick={() => void skipSettingsPassword()} disabled={settingsBusy}>Skip for now</button></div>
-            </form>}
-            {settingsStage === "verify" && <form className="lumen-settings-form" onSubmit={verifySettingsPassword}>
-              <div className="lumen-settings-intro"><LockKeyhole size={20} /><div><b>Settings are protected</b><p>Enter your settings password to unlock your personal controls.</p></div></div>
-              <label>Settings password<input type="password" autoComplete="current-password" value={settingsPassword} onChange={event => setSettingsPassword(event.target.value)} placeholder="Enter your password" /></label>
-              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-              <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Verifying…" : "Unlock settings"}</button>
-            </form>}
-          </section>}
           {settingsStage === "panel" && <>
             <section className="lumen-settings-page-card">
               <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your pictures and videos remain visible on the Creators page.</p></div></div>
@@ -764,6 +712,18 @@ function App() {
                 {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
                 <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Save post settings"}</button>
               </form>
+            </section>
+            <section className="lumen-settings-page-card lumen-settings-block-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Blocked accounts</b><p>Everyone can message you by default. Block any account you do not want contacting you.</p></div></div>
+              <div className="lumen-settings-block-search"><label htmlFor="lumen-settings-block-search">Find an account to block</label><div className="lumen-settings-block-input"><Search size={17} /><input id="lumen-settings-block-search" value={settingsBlockSearch} onChange={event => void searchSettingsBlockUsers(event.target.value)} placeholder="Search by username" /></div>
+                {settingsBlockLoading && <p className="lumen-settings-block-hint">Searching accounts…</p>}
+                {!!settingsBlockResults.length && <div className="lumen-settings-block-results">{settingsBlockResults.map(profile => <div className="lumen-settings-block-person" key={profile.id}><span><b>{profile.display_name || profile.username}</b><small>@{profile.username}</small></span><button type="button" onClick={() => void blockSettingsUser(profile)} disabled={settingsBusy}>Block</button></div>)}</div>}
+                {settingsBlockSearch.trim().length >= 2 && !settingsBlockLoading && !settingsBlockResults.length && <p className="lumen-settings-block-hint">No matching accounts found.</p>}
+              </div>
+              <div className="lumen-settings-blocked-list"><div className="lumen-settings-blocked-heading"><b>People you’ve blocked</b><span>{settingsBlockedUsers.length}</span></div>
+                {settingsBlockedUsers.length ? settingsBlockedUsers.map(profile => <div className="lumen-settings-block-person" key={profile.id}><span><b>{profile.display_name || profile.username}</b><small>@{profile.username}</small></span><button type="button" className="lumen-settings-unblock" onClick={() => void unblockSettingsUser(profile)} disabled={settingsBusy}>Unblock</button></div>) : <p className="lumen-settings-block-empty">You haven’t blocked anyone. All members can chat with you.</p>}
+              </div>
+              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
             </section>
             <section className="lumen-settings-page-card lumen-settings-account-card">
               <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Users size={19} /></span><div><b>Account</b><p>Currently signed in as {settingsAccountEmail || "your creator account"}.</p></div></div>
