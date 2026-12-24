@@ -1,0 +1,1 @@
+grant select on public.lumen_play_settings to authenticated;
