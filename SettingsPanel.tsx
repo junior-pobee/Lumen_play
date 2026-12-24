@@ -198,6 +198,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     try {
       const { error } = await supabase.rpc("save_lumen_play_preferences", { p_preferences: next });
       if (error) throw error;
+      if (group === "privacy" && key === "profileVisibility" && user?.id) {
+        const { error: visibilityError } = await supabase.from("profiles").update({ is_profile_private: value === "private" }).eq("id", user.id);
+        if (visibilityError) throw visibilityError;
+      }
       setStatus("Preference saved.");
     } catch (error) {
       setPreferences(preferences);
@@ -222,7 +226,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         username,
         display_name: profile.display_name.trim().slice(0, 60),
         bio: profile.bio.trim().slice(0, 240),
-        website: profile.website.trim() || null
+        website: profile.website.trim() || null,
+        is_profile_private: preferences.privacy.profileVisibility === "private"
       }).eq("id", user.id);
       if (error) throw error;
       setProfile(current => ({ ...current, username }));
