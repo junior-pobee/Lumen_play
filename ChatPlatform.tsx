@@ -278,6 +278,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened, onlineUserIds = [] }: Props) {
   const [user, setUser] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [settingsPreferences, setSettingsPreferences] = useState<any>({});
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
   const [showChatHistory, setShowChatHistory] = useState(false);
@@ -291,6 +292,18 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [groupUnreadCount, setGroupUnreadCount] = useState(0);
   const [groupToast, setGroupToast] = useState("");
   const [groupToastGroupId, setGroupToastGroupId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setSettingsPreferences({});
+      return;
+    }
+    let active = true;
+    supabase.from("lumen_play_settings").select("preferences").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+      if (active) setSettingsPreferences(data?.preferences || {});
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   const shownNotificationIdsRef = useRef(new Set<string>());
   const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
@@ -1954,7 +1967,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
               <form className="chat-composer" onSubmit={sendMessage}>
                 {replyTo && <div className="chat-reply-composer"><div><b>Replying to {replyTo.sender_name}</b><span>{replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
                 <button type="button" className="chat-sticker-button" title="Stickers" aria-label="Open stickers" onClick={() => { const next = !stickerPickerOpen; setStickerPickerOpen(next); if (next) void loadStickerLibrary(); }}><SmilePlus size={18} /></button><label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { const picked = Array.from(event.target.files || []); setSelectedFiles(picked); setSelectedFile(picked[0] || null); event.currentTarget.value = ""; }} /></label>
-                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (draft.trim() || selectedFile || selectedFiles.length) void sendMessage(event as any); } }} />
+                <textarea style={{ fontSize: settingsPreferences?.chat?.fontSize === "small" ? "13px" : settingsPreferences?.chat?.fontSize === "large" ? "17px" : "15px" }} value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && settingsPreferences?.chat?.enterToSend !== false) { event.preventDefault(); if (draft.trim() || selectedFile || selectedFiles.length) void sendMessage(event as any); } }} />
                 <button type="button" className={"chat-record-button" + (isRecordingAudio ? " recording" : "")} onClick={isRecordingAudio ? stopAudioRecording : startAudioRecording} disabled={sending || (!isRecordingAudio && !!selectedFile)} aria-label={isRecordingAudio ? "Stop recording" : "Record voice message"} title={isRecordingAudio ? "Stop recording" : "Record voice message"}>{isRecordingAudio ? <Square size={15} /> : <Mic size={17} />}</button>
                 <button type="submit" disabled={(!draft.trim() && !selectedFile) || sending || isRecordingAudio} aria-label="Send message"><Send size={17} /></button>
               </form>
