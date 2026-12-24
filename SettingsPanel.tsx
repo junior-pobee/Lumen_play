@@ -3,8 +3,8 @@ import type { FormEvent } from "react";
 import { supabase } from "./supabaseClient";
 import "./SettingsPanel.css";
 import {
-  ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
-  FileText, Globe, HardDrive, LockKeyhole, LogOut, Mail, MessageCircle, Monitor, Save, Search,
+  AlertCircle, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
+  FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
   Settings, ShieldCheck, Trash2, User, UserRound, X
 } from "lucide-react";
 
@@ -77,13 +77,13 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [statusIsError, setStatusIsError] = useState(false);
   const [storageUsage, setStorageUsage] = useState("Checking…");
   const [reportType, setReportType] = useState<"problem" | "account">("problem");
   const [reportSubject, setReportSubject] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   const [reportedUsername, setReportedUsername] = useState("");
   const [faqsOpen, setFaqsOpen] = useState<number[]>([]);
-  const [showEmail, setShowEmail] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
   const [blockQuery, setBlockQuery] = useState("");
   const [blockResults, setBlockResults] = useState<any[]>([]);
@@ -293,11 +293,13 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     const subject = reportSubject.trim();
     const details = reportDetails.trim();
     if (subject.length < 3 || details.length < 10) {
+      setStatusIsError(true);
       setStatus("Add a clear subject and at least 10 characters of detail.");
       return;
     }
     setBusy(true);
     setStatus("");
+    setStatusIsError(false);
     try {
       let reportedUserId: string | null = null;
       if (reportType === "account") {
@@ -317,29 +319,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         reported_user_id: reportedUserId
       }).select("id").single();
       if (error) throw error;
-      const body = [
-        "Lumen Play report",
-        "Reference: " + data.id,
-        "Type: " + (reportType === "problem" ? "Problem" : "Account"),
-        "From: " + (user.email || "Signed-in user"),
-        reportType === "account" ? "Reported username: @" + reportedUsername.trim().replace(/^@/, "") : "",
-        "",
-        "Subject: " + subject,
-        "",
-        details
-      ].filter(Boolean).join("\n");
-      const { data: delivery, error: deliveryError } = await supabase.functions.invoke("lumen-play-send-report", { body: { report_id: data.id } });
       setReportSubject("");
       setReportDetails("");
       setReportedUsername("");
-      if (deliveryError || !delivery?.sent) {
-        const mailto = "mailto:emmanuelpobee112@gmail.com?subject=" + encodeURIComponent("[Lumen Play] " + subject) + "&body=" + encodeURIComponent(body);
-        window.location.href = mailto;
-        setStatus("Report saved and admin notified in Lumen Play, but automatic email delivery failed. Your email app is opening as a backup.");
-      } else {
-        setStatus("Your report was emailed to the Lumen Play admin and saved securely. Reference: " + data.id);
-      }
+      setStatus("Your report has been submitted successfully and added to the in-app support review queue. Reference: " + data.id);
     } catch (error) {
+      setStatusIsError(true);
       setStatus(error instanceof Error ? error.message : "Your report could not be submitted.");
     } finally {
       setBusy(false);
@@ -510,19 +495,19 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 <p className="lumen-settings-note">Lumen Play is part of the Grand Lumen ecosystem.</p>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
-                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Mail size={19} /></span><div><b>Contact Lumen Play support</b><p>Reports are saved securely and an admin notification is created.</p></div></div>
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><MessageCircle size={19} /></span><div><b>Contact Lumen Play support</b><p>Send a report directly through Lumen Play. The support team can review it in-app.</p></div></div>
                 <form className="lumen-settings-form" onSubmit={sendReport}>
                   <label>Report type<select value={reportType} onChange={event => setReportType(event.target.value as "problem" | "account")}><option value="problem">Report a problem</option><option value="account">Report an account</option></select></label>
                   {reportType === "account" && <label>Username to report<input value={reportedUsername} onChange={event => setReportedUsername(event.target.value)} placeholder="@username" /></label>}
                   <label>Subject<input value={reportSubject} onChange={event => setReportSubject(event.target.value)} placeholder="Briefly describe the issue" maxLength={160} required /></label>
                   <label>Details<textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} placeholder="Explain what happened and include useful context." minLength={10} maxLength={5000} rows={5} required /></label>
-                  <button className="lumen-settings-primary" type="submit" disabled={busy}><Mail size={15} /> Submit report to admin</button>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}><MessageCircle size={15} /> Submit report</button>
                 </form>
-                <p className="lumen-settings-note">Admin contact: emmanuelpobee112@gmail.com. Submitting saves the report and opens your email app with the report prepared; you must send that email from your email app.</p>
+                <p className="lumen-settings-note">Your report is submitted securely inside Lumen Play. You do not need to contact anyone separately.</p>
               </section>
             </>}
           </>}
-          {status && <div className="lp-settings-status" role="status"><span><Check size={15} /></span>{status}</div>}
+          {status && <div className={"lp-settings-status " + (statusIsError ? "is-error" : "is-success")} role="status"><span>{statusIsError ? <AlertCircle size={15} /> : <Check size={15} />}</span>{status}</div>}
         </section>
       </div>
       <footer className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</footer>
