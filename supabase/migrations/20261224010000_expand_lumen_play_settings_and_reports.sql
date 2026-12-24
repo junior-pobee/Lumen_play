@@ -44,6 +44,9 @@ create table if not exists public.lumen_play_reports (
   details text not null check (char_length(btrim(details)) between 10 and 5000),
   reported_user_id uuid null references auth.users(id) on delete set null,
   status text not null default 'new' check (status in ('new', 'reviewing', 'resolved', 'dismissed')),
+  email_status text not null default 'pending' check (email_status in ('pending', 'sent', 'failed')),
+  email_message_id text null,
+  email_error text null,
   created_at timestamptz not null default now()
 );
 
