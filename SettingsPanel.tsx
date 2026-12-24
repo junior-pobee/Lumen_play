@@ -195,20 +195,28 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   }
 
   async function updatePreference<K extends keyof Preferences>(group: K, key: keyof Preferences[K], value: Preferences[K][keyof Preferences[K]]) {
+    const previous = preferences;
     const next = { ...preferences, [group]: { ...preferences[group], [key]: value } } as Preferences;
     setPreferences(next);
     setBusy(true);
     setStatus("");
+    setStatusIsError(false);
     try {
-      const { error } = await supabase.rpc("save_lumen_play_preferences", { p_preferences: next });
+      const { data, error } = await supabase.rpc("save_lumen_play_preference", {
+        p_group: group,
+        p_key: key,
+        p_value: value
+      });
       if (error) throw error;
+      setPreferences(mergePreferences(data || next));
       if (group === "privacy" && key === "profileVisibility" && user?.id) {
         const { error: visibilityError } = await supabase.from("profiles").update({ is_profile_private: value === "private" }).eq("id", user.id);
-        if (visibilityError) throw visibilityError;
+        if (visibilityError) throw new Error("Your preference was saved, but profile visibility could not be synchronized: " + visibilityError.message);
       }
-      setStatus("Preference saved.");
+      setStatus("Preference saved to your account.");
     } catch (error) {
-      setPreferences(preferences);
+      setPreferences(previous);
+      setStatusIsError(true);
       setStatus(error instanceof Error ? error.message : "Could not save this preference.");
     } finally {
       setBusy(false);
@@ -405,14 +413,14 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             {section === "privacy" && <>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Who can contact you</b><p>Choose who can start a private conversation with you.</p></div></div>
-                <label className="lp-settings-field">Allow messages from<select value={preferences.privacy.whoCanMessage} onChange={event => void updatePreference("privacy", "whoCanMessage", event.target.value as Preferences["privacy"]["whoCanMessage"])}><option value="everyone">Everyone</option><option value="following">Creators I follow</option><option value="nobody">Nobody</option></select></label>
+                <label className="lp-settings-field">Allow messages from<select value={preferences.privacy.whoCanMessage} disabled={busy} onChange={event => void updatePreference("privacy", "whoCanMessage", event.target.value as Preferences["privacy"]["whoCanMessage"])}><option value="everyone">Everyone</option><option value="following">Creators I follow</option><option value="nobody">Nobody</option></select></label>
                 <p className="lumen-settings-note">This preference is saved to your account. Blocking an account still takes priority over this setting.</p>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Eye size={19} /></span><div><b>Visibility and privacy</b><p>Manage your presence and profile visibility.</p></div></div>
                 {toggle("Show my online status", preferences.privacy.onlineStatus, value => void updatePreference("privacy", "onlineStatus", value), "When off, your profile should not advertise your online presence.")}
                 {toggle("Read receipts", preferences.privacy.readReceipts, value => void updatePreference("privacy", "readReceipts", value), "Control whether your chats share read status.")}
-                <label className="lp-settings-field">Profile visibility<select value={preferences.privacy.profileVisibility} onChange={event => void updatePreference("privacy", "profileVisibility", event.target.value as Preferences["privacy"]["profileVisibility"])}><option value="public">Public</option><option value="private">Private</option></select></label>
+                <label className="lp-settings-field">Profile visibility<select value={preferences.privacy.profileVisibility} disabled={busy} onChange={event => void updatePreference("privacy", "profileVisibility", event.target.value as Preferences["privacy"]["profileVisibility"])}><option value="public">Public</option><option value="private">Private</option></select></label>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><LockKeyhole size={19} /></span><div><b>Blocked accounts</b><p>Manage accounts you have already blocked.</p></div></div>
@@ -439,8 +447,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 {toggle("Enter key sends messages", preferences.chat.enterToSend, value => void updatePreference("chat", "enterToSend", value))}
                 {toggle("Show message previews", preferences.chat.messagePreview, value => void updatePreference("chat", "messagePreview", value))}
                 {toggle("Auto-download media", preferences.chat.autoDownload, value => void updatePreference("chat", "autoDownload", value), "Controls automatic media downloads where supported.")}
-                <label className="lp-settings-field">Message text size<select value={preferences.chat.fontSize} onChange={event => void updatePreference("chat", "fontSize", event.target.value as Preferences["chat"]["fontSize"])}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-                <label className="lp-settings-field">Chat wallpaper<select value={preferences.chat.wallpaper} onChange={event => void updatePreference("chat", "wallpaper", event.target.value as Preferences["chat"]["wallpaper"])}><option value="default">Lumen default</option><option value="sand">Warm sand</option><option value="blue">Soft blue</option><option value="plain">Plain</option></select></label>
+                <label className="lp-settings-field">Message text size<select value={preferences.chat.fontSize} disabled={busy} onChange={event => void updatePreference("chat", "fontSize", event.target.value as Preferences["chat"]["fontSize"])}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+                <label className="lp-settings-field">Chat wallpaper<select value={preferences.chat.wallpaper} disabled={busy} onChange={event => void updatePreference("chat", "wallpaper", event.target.value as Preferences["chat"]["wallpaper"])}><option value="default">Lumen default</option><option value="sand">Warm sand</option><option value="blue">Soft blue</option><option value="plain">Plain</option></select></label>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your creator posts remain visible.</p></div></div>
