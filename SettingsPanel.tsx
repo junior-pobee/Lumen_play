@@ -311,18 +311,18 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         if (data.id === user.id) throw new Error("You cannot report your own account.");
         reportedUserId = data.id;
       }
-      const { data, error } = await supabase.from("lumen_play_reports").insert({
+      const { error } = await supabase.from("lumen_play_reports").insert({
         reporter_id: user.id,
         report_type: reportType,
         subject,
         details,
         reported_user_id: reportedUserId
-      }).select("id").single();
+      });
       if (error) throw error;
       setReportSubject("");
       setReportDetails("");
       setReportedUsername("");
-      setStatus("Your report has been submitted successfully and added to the in-app support review queue. Reference: " + data.id);
+      setStatus("Your report has been submitted to the in-app support queue.");
     } catch (error) {
       setStatusIsError(true);
       setStatus(error instanceof Error ? error.message : "Your report could not be submitted.");
@@ -471,11 +471,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Monitor size={19} /></span><div><b>Sessions and account access</b><p>Manage the devices signed in to your account.</p></div></div>
-                <div className="lp-settings-session"><Monitor size={19} /><div><b>This device</b><small>{user?.email || "Signed-in account"} · Current session</small></div><span>Active</span></div>
+                <div className="lp-settings-session"><Monitor size={19} /><div><b>This device</b><small>Current signed-in session</small></div><span>Active</span></div>
                 <button className="lumen-settings-switch" onClick={() => void signOutOtherSessions()} disabled={busy}><LogOut size={16} /> Sign out other sessions <ArrowRight size={16} /></button>
-                <button className="lumen-settings-switch" onClick={() => void requestPasswordReset()} disabled={busy}><Mail size={16} /> Send password recovery email <ArrowRight size={16} /></button>
-                <button className="lumen-settings-switch" onClick={() => setShowEmail(value => !value)}><Eye size={16} /> {showEmail ? "Hide account email" : "Show account email"} <ArrowRight size={16} /></button>
-                {showEmail && <p className="lumen-settings-note">{user?.email || "No email address is available."}</p>}
+                <button className="lumen-settings-switch" onClick={() => void requestPasswordReset()} disabled={busy}><LockKeyhole size={16} /> Send password recovery email <ArrowRight size={16} /></button>
                 <button className="lp-settings-danger" onClick={() => void signOutCurrentSession()}><LogOut size={15} /> Sign out on this device</button>
               </section>
             </>}
