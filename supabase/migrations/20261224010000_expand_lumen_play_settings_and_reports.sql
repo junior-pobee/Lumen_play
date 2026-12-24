@@ -101,3 +101,68 @@ create trigger lumen_play_report_admin_notification
 after insert on public.lumen_play_reports
 for each row
 execute function public.notify_admin_of_lumen_play_report();
+
+
+create or replace function public.enforce_lumen_play_message_preferences()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  participant_one uuid;
+  participant_two uuid;
+  recipient_id uuid;
+  message_policy text;
+begin
+  select c.user_one, c.user_two
+  into participant_one, participant_two
+  from public.direct_conversations as c
+  where c.id = new.conversation_id;
+
+  if participant_one is null or new.sender_id not in (participant_one, participant_two) then
+    raise exception 'This conversation is unavailable.';
+  end if;
+
+  recipient_id := case when new.sender_id = participant_one then participant_two else participant_one end;
+
+  if exists (
+    select 1
+    from public.lumen_play_blocked_users as b
+    where (b.blocker_id = new.sender_id and b.blocked_user_id = recipient_id)
+       or (b.blocker_id = recipient_id and b.blocked_user_id = new.sender_id)
+  ) then
+    raise exception 'This conversation is unavailable.';
+  end if;
+
+  select coalesce(s.preferences #>> '{privacy,whoCanMessage}', 'everyone')
+  into message_policy
+  from public.lumen_play_settings as s
+  where s.user_id = recipient_id;
+
+  message_policy := coalesce(message_policy, 'everyone');
+
+  if message_policy = 'nobody' then
+    raise exception 'This person is not accepting private messages.';
+  end if;
+
+  if message_policy = 'following' and not exists (
+    select 1
+    from public.creator_follows as f
+    where f.follower_id = recipient_id
+      and f.creator_id = new.sender_id
+  ) then
+    raise exception 'This person only accepts messages from creators they follow.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_lumen_play_message_preferences() from public, anon, authenticated;
+
+drop trigger if exists enforce_lumen_play_message_preferences on public.direct_messages;
+create trigger enforce_lumen_play_message_preferences
+before insert on public.direct_messages
+for each row
+execute function public.enforce_lumen_play_message_preferences();
