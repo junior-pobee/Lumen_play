@@ -81,6 +81,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [reportedUsername, setReportedUsername] = useState("");
   const [faqsOpen, setFaqsOpen] = useState<number[]>([]);
   const [showEmail, setShowEmail] = useState(false);
+  const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
+  const [blockQuery, setBlockQuery] = useState("");
+  const [blockResults, setBlockResults] = useState<any[]>([]);
+  const [blockLoading, setBlockLoading] = useState(false);
 
   const activeSection = useMemo(() => sections.find(item => item.id === section) || sections[0], [section]);
 
@@ -110,6 +114,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           bio: profileResult.data?.bio || "",
           website: profileResult.data?.website || ""
         });
+        await loadBlockedUsers(auth.user.id);
         await refreshStorageUsage();
       } catch (error) {
         if (alive) setStatus(error instanceof Error ? error.message : "Settings could not be loaded.");
@@ -120,6 +125,61 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     void load();
     return () => { alive = false; };
   }, []);
+
+  async function loadBlockedUsers(userId: string) {
+    const { data, error } = await supabase.from("lumen_play_blocked_users").select("blocked_user_id").eq("blocker_id", userId).order("created_at", { ascending: false });
+    if (error) throw error;
+    const ids = (data || []).map(item => item.blocked_user_id);
+    if (!ids.length) {
+      setBlockedUsers([]);
+      return;
+    }
+    const { data: profiles, error: profileError } = await supabase.from("profiles").select("id,username,display_name").in("id", ids);
+    if (profileError) throw profileError;
+    const byId = new Map((profiles || []).map(item => [item.id, item]));
+    setBlockedUsers(ids.map(id => byId.get(id)).filter(Boolean));
+  }
+
+  async function searchBlockedAccounts(value: string) {
+    setBlockQuery(value);
+    const term = value.trim().replace(/^@/, "");
+    if (term.length < 2 || !user?.id) {
+      setBlockResults([]);
+      return;
+    }
+    setBlockLoading(true);
+    const { data, error } = await supabase.from("profiles").select("id,username,display_name").ilike("username", "%" + term + "%").neq("id", user.id).limit(8);
+    setBlockResults(error ? [] : (data || []).filter(profile => !blockedUsers.some(item => item.id === profile.id)));
+    setBlockLoading(false);
+  }
+
+  async function blockAccount(profile: any) {
+    if (!user?.id || busy) return;
+    setBusy(true);
+    setStatus("");
+    const { error } = await supabase.from("lumen_play_blocked_users").insert({ blocker_id: user.id, blocked_user_id: profile.id });
+    if (error && error.code !== "23505") setStatus(error.message);
+    else {
+      await loadBlockedUsers(user.id);
+      setBlockQuery("");
+      setBlockResults([]);
+      setStatus("Account blocked.");
+    }
+    setBusy(false);
+  }
+
+  async function unblockAccount(profile: any) {
+    if (!user?.id || busy) return;
+    setBusy(true);
+    setStatus("");
+    const { error } = await supabase.from("lumen_play_blocked_users").delete().eq("blocker_id", user.id).eq("blocked_user_id", profile.id);
+    if (error) setStatus(error.message);
+    else {
+      setBlockedUsers(current => current.filter(item => item.id !== profile.id));
+      setStatus("Account unblocked.");
+    }
+    setBusy(false);
+  }
 
   async function refreshStorageUsage() {
     try {
@@ -357,8 +417,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><LockKeyhole size={19} /></span><div><b>Blocked accounts</b><p>Manage accounts you have already blocked.</p></div></div>
-                <p className="lumen-settings-note">Use the existing blocked-accounts manager in the Chat privacy controls to search, block and unblock accounts.</p>
-                <button className="lumen-settings-primary" onClick={() => { setStatus("Open the Chat area to manage blocked accounts."); }}>Blocked accounts are managed in Chat</button>
+                <label className="lp-settings-field">Find an account to block<input value={blockQuery} onChange={event => void searchBlockedAccounts(event.target.value)} placeholder="Search by username" /></label>
+                {blockLoading && <p className="lumen-settings-block-hint">Searching accounts…</p>}
+                {!!blockResults.length && <div className="lumen-settings-block-results">{blockResults.map(person => <div className="lumen-settings-block-person" key={person.id}><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><button type="button" onClick={() => void blockAccount(person)} disabled={busy}>Block</button></div>)}</div>}
+                <div className="lumen-settings-blocked-list"><div className="lumen-settings-blocked-heading"><b>People you’ve blocked</b><span>{blockedUsers.length}</span></div>
+                  {blockedUsers.length ? blockedUsers.map(person => <div className="lumen-settings-block-person" key={person.id}><span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span><button type="button" className="lumen-settings-unblock" onClick={() => void unblockAccount(person)} disabled={busy}>Unblock</button></div>) : <p className="lumen-settings-block-empty">You haven’t blocked anyone.</p>}
+                </div>
               </section>
             </>}
             {section === "notifications" && <section className="lumen-settings-page-card lp-settings-card">
