@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
+import SettingsPanel from "./SettingsPanel";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import { supabase } from "./supabaseClient";
 import {
@@ -472,23 +473,6 @@ function App() {
 
   async function openSettings() {
     setSettingsOpen(true);
-    setSettingsStage("loading");
-    setSettingsBusy(true);
-    setSettingsError("");
-    setSettingsBlockSearch("");
-    setSettingsBlockResults([]);
-    try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData.user) { setSettingsStage("auth"); setSettingsError("Sign in to manage your personal settings."); return; }
-      setSettingsAccountEmail(authData.user.email || "");
-      const [settingsResult] = await Promise.all([supabase.rpc("get_lumen_play_settings"), loadBlockedUsers()]);
-      if (settingsResult.error) throw settingsResult.error;
-      const settings = Array.isArray(settingsResult.data) ? settingsResult.data[0] : settingsResult.data;
-      setSettingsLifetime(settings?.post_lifetime_hours == null ? "" : String(settings.post_lifetime_hours));
-      setSettingsStage("panel");
-    } catch (error) { setSettingsStage("error"); setSettingsError(error instanceof Error ? error.message : "Settings could not be loaded."); }
-    finally { setSettingsBusy(false); }
   }
 
   async function searchSettingsBlockUsers(value: string) {
@@ -687,52 +671,7 @@ function App() {
           </div>
         </div>
       </div>}
-      {settingsOpen && createPortal(<main className="lumen-settings-page" role="dialog" aria-modal="true" aria-label="Lumen Play settings">
-        <div className="lumen-settings-page-top">
-          <div className="lumen-settings-brand"><span><Settings size={19} /></span><div><b>LUMEN PLAY</b><small>PERSONAL CONTROL CENTRE</small></div></div>
-          <button className="lumen-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={19} /></button>
-        </div>
-        <div className="lumen-settings-page-content">
-          <div className="lumen-settings-page-intro"><span className="lumen-settings-kicker">YOUR SPACE · YOUR RULES</span><h1>Settings</h1><p>Manage your creator experience, privacy and account preferences.</p></div>
-          {settingsStage === "loading" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><Settings size={22} /></span><h2>Loading your settings</h2><p>Securely checking your account and preferences…</p><span className="lumen-settings-loader" /></section>}
-          {settingsStage === "auth" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><LockKeyhole size={22} /></span><h2>Creator sign-in required</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => { setSettingsOpen(false); setSection("Creators"); }}>Continue to creator sign-in <ArrowRight size={16} /></button></section>}
-          {settingsStage === "error" && <section className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-state-icon"><ShieldCheck size={22} /></span><h2>Settings could not load</h2><p>{settingsError}</p><button className="lumen-settings-primary" onClick={() => void openSettings()}>Try again</button></section>}
-          {settingsStage === "panel" && <>
-            <section className="lumen-settings-page-card">
-              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your pictures and videos remain visible on the Creators page.</p></div></div>
-              <form className="lumen-settings-form" onSubmit={saveCreatorSettings}>
-                <label>Post expiry duration <span className="lumen-settings-label-note">Enter a whole number of hours</span><input type="number" min="1" step="1" inputMode="numeric" value={settingsLifetime} onChange={event => setSettingsLifetime(event.target.value)} placeholder="No expiry" /></label>
-                <div className="lumen-settings-presets">
-                  <button type="button" onClick={() => setSettingsLifetime("1")}>1 hour</button>
-                  <button type="button" onClick={() => setSettingsLifetime("24")}>24 hours</button>
-                  <button type="button" onClick={() => setSettingsLifetime("168")}>7 days</button>
-                  <button type="button" onClick={() => setSettingsLifetime("")}>No expiry</button>
-                </div>
-                <p className="lumen-settings-note">Your selection applies to existing posts and all new posts. Expired posts are hidden across devices, while your creator profile remains active.</p>
-                {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-                <button className="lumen-settings-primary" type="submit" disabled={settingsBusy}>{settingsBusy ? "Saving…" : "Save post settings"}</button>
-              </form>
-            </section>
-            <section className="lumen-settings-page-card lumen-settings-block-card">
-              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Blocked accounts</b><p>Everyone can message you by default. Block any account you do not want contacting you.</p></div></div>
-              <div className="lumen-settings-block-search"><label htmlFor="lumen-settings-block-search">Find an account to block</label><div className="lumen-settings-block-input"><Search size={17} /><input id="lumen-settings-block-search" value={settingsBlockSearch} onChange={event => void searchSettingsBlockUsers(event.target.value)} placeholder="Search by username" /></div>
-                {settingsBlockLoading && <p className="lumen-settings-block-hint">Searching accounts…</p>}
-                {!!settingsBlockResults.length && <div className="lumen-settings-block-results">{settingsBlockResults.map(profile => <div className="lumen-settings-block-person" key={profile.id}><span><b>{profile.display_name || profile.username}</b><small>@{profile.username}</small></span><button type="button" onClick={() => void blockSettingsUser(profile)} disabled={settingsBusy}>Block</button></div>)}</div>}
-                {settingsBlockSearch.trim().length >= 2 && !settingsBlockLoading && !settingsBlockResults.length && <p className="lumen-settings-block-hint">No matching accounts found.</p>}
-              </div>
-              <div className="lumen-settings-blocked-list"><div className="lumen-settings-blocked-heading"><b>People you’ve blocked</b><span>{settingsBlockedUsers.length}</span></div>
-                {settingsBlockedUsers.length ? settingsBlockedUsers.map(profile => <div className="lumen-settings-block-person" key={profile.id}><span><b>{profile.display_name || profile.username}</b><small>@{profile.username}</small></span><button type="button" className="lumen-settings-unblock" onClick={() => void unblockSettingsUser(profile)} disabled={settingsBusy}>Unblock</button></div>) : <p className="lumen-settings-block-empty">You haven’t blocked anyone. All members can chat with you.</p>}
-              </div>
-              {settingsError && <p className="lumen-settings-feedback">{settingsError}</p>}
-            </section>
-            <section className="lumen-settings-page-card lumen-settings-account-card">
-              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Users size={19} /></span><div><b>Account</b><p>Currently signed in as {settingsAccountEmail || "your creator account"}.</p></div></div>
-              <button className="lumen-settings-switch" onClick={() => void switchCreatorAccount()} disabled={settingsBusy}><LogOut size={16} /> Switch account <ArrowRight size={16} /></button>
-            </section>
-          </>}
-        </div>
-        <div className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</div>
-      </main>, document.body)}
+      {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} />, document.body)}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
     </div>
