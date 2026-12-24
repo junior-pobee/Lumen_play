@@ -306,6 +306,27 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     return () => { active = false; };
   }, [user?.id]);
 
+  function playChatNotificationSound() {
+    if (settingsPreferences?.notifications?.sound === false || settingsPreferences?.notifications?.quietMode === true) return;
+    try {
+      const context = new AudioContext();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(660, context.currentTime);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.055, context.currentTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.17);
+      oscillator.onended = () => { void context.close(); };
+    } catch {
+      return;
+    }
+  }
+
   const shownNotificationIdsRef = useRef(new Set<string>());
   const [searchResults, setSearchResults] = useState<ChatUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -1661,6 +1682,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (incoming.sender_id === user.id) return;
       const { data: blockedSender, error: blockCheckError } = await supabase.from("lumen_play_blocked_users").select("blocked_user_id").eq("blocker_id", user.id).eq("blocked_user_id", incoming.sender_id).maybeSingle();
       if (blockCheckError || blockedSender) return;
+      playChatNotificationSound();
       const currentConversation = activeConversationRef.current;
       if (currentConversation?.id === incoming.conversation_id) {
         const readAt = new Date().toISOString();
