@@ -1977,17 +1977,20 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                       </button>
                     ) : (
                       <div className="chat-bundle-single-media">
-                        {message.attachment_url && message.attachment_mime_type?.startsWith("image/") ? (
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("image/") && (settingsPreferences?.chat?.autoDownload !== false || message.attachment_name?.startsWith("sticker:")) ? (
                           <a className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-message" : "chat-attachment-preview"} href={message.attachment_url} target="_blank" rel="noopener noreferrer">
                             <img src={message.attachment_url} alt={message.attachment_name || "Chat image"} loading="lazy" />
                           </a>
                         ) : null}
-                        {message.attachment_url && message.attachment_mime_type?.startsWith("video/") ? (
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("image/") && settingsPreferences?.chat?.autoDownload === false && !message.attachment_name?.startsWith("sticker:") ? <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> Load image</a> : null}
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("video/") && (settingsPreferences?.chat?.autoDownload !== false || message.attachment_name?.startsWith("sticker:")) ? (
                           <video className={message.attachment_name?.startsWith("sticker:") ? "chat-sticker-video" : "chat-attachment-video"} controls={!message.attachment_name?.startsWith("sticker:")} autoPlay={message.attachment_name?.startsWith("sticker:")} muted={message.attachment_name?.startsWith("sticker:")} loop={message.attachment_name?.startsWith("sticker:")} playsInline preload="metadata" src={message.attachment_url} />
                         ) : null}
-                        {message.attachment_url && message.attachment_mime_type?.startsWith("audio/") ? (
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("video/") && settingsPreferences?.chat?.autoDownload === false && !message.attachment_name?.startsWith("sticker:") ? <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> Load video</a> : null}
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && settingsPreferences?.chat?.autoDownload !== false ? (
                           <audio className="chat-attachment-audio" controls preload="none" src={message.attachment_url} />
                         ) : null}
+                        {message.attachment_url && message.attachment_mime_type?.startsWith("audio/") && settingsPreferences?.chat?.autoDownload === false ? <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> Load audio</a> : null}
                         {message.attachment_url && !message.attachment_mime_type?.startsWith("image/") && !message.attachment_mime_type?.startsWith("video/") && !message.attachment_mime_type?.startsWith("audio/") ? (
                           <a className="chat-attachment-file" href={message.attachment_url} target="_blank" rel="noopener noreferrer"><Download size={15} /> {message.attachment_name || "Download file"}</a>
                         ) : null}
