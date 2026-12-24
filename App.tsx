@@ -199,6 +199,13 @@ function App() {
       return;
     }
     const channel = supabase.channel("lumen-play-presence-v1");
+    let allowOnlineStatus = true;
+    const syncPresencePreference = async () => {
+      const { data, error } = await supabase.from("lumen_play_settings").select("preferences").eq("user_id", presenceUserId).maybeSingle();
+      allowOnlineStatus = error ? true : data?.preferences?.privacy?.onlineStatus !== false;
+      if (allowOnlineStatus && document.visibilityState === "visible") void channel.track({ user_id: presenceUserId, active: true });
+      else void channel.untrack();
+    };
     const syncOnlineUsers = () => {
       const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
       const ids = new Set<string>();
@@ -212,13 +219,11 @@ function App() {
       .on("presence", { event: "join" }, syncOnlineUsers)
       .on("presence", { event: "leave" }, syncOnlineUsers)
       .subscribe(status => {
-        if (status === "SUBSCRIBED" && document.visibilityState === "visible") {
-          void channel.track({ user_id: presenceUserId, active: true });
-        }
+        if (status === "SUBSCRIBED") void syncPresencePreference();
         syncOnlineUsers();
       });
     const updateVisibility = () => {
-      if (document.visibilityState === "visible") void channel.track({ user_id: presenceUserId, active: true });
+      if (document.visibilityState === "visible") void syncPresencePreference();
       else void channel.untrack();
       syncOnlineUsers();
     };
