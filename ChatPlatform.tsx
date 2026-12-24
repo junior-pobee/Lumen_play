@@ -49,6 +49,7 @@ type ConversationItem = {
   hiddenAt?: string | null;
   historyDeletedAt?: string | null;
   lastReadAt?: string | null;
+  lastOpenedAt?: string | null;
   unreadCount?: number;
 };
 
@@ -594,7 +595,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
     const [profilesResult, statesResult, messagesResult] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").in("id", partnerIds),
-      supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at,last_read_at,history_deleted_at").eq("user_id", user.id).in("conversation_id", ids),
+      supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at,last_read_at,last_opened_at,history_deleted_at").eq("user_id", user.id).in("conversation_id", ids),
       supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_name,attachment_mime_type,reply_to").in("conversation_id", ids).order("created_at", { ascending: false }).limit(200)
     ]);
     const profiles = new Map((profilesResult.data || []).map((item: ChatUser) => [item.id, item]));
@@ -604,7 +605,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     for (const item of messagesResult.data || []) {
       if (!latest.has(item.conversation_id)) latest.set(item.conversation_id, item);
       const state = states.get(item.conversation_id);
-      if (item.sender_id !== user.id && (!state?.last_read_at || item.created_at > state.last_read_at)) {
+      if (item.sender_id !== user.id && (!(state?.last_opened_at || state?.last_read_at) || item.created_at > (state?.last_opened_at || state?.last_read_at))) {
         const unread = unreadByConversation.get(item.conversation_id) || [];
         unread.push(item);
         unreadByConversation.set(item.conversation_id, unread);
@@ -622,6 +623,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         hiddenAt: state?.hidden_at || null,
         historyDeletedAt: state?.history_deleted_at || null,
         lastReadAt: state?.last_read_at || null,
+        lastOpenedAt: state?.last_opened_at || state?.last_read_at || null,
         unreadCount: unreadByConversation.get(conversation.id)?.length || 0
       };
     }).filter((item: ConversationItem) => !item.historyDeletedAt);
@@ -700,7 +702,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const { data } = await supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", partnerId).maybeSingle();
       partner = data || cachedPartner;
     }
-    const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at,last_read_at,history_deleted_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
+    const { data: stateRow, error: stateError } = await supabase.from("direct_conversation_state").select("cleared_at,hidden_at,last_read_at,last_opened_at,history_deleted_at").eq("conversation_id", conversationId).eq("user_id", user.id).maybeSingle();
     if (stateError) {
       setNotice(stateError.message);
       setLoadingMessages(false);
@@ -709,26 +711,26 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     let state = stateRow;
     if (!state) {
       const readAt = new Date().toISOString();
-      const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id, last_read_at: readAt });
+      const { error: insertStateError } = await supabase.from("direct_conversation_state").insert({ conversation_id: conversationId, user_id: user.id, last_read_at: settingsPreferences?.privacy?.readReceipts === false ? null : readAt, last_opened_at: readAt });
       if (insertStateError) {
         setNotice(insertStateError.message);
         setLoadingMessages(false);
         return;
       }
-      state = { cleared_at: null, hidden_at: null, last_read_at: readAt, history_deleted_at: null };
+      state = { cleared_at: null, hidden_at: null, last_read_at: settingsPreferences?.privacy?.readReceipts === false ? null : readAt, last_opened_at: readAt, history_deleted_at: null };
     } else if (state.hidden_at || state.history_deleted_at) {
       const readAt = new Date().toISOString();
-      const { error: reopenError } = await supabase.from("direct_conversation_state").update({ hidden_at: null, history_deleted_at: null, last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
+      const { error: reopenError } = await supabase.from("direct_conversation_state").update({ hidden_at: null, history_deleted_at: null, last_read_at: settingsPreferences?.privacy?.readReceipts === false ? state.last_read_at : readAt, last_opened_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
       if (reopenError) {
         setNotice(reopenError.message);
         setLoadingMessages(false);
         return;
       }
-      state = { ...state, hidden_at: null, history_deleted_at: null, last_read_at: readAt };
+      state = { ...state, hidden_at: null, history_deleted_at: null, last_read_at: settingsPreferences?.privacy?.readReceipts === false ? state.last_read_at : readAt, last_opened_at: readAt };
     } else {
       const readAt = new Date().toISOString();
-      await supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
-      state = { ...state, last_read_at: readAt };
+      await supabase.from("direct_conversation_state").update({ last_read_at: settingsPreferences?.privacy?.readReceipts === false ? state.last_read_at : readAt, last_opened_at: readAt, updated_at: readAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
+      state = { ...state, last_read_at: settingsPreferences?.privacy?.readReceipts === false ? state.last_read_at : readAt, last_opened_at: readAt };
     }
     if (cachedMessages?.length) {
       setActiveConversation(conversation);
@@ -1659,7 +1661,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const currentConversation = activeConversationRef.current;
       if (currentConversation?.id === incoming.conversation_id) {
         const readAt = new Date().toISOString();
-        setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: readAt, unreadCount: 0 } : item));
+        setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: settingsPreferences?.privacy?.readReceipts === false ? item.lastReadAt : readAt, lastOpenedAt: readAt, unreadCount: 0 } : item));
         setNotifications(current => current.filter(item => item.conversationId !== incoming.conversation_id));
         const activePartnerValue = partnerRef.current;
         if (activePartnerValue && settingsPreferences?.notifications?.messages !== false && settingsPreferences?.notifications?.quietMode !== true && !shownNotificationIdsRef.current.has(incoming.id)) {
@@ -1671,7 +1673,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
             count: 1
           }]);
         }
-        void supabase.from("direct_conversation_state").update({ last_read_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id);
+        void supabase.from("direct_conversation_state").update({ last_read_at: settingsPreferences?.privacy?.readReceipts === false ? undefined : readAt, last_opened_at: readAt, updated_at: readAt }).eq("conversation_id", incoming.conversation_id).eq("user_id", user.id);
         return;
       }
       let found = false;
