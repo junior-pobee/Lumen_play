@@ -36,7 +36,7 @@ type Preferences = {
 const defaults: Preferences = {
   privacy: { whoCanMessage: "everyone", onlineStatus: true, readReceipts: true, profileVisibility: "public" },
   notifications: { messages: true, groups: true, posts: true, comments: true, sound: true, quietMode: false },
-  storage: { dataSaver: false },
+  storage: { dataSaver: true },
   chat: { enterToSend: true, wallpaper: "default", messagePreview: true, fontSize: "medium", autoDownload: true }
 };
 
