@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "./supabaseClient";
+import "./SettingsPanel.css";
 import {
-  ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Cloud, Database, Eye, EyeOff,
+  ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, Mail, MessageCircle, Monitor, Save, Search,
-  Settings, ShieldCheck, Trash2, User, UserRound, Users, X
+  Settings, ShieldCheck, Trash2, User, UserRound, X
 } from "lucide-react";
 
 type Preferences = {
