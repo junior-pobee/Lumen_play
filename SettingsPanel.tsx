@@ -211,7 +211,11 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       setPreferences(mergePreferences(data || next));
       if (group === "privacy" && key === "profileVisibility" && user?.id) {
         const { error: visibilityError } = await supabase.from("profiles").update({ is_profile_private: value === "private" }).eq("id", user.id);
-        if (visibilityError) throw new Error("Your preference was saved, but profile visibility could not be synchronized: " + visibilityError.message);
+        if (visibilityError) {
+          setStatusIsError(true);
+          setStatus("Your preference was saved, but profile visibility could not be synchronized: " + visibilityError.message);
+          return;
+        }
       }
       setStatus("Preference saved to your account.");
     } catch (error) {
