@@ -325,12 +325,17 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         "",
         details
       ].filter(Boolean).join("\n");
-      const mailto = "mailto:emmanuelpobee112@gmail.com?subject=" + encodeURIComponent("[Lumen Play] " + subject) + "&body=" + encodeURIComponent(body);
-      window.location.href = mailto;
+      const { data: delivery, error: deliveryError } = await supabase.functions.invoke("lumen-play-send-report", { body: { report_id: data.id } });
       setReportSubject("");
       setReportDetails("");
       setReportedUsername("");
-      setStatus("Report saved and admin notified in Lumen Play. Your email app is opening so you can send the report details by email.");
+      if (deliveryError || !delivery?.sent) {
+        const mailto = "mailto:emmanuelpobee112@gmail.com?subject=" + encodeURIComponent("[Lumen Play] " + subject) + "&body=" + encodeURIComponent(body);
+        window.location.href = mailto;
+        setStatus("Report saved and admin notified in Lumen Play, but automatic email delivery failed. Your email app is opening as a backup.");
+      } else {
+        setStatus("Your report was emailed to the Lumen Play admin and saved securely. Reference: " + data.id);
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Your report could not be submitted.");
     } finally {
