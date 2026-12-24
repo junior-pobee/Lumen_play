@@ -778,6 +778,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setGroupToastGroupId(null);
     setBusy(true);
     setNotice("");
+    const { data: privacyProfile } = await supabase.from("profiles").select("is_profile_private").eq("id", partner.id).maybeSingle();
+    if (privacyProfile?.is_profile_private) {
+      const { data: followed } = await supabase.from("creator_follows").select("creator_id").eq("follower_id", user.id).eq("creator_id", partner.id).maybeSingle();
+      if (!followed) {
+        setNotice("This creator has a private profile. Follow them to start a conversation.");
+        setBusy(false);
+        return;
+      }
+    }
     const [first, second] = [user.id, partner.id].sort();
     let { data: conversation } = await supabase
       .from("direct_conversations")
@@ -832,12 +841,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     setNotice("");
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,username,display_name,avatar_path,is_online")
+      .select("id,username,display_name,avatar_path,is_online,is_profile_private")
       .ilike("username", "%" + term + "%")
       .neq("id", user.id)
       .limit(12);
     if (error) setNotice(error.message);
-    setSearchResults(data || []);
+    const privateIds = (data || []).filter(person => person.is_profile_private).map(person => person.id);
+    const followedResult = privateIds.length ? await supabase.from("creator_follows").select("creator_id").eq("follower_id", user.id).in("creator_id", privateIds) : { data: [] };
+    const followedIds = new Set((followedResult.data || []).map(item => item.creator_id));
+    setSearchResults((data || []).filter(person => !person.is_profile_private || followedIds.has(person.id)));
     setSearching(false);
   }
 
