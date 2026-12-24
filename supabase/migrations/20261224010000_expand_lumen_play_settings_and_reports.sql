@@ -74,6 +74,8 @@ grant select, update on public.lumen_play_reports to authenticated;
 alter table public.creator_notifications drop constraint if exists creator_notifications_notification_type_check;
 alter table public.creator_notifications add constraint creator_notifications_notification_type_check check (notification_type = any (array['follow'::text, 'group_request'::text, 'support_report'::text]));
 
+alter table public.creator_notifications add column if not exists support_report_id uuid null references public.lumen_play_reports(id) on delete set null;
+
 create or replace function public.notify_admin_of_lumen_play_report()
 returns trigger
 language plpgsql
@@ -89,8 +91,8 @@ begin
   limit 1;
 
   if admin_user_id is not null then
-    insert into public.creator_notifications (recipient_id, actor_id, notification_type)
-    values (admin_user_id, new.reporter_id, 'support_report');
+    insert into public.creator_notifications (recipient_id, actor_id, notification_type, support_report_id)
+    values (admin_user_id, new.reporter_id, 'support_report', new.id);
   end if;
 
   return new;
