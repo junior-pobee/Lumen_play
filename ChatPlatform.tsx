@@ -2066,3 +2066,4 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     </section>
   );
 }
+
