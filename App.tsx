@@ -25,7 +25,7 @@ type Video = {
 };
 
 type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
-type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean };
+type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean; is_profile_private?: boolean };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
@@ -266,12 +266,18 @@ function App() {
     setProfilePopup(null);
     setProfilePopupLoading(true);
     try {
-      const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online").eq("id", profileId).maybeSingle();
+      const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_profile_private").eq("id", profileId).maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("This profile is no longer available.");
-      setProfilePopup(data as PublicProfile);
       const { data: auth } = await supabase.auth.getUser();
       const currentUserId = auth.user?.id;
+      if (data.is_profile_private && currentUserId !== profileId) {
+        const { data: followed } = currentUserId
+          ? await supabase.from("creator_follows").select("creator_id").eq("follower_id", currentUserId).eq("creator_id", profileId).maybeSingle()
+          : { data: null };
+        if (!followed) throw new Error("This creator has a private profile. Follow them to view their profile.");
+      }
+      setProfilePopup(data as PublicProfile);
       setProfilePopupIsOwn(currentUserId === profileId);
       const [followers, followingTotal, relation] = await Promise.all([
         supabase.from("creator_follows").select("follower_id", { count: "exact", head: true }).eq("creator_id", profileId),
