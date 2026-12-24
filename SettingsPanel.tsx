@@ -1,0 +1,447 @@
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { supabase } from "./supabaseClient";
+import {
+  ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Cloud, Database, Eye, EyeOff,
+  FileText, Globe, HardDrive, LockKeyhole, LogOut, Mail, MessageCircle, Monitor, Save, Search,
+  Settings, ShieldCheck, Trash2, User, UserRound, Users, X
+} from "lucide-react";
+
+type Preferences = {
+  privacy: {
+    whoCanMessage: "everyone" | "following" | "nobody";
+    onlineStatus: boolean;
+    readReceipts: boolean;
+    profileVisibility: "public" | "private";
+  };
+  notifications: {
+    messages: boolean;
+    groups: boolean;
+    posts: boolean;
+    comments: boolean;
+    sound: boolean;
+    quietMode: boolean;
+  };
+  chat: {
+    enterToSend: boolean;
+    wallpaper: "default" | "sand" | "blue" | "plain";
+    messagePreview: boolean;
+    fontSize: "small" | "medium" | "large";
+    autoDownload: boolean;
+  };
+};
+
+const defaults: Preferences = {
+  privacy: { whoCanMessage: "everyone", onlineStatus: true, readReceipts: true, profileVisibility: "public" },
+  notifications: { messages: true, groups: true, posts: true, comments: true, sound: true, quietMode: false },
+  chat: { enterToSend: true, wallpaper: "default", messagePreview: true, fontSize: "medium", autoDownload: true }
+};
+
+const sections = [
+  { id: "privacy", label: "Privacy & Security", icon: ShieldCheck, description: "Control who can reach you and what others can see." },
+  { id: "notifications", label: "Notifications", icon: Bell, description: "Choose which activity deserves an alert." },
+  { id: "chat", label: "Chat Preferences", icon: MessageCircle, description: "Adjust how conversations look and behave." },
+  { id: "storage", label: "Storage & Data", icon: HardDrive, description: "Review local storage and clear temporary app data." },
+  { id: "account", label: "Account Management", icon: UserRound, description: "Manage your profile, sessions and account access." },
+  { id: "help", label: "Help & Support", icon: CircleHelp, description: "Get help or send a report to the Lumen Play admin." }
+] as const;
+
+type SectionId = typeof sections[number]["id"];
+
+function mergePreferences(value: unknown): Preferences {
+  const saved = value && typeof value === "object" ? value as Partial<Preferences> : {};
+  return {
+    privacy: { ...defaults.privacy, ...(saved.privacy || {}) },
+    notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
+    chat: { ...defaults.chat, ...(saved.chat || {}) }
+  };
+}
+
+function formatBytes(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+  return (value / Math.pow(1024, index)).toFixed(index ? 1 : 0) + " " + units[index];
+}
+
+export default function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const [section, setSection] = useState<SectionId>("privacy");
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "" });
+  const [preferences, setPreferences] = useState<Preferences>(defaults);
+  const [postLifetime, setPostLifetime] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [storageUsage, setStorageUsage] = useState("Checking…");
+  const [reportType, setReportType] = useState<"problem" | "account">("problem");
+  const [reportSubject, setReportSubject] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportedUsername, setReportedUsername] = useState("");
+  const [faqsOpen, setFaqsOpen] = useState<number[]>([]);
+  const [showEmail, setShowEmail] = useState(false);
+
+  const activeSection = useMemo(() => sections.find(item => item.id === section) || sections[0], [section]);
+
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      setLoading(true);
+      setStatus("");
+      try {
+        const { data: auth, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!auth.user) throw new Error("Sign in to manage your Lumen Play settings.");
+        if (!alive) return;
+        setUser(auth.user);
+        const [settingsResult, profileResult] = await Promise.all([
+          supabase.from("lumen_play_settings").select("preferences,post_lifetime_hours").eq("user_id", auth.user.id).maybeSingle(),
+          supabase.from("profiles").select("username,display_name,bio,website").eq("id", auth.user.id).maybeSingle()
+        ]);
+        if (settingsResult.error) throw settingsResult.error;
+        if (profileResult.error) throw profileResult.error;
+        if (!alive) return;
+        setPreferences(mergePreferences(settingsResult.data?.preferences));
+        setPostLifetime(settingsResult.data?.post_lifetime_hours == null ? "" : String(settingsResult.data.post_lifetime_hours));
+        setProfile({
+          username: profileResult.data?.username || "",
+          display_name: profileResult.data?.display_name || "",
+          bio: profileResult.data?.bio || "",
+          website: profileResult.data?.website || ""
+        });
+        await refreshStorageUsage();
+      } catch (error) {
+        if (alive) setStatus(error instanceof Error ? error.message : "Settings could not be loaded.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    void load();
+    return () => { alive = false; };
+  }, []);
+
+  async function refreshStorageUsage() {
+    try {
+      const estimate = await navigator.storage?.estimate?.();
+      setStorageUsage(formatBytes(estimate?.usage || 0) + " used of " + formatBytes(estimate?.quota || 0));
+    } catch {
+      setStorageUsage("Storage details are unavailable on this browser.");
+    }
+  }
+
+  async function updatePreference<K extends keyof Preferences>(group: K, key: keyof Preferences[K], value: Preferences[K][keyof Preferences[K]]) {
+    const next = { ...preferences, [group]: { ...preferences[group], [key]: value } } as Preferences;
+    setPreferences(next);
+    setBusy(true);
+    setStatus("");
+    try {
+      const { error } = await supabase.rpc("save_lumen_play_preferences", { p_preferences: next });
+      if (error) throw error;
+      setStatus("Preference saved.");
+    } catch (error) {
+      setPreferences(preferences);
+      setStatus(error instanceof Error ? error.message : "Could not save this preference.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    if (!user?.id) return;
+    const username = profile.username.trim().toLowerCase().replace(/^@/, "");
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+      setStatus("Username must be 3–24 characters and use only letters, numbers or underscores.");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    try {
+      const { error } = await supabase.from("profiles").update({
+        username,
+        display_name: profile.display_name.trim().slice(0, 60),
+        bio: profile.bio.trim().slice(0, 240),
+        website: profile.website.trim() || null
+      }).eq("id", user.id);
+      if (error) throw error;
+      setProfile(current => ({ ...current, username }));
+      setStatus("Profile details saved.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Your profile could not be updated.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePostLifetime(event: FormEvent) {
+    event.preventDefault();
+    const hours = postLifetime.trim() ? Number(postLifetime) : null;
+    if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours > 8760)) {
+      setStatus("Enter a whole number from 1 to 8760, or leave it empty for no expiry.");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    try {
+      const { error } = await supabase.rpc("save_lumen_play_settings", { p_post_lifetime_hours: hours });
+      if (error) throw error;
+      setStatus("Post duration saved.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Post duration could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearTemporaryData() {
+    if (!window.confirm("Clear temporary Lumen Play cache on this device? Your account, chats and saved videos will not be deleted.")) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      const cacheNames = await caches.keys();
+      const lumenCaches = cacheNames.filter(name => name.toLowerCase().includes("lumen"));
+      await Promise.all(lumenCaches.map(name => caches.delete(name)));
+      const databases = await indexedDB.databases?.();
+      const lumenDatabases = (databases || []).map(item => item.name).filter((name): name is string => !!name && name.toLowerCase().includes("lumen") && name.toLowerCase().includes("cache"));
+      await Promise.all(lumenDatabases.map(name => new Promise<void>(resolve => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => resolve();
+        request.onblocked = () => resolve();
+      })));
+      await refreshStorageUsage();
+      setStatus("Temporary cached data cleared. Your account content was kept.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Temporary data could not be cleared.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendReport(event: FormEvent) {
+    event.preventDefault();
+    if (!user?.id || busy) return;
+    const subject = reportSubject.trim();
+    const details = reportDetails.trim();
+    if (subject.length < 3 || details.length < 10) {
+      setStatus("Add a clear subject and at least 10 characters of detail.");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    try {
+      let reportedUserId: string | null = null;
+      if (reportType === "account") {
+        const username = reportedUsername.trim().replace(/^@/, "");
+        if (username.length < 2) throw new Error("Enter the username of the account you are reporting.");
+        const { data, error } = await supabase.from("profiles").select("id").ilike("username", username).maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("That username could not be found.");
+        if (data.id === user.id) throw new Error("You cannot report your own account.");
+        reportedUserId = data.id;
+      }
+      const { data, error } = await supabase.from("lumen_play_reports").insert({
+        reporter_id: user.id,
+        report_type: reportType,
+        subject,
+        details,
+        reported_user_id: reportedUserId
+      }).select("id").single();
+      if (error) throw error;
+      const body = [
+        "Lumen Play report",
+        "Reference: " + data.id,
+        "Type: " + (reportType === "problem" ? "Problem" : "Account"),
+        "From: " + (user.email || "Signed-in user"),
+        reportType === "account" ? "Reported username: @" + reportedUsername.trim().replace(/^@/, "") : "",
+        "",
+        "Subject: " + subject,
+        "",
+        details
+      ].filter(Boolean).join("\n");
+      const mailto = "mailto:emmanuelpobee112@gmail.com?subject=" + encodeURIComponent("[Lumen Play] " + subject) + "&body=" + encodeURIComponent(body);
+      window.location.href = mailto;
+      setReportSubject("");
+      setReportDetails("");
+      setReportedUsername("");
+      setStatus("Report saved and admin notified in Lumen Play. Your email app is opening so you can send the report details by email.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Your report could not be submitted.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestPasswordReset() {
+    if (!user?.email) {
+      setStatus("No email address is attached to this account.");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, { redirectTo: window.location.origin + window.location.pathname });
+      if (error) throw error;
+      setStatus("Password recovery email requested. Check your inbox.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Password recovery could not be started.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOutOtherSessions() {
+    if (!window.confirm("Sign out of every other device and browser, keeping this one signed in?")) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (error) throw error;
+      setStatus("Other sessions have been signed out.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Other sessions could not be signed out.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOutCurrentSession() {
+    if (!window.confirm("Sign out of Lumen Play on this device?")) return;
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) setStatus(error.message);
+    else onClose();
+  }
+
+  function toggleFaq(index: number) {
+    setFaqsOpen(current => current.includes(index) ? current.filter(item => item !== index) : [...current, index]);
+  }
+
+  const toggle = (label: string, value: boolean, onChange: (next: boolean) => void, note?: string) => (
+    <div className="lp-settings-row">
+      <div><b>{label}</b>{note && <small>{note}</small>}</div>
+      <button type="button" className={"lp-settings-toggle " + (value ? "is-on" : "")} aria-pressed={value} onClick={() => onChange(!value)} disabled={busy}><span /></button>
+    </div>
+  );
+
+  return (
+    <main className="lumen-settings-page lp-settings-v2" role="dialog" aria-modal="true" aria-label="Lumen Play settings">
+      <header className="lumen-settings-page-top">
+        <div className="lumen-settings-brand"><span><Settings size={19} /></span><div><b>LUMEN PLAY</b><small>PERSONAL CONTROL CENTRE</small></div></div>
+        <button className="lumen-settings-close" onClick={onClose} aria-label="Close settings"><X size={19} /></button>
+      </header>
+      <div className="lp-settings-layout">
+        <aside className="lp-settings-sidebar">
+          <div className="lumen-settings-page-intro"><span className="lumen-settings-kicker">YOUR SPACE · YOUR RULES</span><h1>Settings</h1><p>Manage your privacy, experience and account.</p></div>
+          <nav>
+            {sections.map(item => {
+              const Icon = item.icon;
+              return <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => { setSection(item.id); setStatus(""); }}><Icon size={17} /><span>{item.label}</span><ArrowRight size={14} /></button>;
+            })}
+          </nav>
+        </aside>
+        <section className="lp-settings-main">
+          <div className="lp-settings-heading"><div><span className="lumen-settings-kicker">CONTROL CENTRE</span><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div></div>
+          {loading ? <div className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-loader" /><h2>Loading settings</h2><p>Checking your account and preferences…</p></div> : <>
+            {section === "privacy" && <>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Who can contact you</b><p>Choose who can start a private conversation with you.</p></div></div>
+                <label className="lp-settings-field">Allow messages from<select value={preferences.privacy.whoCanMessage} onChange={event => void updatePreference("privacy", "whoCanMessage", event.target.value as Preferences["privacy"]["whoCanMessage"])}><option value="everyone">Everyone</option><option value="following">Creators I follow</option><option value="nobody">Nobody</option></select></label>
+                <p className="lumen-settings-note">This preference is saved to your account. Blocking an account still takes priority over this setting.</p>
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Eye size={19} /></span><div><b>Visibility and privacy</b><p>Manage your presence and profile visibility.</p></div></div>
+                {toggle("Show my online status", preferences.privacy.onlineStatus, value => void updatePreference("privacy", "onlineStatus", value), "When off, your profile should not advertise your online presence.")}
+                {toggle("Read receipts", preferences.privacy.readReceipts, value => void updatePreference("privacy", "readReceipts", value), "Control whether your chats share read status.")}
+                <label className="lp-settings-field">Profile visibility<select value={preferences.privacy.profileVisibility} onChange={event => void updatePreference("privacy", "profileVisibility", event.target.value as Preferences["privacy"]["profileVisibility"])}><option value="public">Public</option><option value="private">Private</option></select></label>
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><LockKeyhole size={19} /></span><div><b>Blocked accounts</b><p>Manage accounts you have already blocked.</p></div></div>
+                <p className="lumen-settings-note">Use the existing blocked-accounts manager in the Chat privacy controls to search, block and unblock accounts.</p>
+                <button className="lumen-settings-primary" onClick={() => { setStatus("Open the Chat area to manage blocked accounts."); }}>Blocked accounts are managed in Chat</button>
+              </section>
+            </>}
+            {section === "notifications" && <section className="lumen-settings-page-card lp-settings-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Bell size={19} /></span><div><b>Notification controls</b><p>Choose which updates you want to receive.</p></div></div>
+              {toggle("Private messages", preferences.notifications.messages, value => void updatePreference("notifications", "messages", value))}
+              {toggle("Group activity", preferences.notifications.groups, value => void updatePreference("notifications", "groups", value))}
+              {toggle("Creator posts", preferences.notifications.posts, value => void updatePreference("notifications", "posts", value))}
+              {toggle("Comments and replies", preferences.notifications.comments, value => void updatePreference("notifications", "comments", value))}
+              {toggle("Notification sounds", preferences.notifications.sound, value => void updatePreference("notifications", "sound", value))}
+              {toggle("Quiet mode", preferences.notifications.quietMode, value => void updatePreference("notifications", "quietMode", value), "Save your preference to silence supported in-app notifications.")}
+            </section>}
+            {section === "chat" && <>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><MessageCircle size={19} /></span><div><b>Message behaviour</b><p>Set your preferred way to write and read messages.</p></div></div>
+                {toggle("Enter key sends messages", preferences.chat.enterToSend, value => void updatePreference("chat", "enterToSend", value))}
+                {toggle("Show message previews", preferences.chat.messagePreview, value => void updatePreference("chat", "messagePreview", value))}
+                {toggle("Auto-download media", preferences.chat.autoDownload, value => void updatePreference("chat", "autoDownload", value), "Controls automatic media downloads where supported.")}
+                <label className="lp-settings-field">Message text size<select value={preferences.chat.fontSize} onChange={event => void updatePreference("chat", "fontSize", event.target.value as Preferences["chat"]["fontSize"])}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+                <label className="lp-settings-field">Chat wallpaper<select value={preferences.chat.wallpaper} onChange={event => void updatePreference("chat", "wallpaper", event.target.value as Preferences["chat"]["wallpaper"])}><option value="default">Lumen default</option><option value="sand">Warm sand</option><option value="blue">Soft blue</option><option value="plain">Plain</option></select></label>
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Control how long your creator posts remain visible.</p></div></div>
+                <form className="lumen-settings-form" onSubmit={savePostLifetime}>
+                  <label>Post expiry duration <span className="lumen-settings-label-note">Whole number of hours; leave empty for no expiry</span><input type="number" min="1" max="8760" step="1" value={postLifetime} onChange={event => setPostLifetime(event.target.value)} placeholder="No expiry" /></label>
+                  <div className="lumen-settings-presets"><button type="button" onClick={() => setPostLifetime("24")}>24 hours</button><button type="button" onClick={() => setPostLifetime("168")}>7 days</button><button type="button" onClick={() => setPostLifetime("")}>No expiry</button></div>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save post duration</button>
+                </form>
+              </section>
+            </>}
+            {section === "storage" && <section className="lumen-settings-page-card lp-settings-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Database size={19} /></span><div><b>Storage overview</b><p>Review this browser’s local Lumen Play storage.</p></div></div>
+              <div className="lp-settings-storage-value"><HardDrive size={22} /><b>{storageUsage}</b></div>
+              <button className="lumen-settings-primary" onClick={() => void refreshStorageUsage()}><Search size={15} /> Refresh usage</button>
+              <div className="lp-settings-storage-action"><div><b>Clear temporary cached data</b><small>Removes temporary app caches only. Your account, messages and saved videos are kept.</small></div><button className="lp-settings-danger" onClick={() => void clearTemporaryData()} disabled={busy}><Trash2 size={15} /> Clear cache</button></div>
+              <p className="lumen-settings-note">Downloaded video files are managed by your browser or device. This panel will not delete files outside Lumen Play’s own caches.</p>
+            </section>}
+            {section === "account" && <>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><User size={19} /></span><div><b>Profile information</b><p>Update the details shown on your creator profile.</p></div></div>
+                <form className="lumen-settings-form" onSubmit={saveProfile}>
+                  <label>Username<input value={profile.username} onChange={event => setProfile(current => ({ ...current, username: event.target.value }))} placeholder="username" maxLength={24} /></label>
+                  <label>Display name<input value={profile.display_name} onChange={event => setProfile(current => ({ ...current, display_name: event.target.value }))} placeholder="Your display name" maxLength={60} /></label>
+                  <label>Bio<textarea value={profile.bio} onChange={event => setProfile(current => ({ ...current, bio: event.target.value }))} placeholder="A short description" maxLength={240} rows={3} /></label>
+                  <label>Website<input value={profile.website} onChange={event => setProfile(current => ({ ...current, website: event.target.value }))} placeholder="https://example.com" /></label>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save profile</button>
+                </form>
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Monitor size={19} /></span><div><b>Sessions and account access</b><p>Manage the devices signed in to your account.</p></div></div>
+                <div className="lp-settings-session"><Monitor size={19} /><div><b>This device</b><small>{user?.email || "Signed-in account"} · Current session</small></div><span>Active</span></div>
+                <button className="lumen-settings-switch" onClick={() => void signOutOtherSessions()} disabled={busy}><LogOut size={16} /> Sign out other sessions <ArrowRight size={16} /></button>
+                <button className="lumen-settings-switch" onClick={() => void requestPasswordReset()} disabled={busy}><Mail size={16} /> Send password recovery email <ArrowRight size={16} /></button>
+                <button className="lumen-settings-switch" onClick={() => setShowEmail(value => !value)}><Eye size={16} /> {showEmail ? "Hide account email" : "Show account email"} <ArrowRight size={16} /></button>
+                {showEmail && <p className="lumen-settings-note">{user?.email || "No email address is available."}</p>}
+                <button className="lp-settings-danger" onClick={() => void signOutCurrentSession()}><LogOut size={15} /> Sign out on this device</button>
+              </section>
+            </>}
+            {section === "help" && <>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><CircleHelp size={19} /></span><div><b>Frequently asked questions</b><p>Quick answers about your Lumen Play account.</p></div></div>
+                {[
+                  ["How do I manage my account?", "Open Account Management to edit your profile, request a password recovery email, or sign out other sessions."],
+                  ["How do I protect my privacy?", "Use Privacy & Security to adjust contact permissions, online visibility, read receipts and profile visibility. Blocking remains available in the Chat controls."],
+                  ["How do I clear app storage?", "Open Storage & Data and choose Clear cache. This removes temporary browser caches without deleting your account or saved videos."],
+                  ["How do I report a problem or account?", "Choose the relevant report type below, provide details and submit. The report is stored securely and the admin account receives an in-app notification."]
+                ].map(([question, answer], index) => <div className="lp-settings-faq" key={question}><button onClick={() => toggleFaq(index)}><b>{question}</b><ChevronDown size={17} /></button>{faqsOpen.includes(index) && <p>{answer}</p>}</div>)}
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Mail size={19} /></span><div><b>Contact Lumen Play support</b><p>Reports are saved securely and an admin notification is created.</p></div></div>
+                <form className="lumen-settings-form" onSubmit={sendReport}>
+                  <label>Report type<select value={reportType} onChange={event => setReportType(event.target.value as "problem" | "account")}><option value="problem">Report a problem</option><option value="account">Report an account</option></select></label>
+                  {reportType === "account" && <label>Username to report<input value={reportedUsername} onChange={event => setReportedUsername(event.target.value)} placeholder="@username" /></label>}
+                  <label>Subject<input value={reportSubject} onChange={event => setReportSubject(event.target.value)} placeholder="Briefly describe the issue" maxLength={160} required /></label>
+                  <label>Details<textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} placeholder="Explain what happened and include useful context." minLength={10} maxLength={5000} rows={5} required /></label>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}><Mail size={15} /> Submit report to admin</button>
+                </form>
+                <p className="lumen-settings-note">Admin contact: emmanuelpobee112@gmail.com. Submitting saves the report and opens your email app with the report prepared; you must send that email from your email app.</p>
+              </section>
+            </>}
+          </>}
+          {status && <div className="lp-settings-status" role="status"><span><Check size={15} /></span>{status}</div>}
+        </section>
+      </div>
+      <footer className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</footer>
+    </main>
+  );
+}
