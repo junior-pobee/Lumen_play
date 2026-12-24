@@ -633,7 +633,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       if (!unread.length) return [];
       return [{ conversationId: item.conversation.id, partner: item.partner, message: unread[0], count: unread.length }];
     });
-    setNotifications(nextNotifications);
+    setNotifications(settingsPreferences?.notifications?.messages === false ? [] : nextNotifications);
     const unreadPopups = items.flatMap(item => (unreadByConversation.get(item.conversation.id) || []).map(message => ({
       conversationId: item.conversation.id,
       partner: item.partner,
@@ -641,7 +641,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       count: unreadByConversation.get(item.conversation.id)?.length || 1
     }))).sort((left, right) => new Date(left.message.created_at).getTime() - new Date(right.message.created_at).getTime());
     const fresh = unreadPopups.filter(item => !shownNotificationIdsRef.current.has(item.message.id));
-    if (fresh.length) {
+    if (fresh.length && settingsPreferences?.notifications?.messages !== false && settingsPreferences?.notifications?.quietMode !== true) {
       fresh.forEach(item => shownNotificationIdsRef.current.add(item.message.id));
       setPopupQueue(current => [...current, ...fresh]);
     }
@@ -1886,7 +1886,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           <div className="chat-conversation-list">
             {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
               <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
-              <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className={"chat-online-status " + (item.partner.is_online ? "online" : "")}>{item.partner.is_online ? "Online" : "Offline"}</small><small className="chat-preview">{item.preview?.body || "Start a conversation"}</small></span>
+              <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small>@{item.partner.username}</small><small className={"chat-online-status " + (item.partner.is_online ? "online" : "")}>{item.partner.is_online ? "Online" : "Offline"}</small><small className="chat-preview">{settingsPreferences?.chat?.messagePreview === false ? (item.preview ? "New message" : "Start a conversation") : item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
             </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
             {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
@@ -1910,7 +1910,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 </div>
               </header>
               <div className="chat-thread-options"><label><input type="checkbox" checked={dataSaver} onChange={event => setDataSaver(event.target.checked)} /> Data saver for calls</label><span>Audio-only calls use less data</span></div>
-              <div className="chat-messages">
+              <div className="chat-messages" style={{ background: settingsPreferences?.chat?.wallpaper === "sand" ? "#f3eadc" : settingsPreferences?.chat?.wallpaper === "blue" ? "#eaf2fb" : settingsPreferences?.chat?.wallpaper === "plain" ? "#ffffff" : undefined, fontSize: settingsPreferences?.chat?.fontSize === "small" ? "13px" : settingsPreferences?.chat?.fontSize === "large" ? "17px" : "15px" }}>
                 {olderAvailable && <button className="chat-load-older" onClick={loadOlderMessages}>Load earlier messages</button>}
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.filter((message, index) => !message.attachment_batch_id || messages.findIndex(item => item.attachment_batch_id === message.attachment_batch_id) === index).map((message, messageIndex) => {
                   const own = message.sender_id === user.id;
