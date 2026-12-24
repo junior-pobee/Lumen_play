@@ -361,6 +361,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dataSaver, setDataSaver] = useState(true);
+  useEffect(() => {
+    setDataSaver(settingsPreferences?.storage?.dataSaver !== false);
+  }, [settingsPreferences]);
   const [callState, setCallState] = useState<"idle" | "incoming" | "outgoing" | "connecting" | "active">("idle");
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [callMediaType, setCallMediaType] = useState<"audio" | "video">("audio");
@@ -1923,7 +1926,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                   <button onClick={removeConversationFromAccount} disabled={callState !== "idle"} title="Remove this person and chat from my account"><Trash2 size={17} /></button>
                 </div>
               </header>
-              <div className="chat-thread-options"><label><input type="checkbox" checked={dataSaver} onChange={event => setDataSaver(event.target.checked)} /> Data saver for calls</label><span>Audio-only calls use less data</span></div>
+              <div className="chat-thread-options"><label><input type="checkbox" checked={dataSaver} onChange={event => { const enabled = event.target.checked; setDataSaver(enabled); const next = { ...settingsPreferences, storage: { ...(settingsPreferences.storage || {}), dataSaver: enabled } }; setSettingsPreferences(next); void supabase.rpc("save_lumen_play_preferences", { p_preferences: next }).then(({ error }) => { if (error) setNotice(error.message); }); }} /> Data saver for calls</label><span>Audio-only calls use less data</span></div>
               <div className="chat-messages" style={{ background: settingsPreferences?.chat?.wallpaper === "sand" ? "#f3eadc" : settingsPreferences?.chat?.wallpaper === "blue" ? "#eaf2fb" : settingsPreferences?.chat?.wallpaper === "plain" ? "#ffffff" : undefined, fontSize: settingsPreferences?.chat?.fontSize === "small" ? "13px" : settingsPreferences?.chat?.fontSize === "large" ? "17px" : "15px" }}>
                 {olderAvailable && <button className="chat-load-older" onClick={loadOlderMessages}>Load earlier messages</button>}
                 {loadingMessages ? <div className="chat-thread-empty">Loading messages...</div> : messages.length ? messages.filter((message, index) => !message.attachment_batch_id || messages.findIndex(item => item.attachment_batch_id === message.attachment_batch_id) === index).map((message, messageIndex) => {
