@@ -198,6 +198,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     const previous = preferences;
     const next = { ...preferences, [group]: { ...preferences[group], [key]: value } } as Preferences;
     setPreferences(next);
+    window.dispatchEvent(new CustomEvent("lumen-play-preferences-updated", { detail: next }));
     setBusy(true);
     setStatus("");
     setStatusIsError(false);
@@ -208,7 +209,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         p_value: value
       });
       if (error) throw error;
-      setPreferences(mergePreferences(data || next));
+      const savedPreferences = mergePreferences(data || next);
+      setPreferences(savedPreferences);
+      window.dispatchEvent(new CustomEvent("lumen-play-preferences-updated", { detail: savedPreferences }));
       if (group === "privacy" && key === "profileVisibility" && user?.id) {
         const { error: visibilityError } = await supabase.from("profiles").update({ is_profile_private: value === "private" }).eq("id", user.id);
         if (visibilityError) {
@@ -220,6 +223,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       setStatus("Preference saved to your account.");
     } catch (error) {
       setPreferences(previous);
+      window.dispatchEvent(new CustomEvent("lumen-play-preferences-updated", { detail: previous }));
       setStatusIsError(true);
       setStatus(error instanceof Error ? error.message : "Could not save this preference.");
     } finally {
