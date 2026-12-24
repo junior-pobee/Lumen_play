@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { supabase } from "./supabaseClient";
 import "./SettingsPanel.css";
 import {
-  AlertCircle, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
+  AlertCircle, ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
   Settings, ShieldCheck, Trash2, User, UserRound, X
 } from "lucide-react";
@@ -70,6 +70,7 @@ function formatBytes(value: number) {
 
 export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("privacy");
+  const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "" });
   const [preferences, setPreferences] = useState<Preferences>(defaults);
@@ -389,17 +390,17 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <button className="lumen-settings-close" onClick={onClose} aria-label="Close settings"><X size={19} /></button>
       </header>
       <div className="lp-settings-layout">
-        <aside className="lp-settings-sidebar">
+        <aside className={"lp-settings-sidebar " + (mobileSectionOpen ? "mobile-hidden" : "")}>
           <div className="lumen-settings-page-intro"><span className="lumen-settings-kicker">YOUR SPACE · YOUR RULES</span><h1>Settings</h1><p>Manage your privacy, experience and account.</p></div>
           <nav>
             {sections.map(item => {
               const Icon = item.icon;
-              return <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => { setSection(item.id); setStatus(""); }}><Icon size={17} /><span>{item.label}</span><ArrowRight size={14} /></button>;
+              return <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => { setSection(item.id); setStatus(""); setMobileSectionOpen(true); }}><Icon size={17} /><span>{item.label}</span><ArrowRight size={14} /></button>;
             })}
           </nav>
         </aside>
-        <section className="lp-settings-main">
-          <div className="lp-settings-heading"><div><span className="lumen-settings-kicker">CONTROL CENTRE</span><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div></div>
+        <section className={"lp-settings-main " + (mobileSectionOpen ? "mobile-section-open" : "mobile-section-hidden")}>
+          <div className="lp-settings-heading"><button type="button" className="lp-settings-mobile-back" onClick={() => { setMobileSectionOpen(false); setStatus(""); }} aria-label="Back to settings categories"><ArrowLeft size={18} /><span>Settings</span></button><div><span className="lumen-settings-kicker">CONTROL CENTRE</span><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div></div>
           {loading ? <div className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-loader" /><h2>Loading settings</h2><p>Checking your account and preferences…</p></div> : <>
             {section === "privacy" && <>
               <section className="lumen-settings-page-card lp-settings-card">
