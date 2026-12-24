@@ -23,6 +23,7 @@ type Preferences = {
     sound: boolean;
     quietMode: boolean;
   };
+  storage: { dataSaver: boolean };
   chat: {
     enterToSend: boolean;
     wallpaper: "default" | "sand" | "blue" | "plain";
@@ -35,6 +36,7 @@ type Preferences = {
 const defaults: Preferences = {
   privacy: { whoCanMessage: "everyone", onlineStatus: true, readReceipts: true, profileVisibility: "public" },
   notifications: { messages: true, groups: true, posts: true, comments: true, sound: true, quietMode: false },
+  storage: { dataSaver: false },
   chat: { enterToSend: true, wallpaper: "default", messagePreview: true, fontSize: "medium", autoDownload: true }
 };
 
@@ -54,6 +56,7 @@ function mergePreferences(value: unknown): Preferences {
   return {
     privacy: { ...defaults.privacy, ...(saved.privacy || {}) },
     notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
+    storage: { ...defaults.storage, ...(saved.storage || {}) },
     chat: { ...defaults.chat, ...(saved.chat || {}) }
   };
 }
@@ -465,6 +468,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             {section === "storage" && <section className="lumen-settings-page-card lp-settings-card">
               <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Database size={19} /></span><div><b>Storage overview</b><p>Review this browser’s local Lumen Play storage.</p></div></div>
               <div className="lp-settings-storage-value"><HardDrive size={22} /><b>{storageUsage}</b></div>
+              {toggle("Data saver", preferences.storage.dataSaver, value => void updatePreference("storage", "dataSaver", value), "Reduce optional data use during calls and media previews where supported.")}
               <button className="lumen-settings-primary" onClick={() => void refreshStorageUsage()}><Search size={15} /> Refresh usage</button>
               <div className="lp-settings-storage-action"><div><b>Clear temporary cached data</b><small>Removes temporary app caches only. Your account, messages and saved videos are kept.</small></div><button className="lp-settings-danger" onClick={() => void clearTemporaryData()} disabled={busy}><Trash2 size={15} /> Clear cache</button></div>
               <p className="lumen-settings-note">Downloaded video files are managed by your browser or device. This panel will not delete files outside Lumen Play’s own caches.</p>
@@ -499,6 +503,11 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   ["How do I clear app storage?", "Open Storage & Data and choose Clear cache. This removes temporary browser caches without deleting your account or saved videos."],
                   ["How do I report a problem or account?", "Choose the relevant report type below, provide details and submit. The report is stored securely and the admin account receives an in-app notification."]
                 ].map(([question, answer], index) => <div className="lp-settings-faq" key={question}><button onClick={() => toggleFaq(index)}><b>{question}</b><ChevronDown size={17} /></button>{faqsOpen.includes(index) && <p>{answer}</p>}</div>)}
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Settings size={19} /></span><div><b>About Lumen Play</b><p>Watch Beyond.</p></div></div>
+                <div className="lp-settings-session"><Settings size={19} /><div><b>Lumen Play</b><small>Version 0.1.0 · Personal video and creator space</small></div><span>Current</span></div>
+                <p className="lumen-settings-note">Lumen Play is part of the Grand Lumen ecosystem.</p>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Mail size={19} /></span><div><b>Contact Lumen Play support</b><p>Reports are saved securely and an admin notification is created.</p></div></div>
