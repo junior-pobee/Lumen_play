@@ -1,0 +1,50 @@
+.lp-settings-v2{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+.lp-settings-layout{display:grid!important;grid-template-columns:270px minmax(0,1fr)!important;flex:1!important;min-height:0!important;overflow:hidden!important}
+.lp-settings-sidebar{display:flex!important;flex-direction:column!important;gap:20px!important;padding:28px 20px!important;border-right:1px solid #e2e9f2!important;background:#f7f9fc!important;overflow-y:auto!important}
+.lp-settings-sidebar .lumen-settings-page-intro{padding:0!important}
+.lp-settings-sidebar nav{display:grid!important;gap:7px!important}
+.lp-settings-sidebar nav button{display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;min-height:45px!important;padding:10px 12px!important;border:1px solid transparent!important;border-radius:12px!important;background:transparent!important;color:#687b94!important;text-align:left!important;font-size:12px!important;font-weight:800!important;cursor:pointer!important}
+.lp-settings-sidebar nav button span{flex:1!important}
+.lp-settings-sidebar nav button svg:last-child{opacity:0!important}
+.lp-settings-sidebar nav button.active{border-color:#dce7f5!important;background:#fff!important;color:#285b9d!important;box-shadow:0 5px 16px #1b3b5d0b!important}
+.lp-settings-sidebar nav button.active svg:last-child{opacity:1!important}
+.lp-settings-main{display:flex!important;flex-direction:column!important;gap:16px!important;min-width:0!important;overflow-y:auto!important;padding:30px clamp(18px,4vw,48px) 36px!important}
+.lp-settings-heading{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;padding-bottom:5px!important}
+.lp-settings-heading h2{margin:6px 0 5px!important;color:#1c2c45!important;font-size:25px!important;font-weight:900!important;letter-spacing:-.04em!important}
+.lp-settings-heading p{margin:0!important;color:#7a899d!important;font-size:12px!important;line-height:1.6!important}
+.lp-settings-card{display:grid!important;gap:17px!important;padding:22px!important}
+.lp-settings-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:20px!important;padding:12px 0!important;border-bottom:1px solid #edf1f6!important}
+.lp-settings-row:last-child{border-bottom:0!important}
+.lp-settings-row>div{display:grid!important;gap:4px!important;min-width:0!important}
+.lp-settings-row b{color:#344761!important;font-size:12px!important;font-weight:850!important}
+.lp-settings-row small{color:#8997a9!important;font-size:10px!important;line-height:1.5!important}
+.lp-settings-toggle{position:relative!important;flex:0 0 42px!important;width:42px!important;height:24px!important;padding:3px!important;border:0!important;border-radius:20px!important;background:#d9e1eb!important;cursor:pointer!important;transition:background .18s!important}
+.lp-settings-toggle span{display:block!important;width:18px!important;height:18px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 4px #1a2b421c!important;transition:transform .18s!important}
+.lp-settings-toggle.is-on{background:#3978c8!important}
+.lp-settings-toggle.is-on span{transform:translateX(18px)!important}
+.lp-settings-toggle:disabled{opacity:.55!important;cursor:wait!important}
+.lp-settings-field{display:grid!important;gap:8px!important;color:#41536e!important;font-size:12px!important;font-weight:850!important}
+.lp-settings-field select{width:100%!important;min-height:44px!important;padding:10px 12px!important;border:1px solid #d9e3ef!important;border-radius:11px!important;background:#fbfdff!important;color:#344761!important;font:inherit!important;font-size:12px!important}
+.lp-settings-storage-value{display:flex!important;align-items:center!important;gap:12px!important;padding:17px!important;border:1px solid #e4ebf4!important;border-radius:13px!important;background:#f8faff!important;color:#426a9f!important}
+.lp-settings-storage-value b{color:#344761!important;font-size:13px!important}
+.lp-settings-storage-action{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:15px!important;padding:16px 0!important;border-top:1px solid #edf1f6!important;border-bottom:1px solid #edf1f6!important}
+.lp-settings-storage-action>div{display:grid!important;gap:5px!important}
+.lp-settings-storage-action b{color:#344761!important;font-size:12px!important}
+.lp-settings-storage-action small{color:#8997a9!important;font-size:10px!important;line-height:1.6!important}
+.lp-settings-session{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #e4ebf4!important;border-radius:12px!important;background:#f8faff!important;color:#4a74a9!important}
+.lp-settings-session>div{display:grid!important;gap:4px!important;flex:1!important;min-width:0!important}
+.lp-settings-session b{color:#344761!important;font-size:12px!important}
+.lp-settings-session small{color:#8997a9!important;font-size:10px!important;overflow-wrap:anywhere!important}
+.lp-settings-session>span{padding:5px 8px!important;border-radius:20px!important;background:#e8f5ee!important;color:#31835a!important;font-size:9px!important;font-weight:850!important}
+.lp-settings-danger{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:40px!important;padding:10px 13px!important;border:1px solid #f0d9dc!important;border-radius:11px!important;background:#fff7f7!important;color:#a34b55!important;font-size:11px!important;font-weight:850!important;cursor:pointer!important}
+.lp-settings-danger:disabled{opacity:.5!important;cursor:wait!important}
+.lp-settings-faq{border-bottom:1px solid #edf1f6!important}
+.lp-settings-faq:last-child{border-bottom:0!important}
+.lp-settings-faq>button{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;width:100%!important;min-height:45px!important;padding:10px 0!important;border:0!important;background:transparent!important;color:#344761!important;text-align:left!important;font-size:12px!important;cursor:pointer!important}
+.lp-settings-faq p{margin:0!important;padding:0 25px 13px 0!important;color:#7d8ca0!important;font-size:11px!important;line-height:1.7!important}
+.lp-settings-status{display:flex!important;align-items:flex-start!important;gap:10px!important;padding:12px 14px!important;border:1px solid #dce9f7!important;border-radius:12px!important;background:#f4f8fd!important;color:#45617f!important;font-size:11px!important;line-height:1.6!important}
+.lp-settings-status>span{display:grid!important;place-items:center!important;flex:0 0 22px!important;width:22px!important;height:22px!important;border-radius:50%!important;background:#e2f1e9!important;color:#34845a!important}
+.lp-settings-main .lumen-settings-form textarea{width:100%!important;min-height:90px!important;padding:11px 12px!important;border:1px solid #d9e3ef!important;border-radius:11px!important;background:#fbfdff!important;color:#344761!important;font:inherit!important;font-size:12px!important;resize:vertical!important}
+.lp-settings-main .lumen-settings-form input{width:100%!important}
+@media(max-width:760px){.lp-settings-layout{grid-template-columns:1fr!important;overflow:auto!important}.lp-settings-sidebar{gap:14px!important;padding:18px 15px 13px!important;border-right:0!important;border-bottom:1px solid #e2e9f2!important;overflow:visible!important}.lp-settings-sidebar .lumen-settings-page-intro{display:none!important}.lp-settings-sidebar nav{display:flex!important;gap:7px!important;overflow-x:auto!important;padding-bottom:2px!important;scrollbar-width:none!important}.lp-settings-sidebar nav::-webkit-scrollbar{display:none!important}.lp-settings-sidebar nav button{flex:0 0 auto!important;width:auto!important;min-height:39px!important;padding:9px 11px!important;white-space:nowrap!important}.lp-settings-sidebar nav button svg:last-child{display:none!important}.lp-settings-main{overflow:visible!important;padding:22px 15px 28px!important}.lp-settings-heading h2{font-size:21px!important}.lp-settings-card{padding:17px!important}.lp-settings-storage-action{align-items:flex-start!important;flex-direction:column!important}.lp-settings-storage-action button{width:100%!important}}
+@media(max-width:420px){.lp-settings-main{padding-left:12px!important;padding-right:12px!important}.lp-settings-row{gap:10px!important}.lp-settings-row small{max-width:230px!important}}
