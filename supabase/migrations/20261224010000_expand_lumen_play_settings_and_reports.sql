@@ -68,6 +68,9 @@ with check (lower((select auth.jwt() ->> 'email')) = 'emmanuelpobee112@gmail.com
 grant insert on public.lumen_play_reports to authenticated;
 grant select, update on public.lumen_play_reports to authenticated;
 
+alter table public.creator_notifications drop constraint if exists creator_notifications_notification_type_check;
+alter table public.creator_notifications add constraint creator_notifications_notification_type_check check (notification_type = any (array['follow'::text, 'group_request'::text, 'support_report'::text]));
+
 create or replace function public.notify_admin_of_lumen_play_report()
 returns trigger
 language plpgsql
