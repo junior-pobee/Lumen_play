@@ -306,6 +306,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     return () => { active = false; };
   }, [user?.id]);
 
+  useEffect(() => {
+    const syncPreferences = (event: Event) => {
+      const updated = (event as CustomEvent<any>).detail;
+      if (updated && typeof updated === "object") setSettingsPreferences(updated);
+    };
+    window.addEventListener("lumen-play-preferences-updated", syncPreferences);
+    return () => window.removeEventListener("lumen-play-preferences-updated", syncPreferences);
+  }, []);
+
   function playChatNotificationSound() {
     if (settingsPreferences?.notifications?.sound === false || settingsPreferences?.notifications?.quietMode === true) return;
     try {
