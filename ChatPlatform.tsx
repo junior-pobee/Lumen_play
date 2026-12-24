@@ -1626,9 +1626,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!user?.id) return;
     const channel = supabase.channel("lumen-chat-inbox:" + user.id);
-    channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, payload => {
+    channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, async payload => {
       const incoming = payload.new as ChatMessage;
       if (incoming.sender_id === user.id) return;
+      const { data: blockedSender, error: blockCheckError } = await supabase.from("lumen_play_blocked_users").select("blocked_user_id").eq("blocker_id", user.id).eq("blocked_user_id", incoming.sender_id).maybeSingle();
+      if (blockCheckError || blockedSender) return;
       const currentConversation = activeConversationRef.current;
       if (currentConversation?.id === incoming.conversation_id) {
         const readAt = new Date().toISOString();
@@ -1721,8 +1723,12 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         schema: "public",
         table: "direct_messages",
         filter: "conversation_id=eq." + activeConversation.id
-      }, payload => {
+      }, async payload => {
         const incoming = payload.new as ChatMessage;
+        if (incoming.sender_id !== user.id) {
+          const { data: blockedSender, error: blockCheckError } = await supabase.from("lumen_play_blocked_users").select("blocked_user_id").eq("blocker_id", user.id).eq("blocked_user_id", incoming.sender_id).maybeSingle();
+          if (blockCheckError || blockedSender) return;
+        }
         void resolveMessageAttachments([incoming]).then(([resolved]) => {
           shouldScrollToLatestRef.current = true;
           setMessages(current => {
