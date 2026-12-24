@@ -1,6 +1,9 @@
 alter table public.lumen_play_settings
 add column if not exists preferences jsonb not null default '{}'::jsonb;
 
+alter table public.direct_conversation_state add column if not exists last_opened_at timestamptz null;
+alter table public.profiles add column if not exists is_profile_private boolean not null default false;
+
 create or replace function public.save_lumen_play_preferences(p_preferences jsonb)
 returns jsonb
 language plpgsql
