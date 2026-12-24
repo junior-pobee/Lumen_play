@@ -1650,7 +1650,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         setConversations(current => current.map(item => item.conversation.id === incoming.conversation_id ? { ...item, preview: incoming, lastReadAt: readAt, unreadCount: 0 } : item));
         setNotifications(current => current.filter(item => item.conversationId !== incoming.conversation_id));
         const activePartnerValue = partnerRef.current;
-        if (activePartnerValue && !shownNotificationIdsRef.current.has(incoming.id)) {
+        if (activePartnerValue && settingsPreferences?.notifications?.messages !== false && settingsPreferences?.notifications?.quietMode !== true && !shownNotificationIdsRef.current.has(incoming.id)) {
           shownNotificationIdsRef.current.add(incoming.id);
           setPopupQueue(current => [...current.filter(item => item.message.id !== incoming.id), {
             conversationId: incoming.conversation_id,
@@ -1676,8 +1676,8 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         const known = conversationsRef.current.find(item => item.conversation.id === incoming.conversation_id);
         if (known) {
           const notification = { conversationId: incoming.conversation_id, partner: known.partner, message: incoming, count: (known.unreadCount || 0) + 1 };
-          setNotifications(current => [notification, ...current.filter(item => item.conversationId !== incoming.conversation_id)]);
-          if (!shownNotificationIdsRef.current.has(incoming.id)) {
+          if (settingsPreferences?.notifications?.messages !== false) setNotifications(current => [notification, ...current.filter(item => item.conversationId !== incoming.conversation_id)]);
+          if (settingsPreferences?.notifications?.messages !== false && settingsPreferences?.notifications?.quietMode !== true && !shownNotificationIdsRef.current.has(incoming.id)) {
             shownNotificationIdsRef.current.add(incoming.id);
             setPopupQueue(current => [...current, notification]);
           }
@@ -1685,7 +1685,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       }
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [user?.id, active, loadConversations]);
+  }, [user?.id, active, loadConversations, settingsPreferences]);
 
   useEffect(() => {
     if (!user?.id) return;
