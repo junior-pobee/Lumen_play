@@ -252,9 +252,41 @@ function App() {
   }, [history]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = "light";
+    const storedTheme = localStorage.getItem("lumen-play-theme-v1");
+    document.documentElement.dataset.theme = storedTheme === "dark" ? "dark" : "light";
     const startupTimer = window.setTimeout(() => setStartupVisible(false), 1200);
     return () => window.clearTimeout(startupTimer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const applyTheme = (theme: string) => {
+      if (theme !== "light" && theme !== "dark") return;
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem("lumen-play-theme-v1", theme);
+    };
+    const handlePreferencesUpdated = (event: Event) => {
+      const theme = (event as CustomEvent<any>).detail?.appearance?.theme;
+      if (theme === "light" || theme === "dark") applyTheme(theme);
+    };
+    const syncAccountTheme = async (userId: string) => {
+      const { data, error } = await supabase.from("lumen_play_settings").select("preferences").eq("user_id", userId).maybeSingle();
+      if (!active || error) return;
+      const theme = data?.preferences?.appearance?.theme;
+      if (theme === "light" || theme === "dark") applyTheme(theme);
+    };
+    window.addEventListener("lumen-play-preferences-updated", handlePreferencesUpdated);
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active && data.user?.id) void syncAccountTheme(data.user.id);
+    });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user?.id) void syncAccountTheme(session.user.id);
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("lumen-play-preferences-updated", handlePreferencesUpdated);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
