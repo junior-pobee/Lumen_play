@@ -161,11 +161,11 @@ button:disabled{opacity:.55;cursor:wait}
 :root[data-theme="light"] .nav-icon-wrap{color:#385675}
 :root[data-theme="light"] .nav-item.active .nav-icon-wrap,:root[data-theme="light"] .nav-item:hover .nav-icon-wrap{color:#174f8c}
 .lumen-startup-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#fff;animation:lumen-startup-fade 1s ease forwards}
-.lumen-startup-screen img{display:block;width:48px;height:48px;max-width:48px;max-height:48px;object-fit:contain;animation:lumen-startup-pulse 1s ease-in-out infinite alternate}
+.lumen-startup-screen img{display:block;width:40px;height:40px;max-width:40px;max-height:40px;object-fit:contain;animation:lumen-startup-pulse 1s ease-in-out infinite alternate}
 @keyframes lumen-startup-pulse{from{transform:scale(.94);opacity:.76}to{transform:scale(1.06);opacity:1}}
 @keyframes lumen-startup-fade{0%,75%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .gl-html-startup{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#fff}
-.gl-html-startup img{display:block;width:48px;height:48px;max-width:48px;max-height:48px;object-fit:contain}
+.gl-html-startup img{display:block;width:40px;height:40px;max-width:40px;max-height:40px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){.lumen-startup-screen,.lumen-startup-screen img{animation:none!important}}
 
 
