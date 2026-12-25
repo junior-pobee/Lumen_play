@@ -2064,3 +2064,89 @@ body{font-size:16px}
   border-color:#383838!important;
   color:#f5f5f5!important;
 }
+
+
+:root[data-theme="dark"] .chat-platform {
+  color:#24324a!important;
+  background:transparent!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-layout {
+  background:#fff!important;
+  border-color:#e1e7f0!important;
+  box-shadow:0 16px 45px #2339570b!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-sidebar {
+  background:#fbfcfe!important;
+  border-color:#e8edf4!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-search-form,
+:root[data-theme="dark"] .chat-platform .chat-account,
+:root[data-theme="dark"] .chat-platform .chat-composer,
+:root[data-theme="dark"] .chat-platform .chat-thread-actions button,
+:root[data-theme="dark"] .chat-platform .chat-load-older,
+:root[data-theme="dark"] .chat-platform .chat-emoji-picker,
+:root[data-theme="dark"] .chat-platform .chat-sticker-picker,
+:root[data-theme="dark"] .chat-platform .chat-sticker-editor,
+:root[data-theme="dark"] .chat-platform .chat-message-actions,
+:root[data-theme="dark"] .chat-platform .chat-reaction-toolbar {
+  background:#fff!important;
+  border-color:#e1e7f0!important;
+  color:#50617b!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-messages {
+  background:linear-gradient(180deg,#fbfcfe,#f7f9fc)!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-thread-header,
+:root[data-theme="dark"] .chat-platform .chat-data-note {
+  background:#fff!important;
+  border-color:#edf0f5!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-conversation-row,
+:root[data-theme="dark"] .chat-platform .chat-person-row {
+  background:transparent!important;
+  color:#24324a!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-conversation-row:hover,
+:root[data-theme="dark"] .chat-platform .chat-conversation-row.active,
+:root[data-theme="dark"] .chat-platform .chat-person-row:hover {
+  background:#edf3fb!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-search-form input,
+:root[data-theme="dark"] .chat-platform .chat-composer textarea {
+  background:transparent!important;
+  color:#24324a!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-thread-person b,
+:root[data-theme="dark"] .chat-platform .chat-conversation-copy b,
+:root[data-theme="dark"] .chat-platform .chat-person-row b,
+:root[data-theme="dark"] .chat-platform .chat-conversation-row b,
+:root[data-theme="dark"] .chat-platform .chat-history-entry b,
+:root[data-theme="dark"] .chat-platform .chat-thread-person .lumen-username,
+:root[data-theme="dark"] .chat-platform .chat-conversation-copy .lumen-username,
+:root[data-theme="dark"] .chat-platform .chat-history-entry .lumen-username {
+  color:#24324a!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-thread-person small,
+:root[data-theme="dark"] .chat-platform .chat-conversation-copy small,
+:root[data-theme="dark"] .chat-platform .chat-person-row small,
+:root[data-theme="dark"] .chat-platform .chat-conversation-row small,
+:root[data-theme="dark"] .chat-platform .chat-conversation-copy .chat-preview,
+:root[data-theme="dark"] .chat-platform .chat-conversation-row time,
+:root[data-theme="dark"] .chat-platform .chat-empty-small,
+:root[data-theme="dark"] .chat-platform .chat-data-note {
+  color:#8490a2!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-heading h1,
+:root[data-theme="dark"] .chat-platform .chat-heading p,
+:root[data-theme="dark"] .chat-platform .chat-list-heading,
+:root[data-theme="dark"] .chat-platform .chat-list-heading small {
+  color:inherit!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-message.theirs .chat-bubble {
+  background:#fff!important;
+  color:#24324a!important;
+  border-color:#e5eaf1!important;
+}
+:root[data-theme="dark"] .chat-platform .chat-message.mine .chat-bubble {
+  color:#fff!important;
+}
