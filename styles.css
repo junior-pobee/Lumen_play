@@ -669,7 +669,7 @@ body{font-size:16px}
 .lumen-profile-popup-avatar{width:clamp(112px,28vw,154px);height:clamp(112px,28vw,154px);display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#e8eff9;color:#315f9d;font-size:52px;font-weight:900;box-shadow:0 14px 38px #1c3d6825}
 .lumen-profile-popup-avatar img{width:100%;height:100%;object-fit:cover}
 .lumen-profile-popup-card h2{margin:18px 0 3px;color:#182337;font-size:25px;overflow-wrap:anywhere}
-.lumen-profile-popup-username{color:#718098;font-size:12px}
+.lumen-profile-popup-username{color:#52617a;font-size:16px!important;font-weight:700!important;line-height:1.3!important;letter-spacing:0!important;overflow-wrap:anywhere!important}
 .lumen-profile-popup-bio{max-width:390px;margin:14px 0;color:#53647d;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .lumen-profile-popup-stats{display:flex;justify-content:center;gap:30px;margin:9px 0 18px;color:#64738a;font-size:12px}
 .lumen-profile-popup-stats span{display:grid;gap:3px}
