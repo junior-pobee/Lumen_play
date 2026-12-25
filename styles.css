@@ -1878,3 +1878,71 @@ body{font-size:16px}
 :root[data-theme="dark"] .chat-platform [class*="copy"],:root[data-theme="dark"] .chat-platform [class*="label"],:root[data-theme="dark"] .chat-platform [class*="hint"],:root[data-theme="dark"] .chat-platform [class*="meta"]{color:#a8b7cc!important}
 :root[data-theme="dark"] .chat-platform button:not(.chat-primary-button):not(.accept):not(.decline){border-color:#34445b}
 :root[data-theme="dark"] .chat-platform .chat-message-actions,:root[data-theme="dark"] .chat-platform .chat-reaction-toolbar,:root[data-theme="dark"] .chat-platform .chat-emoji-picker,:root[data-theme="dark"] .chat-platform .chat-sticker-picker,:root[data-theme="dark"] .chat-platform .chat-sticker-editor{background:#111b2b!important;border-color:#34445b!important;color:#edf3fc!important}
+
+:root[data-theme="dark"] .creator-groups-dropdown,
+:root[data-theme="dark"] .creator-admin-groups,
+:root[data-theme="dark"] .creator-admin-group-list,
+:root[data-theme="dark"] .creator-admin-group-summary,
+:root[data-theme="dark"] .creator-admin-create-group,
+:root[data-theme="dark"] .creator-admin-creator-list,
+:root[data-theme="dark"] .creator-admin-account-row,
+:root[data-theme="dark"] .creator-admin-creator {
+  background:#080808!important;
+  border-color:#292929!important;
+  color:#f5f5f5!important;
+  box-shadow:none!important;
+}
+:root[data-theme="dark"] .creator-groups-dropdown .creator-groups-dropdown-head,
+:root[data-theme="dark"] .creator-groups-dropdown .creator-groups-dropdown-head>b,
+:root[data-theme="dark"] .creator-admin-groups h2,
+:root[data-theme="dark"] .creator-admin-groups p,
+:root[data-theme="dark"] .creator-admin-groups b,
+:root[data-theme="dark"] .creator-admin-groups label,
+:root[data-theme="dark"] .creator-admin-groups small,
+:root[data-theme="dark"] .creator-admin-account-row span,
+:root[data-theme="dark"] .creator-admin-account-row span>b {
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-groups-dropdown .creator-groups-dropdown-head>button,
+:root[data-theme="dark"] .creator-admin-groups button:not(.primary-action):not(.creator-admin-delete-user),
+:root[data-theme="dark"] .creator-admin-search button {
+  background:#171717!important;
+  border-color:#333!important;
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-groups-dropdown input,
+:root[data-theme="dark"] .creator-admin-groups input:not([type="checkbox"]) {
+  background:#111!important;
+  border-color:#333!important;
+  color:#fff!important;
+}
+:root[data-theme="dark"] .creator-admin-creator-list .lumen-username,
+:root[data-theme="dark"] .creator-groups-dropdown .lumen-username,
+:root[data-theme="dark"] .creator-platform .lumen-username {
+  color:#c4c4c4!important;
+}
+:root[data-theme="dark"] .creator-results .creator-result {
+  display:flex!important;
+  background:#080808!important;
+  background-image:none!important;
+  border:0!important;
+  border-bottom:1px solid #252525!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-results .creator-result:hover,
+:root[data-theme="dark"] .creator-results .creator-result:focus-visible {
+  background:#111!important;
+  background-image:none!important;
+}
+:root[data-theme="dark"] .creator-results .creator-result b,
+:root[data-theme="dark"] .creator-results .creator-result small:not(.lumen-username) {
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-results .creator-result .lumen-username {
+  color:#c4c4c4!important;
+}
+:root[data-theme="dark"] .creator-results {
+  background:#080808!important;
+}
