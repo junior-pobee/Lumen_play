@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { supabase } from "./supabaseClient";
 import "./SettingsPanel.css";
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, Film,
+  AlertCircle, ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
   Settings, ShieldCheck, Trash2, User, UserRound, X
 } from "lucide-react";
@@ -89,6 +89,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [blockQuery, setBlockQuery] = useState("");
   const [blockResults, setBlockResults] = useState<any[]>([]);
   const [blockLoading, setBlockLoading] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const activeSection = useMemo(() => sections.find(item => item.id === section) || sections[0], [section]);
 
@@ -348,6 +354,62 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function changePassword(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      setStatusIsError(true);
+      setStatus("Complete all password fields.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setStatusIsError(true);
+      setStatus("Your new password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setStatusIsError(true);
+      setStatus("The new passwords do not match.");
+      return;
+    }
+    if (currentPassword === newPassword) {
+      setStatusIsError(true);
+      setStatus("Choose a new password that is different from your current one.");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    setStatusIsError(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("lumen-play-change-password", {
+        body: { currentPassword, newPassword }
+      });
+      if (error) {
+        let message = error.message || "Your password could not be changed.";
+        try {
+          const details = await error.context?.json?.();
+          if (details?.error) message = details.error;
+        } catch {}
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || "Your password could not be changed.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setShowCurrentPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setStatus(data.changesUsed === 2
+        ? "Password changed successfully. You have used both changes; password changes are locked for two months."
+        : "Password changed successfully. You have one password change remaining in this cycle.");
+    } catch (error) {
+      setStatusIsError(true);
+      setStatus(error instanceof Error ? error.message : "Your password could not be changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function requestPasswordReset() {
     if (!user?.email) {
       setStatus("No email address is attached to this account.");
@@ -429,6 +491,16 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 {toggle("Show my online status", preferences.privacy.onlineStatus, value => void updatePreference("privacy", "onlineStatus", value), "When off, your profile should not advertise your online presence.")}
                 {toggle("Read receipts", preferences.privacy.readReceipts, value => void updatePreference("privacy", "readReceipts", value), "Control whether your chats share read status.")}
                 <label className="lp-settings-field">Profile visibility<select value={preferences.privacy.profileVisibility} disabled={busy} onChange={event => void updatePreference("privacy", "profileVisibility", event.target.value as Preferences["privacy"]["profileVisibility"])}><option value="public">Public</option><option value="private">Private</option></select></label>
+              </section>
+              <section className="lumen-settings-page-card lp-settings-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><LockKeyhole size={19} /></span><div><b>Change password</b><p>Update your account password securely.</p></div></div>
+                <form className="lp-settings-password-form" onSubmit={changePassword}>
+                  <label className="lp-settings-field">Current password<span className="lp-settings-password-input"><input type={showCurrentPassword ? "text" : "password"} autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} placeholder="Enter current password" disabled={busy} /><button type="button" onClick={() => setShowCurrentPassword(value => !value)} aria-label={showCurrentPassword ? "Hide current password" : "Show current password"} disabled={busy}>{showCurrentPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
+                  <label className="lp-settings-field">New password<span className="lp-settings-password-input"><input type={showNewPassword ? "text" : "password"} autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} placeholder="At least 8 characters" disabled={busy} /><button type="button" onClick={() => setShowNewPassword(value => !value)} aria-label={showNewPassword ? "Hide new password" : "Show new password"} disabled={busy}>{showNewPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
+                  <label className="lp-settings-field">Confirm new password<span className="lp-settings-password-input"><input type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" value={confirmNewPassword} onChange={event => setConfirmNewPassword(event.target.value)} placeholder="Re-enter new password" disabled={busy} /><button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"} disabled={busy}>{showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
+                  <p className="lumen-settings-note">You can successfully change your password twice per cycle. After the second change, password changes are locked for two months. Your allowance then resets automatically.</p>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}>{busy ? "Updating password…" : "Update password"}</button>
+                </form>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><LockKeyhole size={19} /></span><div><b>Blocked accounts</b><p>Manage accounts you have already blocked.</p></div></div>
