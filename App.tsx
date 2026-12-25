@@ -666,12 +666,16 @@ function App() {
           <button className="lumen-profile-popup-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button>
           <div className="lumen-profile-popup-avatar">{profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /> : (profilePopup.display_name || profilePopup.username).slice(0, 1).toUpperCase()}</div>
           <h2>{profilePopup.display_name || profilePopup.username}</h2>
-          <span className="lumen-profile-popup-username">@{profilePopup.username}</span><span className={"lumen-profile-popup-status " + (profilePopup.is_online ? "online" : "")}><i />{profilePopup.is_online ? "Online" : "Offline"}</span>
+          <span className="lumen-profile-popup-username">@{profilePopup.username}</span>
+          <div className="lumen-profile-popup-stats">
+            <span><b>{profilePopupFollowingCount}</b> Following</span>
+            <span><b>{profilePopupFollowers}</b> Followers</span>
+            <span className={"lumen-profile-popup-status " + (profilePopup.is_online ? "online" : "")}><i />{profilePopup.is_online ? "Online" : "Offline"}</span>
+          </div>
           <p className="lumen-profile-popup-bio">{profilePopup.bio || "Lumen Play creator"}</p>
-          <div className="lumen-profile-popup-stats"><span><b>{profilePopupFollowers}</b> Followers</span><span><b>{profilePopupFollowingCount}</b> Following</span></div>
           <div className="lumen-profile-popup-actions">
-            <button onClick={() => void toggleProfilePopupFollow()} disabled={profilePopupBusy || profilePopupIsOwn}>{profilePopupFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}</button>
             <button onClick={messageFromProfilePopup} disabled={profilePopupIsOwn}><MessageCircle size={16} /> Message</button>
+            <button onClick={() => void toggleProfilePopupFollow()} disabled={profilePopupBusy || profilePopupIsOwn}>{profilePopupFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}</button>
           </div>
           <div className="lumen-profile-popup-links">
             {profilePopup.website && <a href={getProfileSocialUrl(profilePopup.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Website</a>}
