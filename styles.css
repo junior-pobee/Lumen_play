@@ -1946,3 +1946,121 @@ body{font-size:16px}
 :root[data-theme="dark"] .creator-results {
   background:#080808!important;
 }
+
+
+:root[data-theme="dark"] {
+  --bg:#000000;
+  --surface:#101010;
+  --surface-2:#181818;
+  --line:#292929;
+  --muted:#b0b0b0;
+  --text:#f5f5f5;
+  --accent:#a9cfff;
+  --accent-2:#c0b7ff;
+  background:#000000;
+  color:#f5f5f5;
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell,
+:root[data-theme="dark"] .main-area {
+  background:#000000!important;
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .app-shell {
+  background-image:none!important;
+}
+:root[data-theme="dark"] .ambient,
+:root[data-theme="dark"] .hero-block:after {
+  display:none!important;
+}
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .topbar {
+  background:#050505!important;
+  border-color:#292929!important;
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"],
+:root[data-theme="dark"] .creator-platform [class*="Group"],
+:root[data-theme="dark"] .creator-groups-dropdown,
+:root[data-theme="dark"] .creator-admin-groups,
+:root[data-theme="dark"] .creator-admin-group-list,
+:root[data-theme="dark"] .creator-admin-group-summary,
+:root[data-theme="dark"] .creator-admin-create-group {
+  background-color:#101010!important;
+  background-image:none!important;
+  border-color:#303030!important;
+  color:#f5f5f5!important;
+  box-shadow:none!important;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"] *,
+:root[data-theme="dark"] .creator-platform [class*="Group"] *,
+:root[data-theme="dark"] .creator-groups-dropdown *,
+:root[data-theme="dark"] .creator-admin-groups * {
+  border-color:#303030;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"] h1,
+:root[data-theme="dark"] .creator-platform [class*="group"] h2,
+:root[data-theme="dark"] .creator-platform [class*="group"] h3,
+:root[data-theme="dark"] .creator-platform [class*="group"] h4,
+:root[data-theme="dark"] .creator-platform [class*="group"] b,
+:root[data-theme="dark"] .creator-platform [class*="group"] strong,
+:root[data-theme="dark"] .creator-platform [class*="group"] label,
+:root[data-theme="dark"] .creator-platform [class*="group"] span,
+:root[data-theme="dark"] .creator-platform [class*="Group"] h1,
+:root[data-theme="dark"] .creator-platform [class*="Group"] h2,
+:root[data-theme="dark"] .creator-platform [class*="Group"] h3,
+:root[data-theme="dark"] .creator-platform [class*="Group"] h4,
+:root[data-theme="dark"] .creator-platform [class*="Group"] b,
+:root[data-theme="dark"] .creator-platform [class*="Group"] strong,
+:root[data-theme="dark"] .creator-platform [class*="Group"] label,
+:root[data-theme="dark"] .creator-platform [class*="Group"] span,
+:root[data-theme="dark"] .creator-groups-dropdown h1,
+:root[data-theme="dark"] .creator-groups-dropdown h2,
+:root[data-theme="dark"] .creator-groups-dropdown h3,
+:root[data-theme="dark"] .creator-groups-dropdown h4,
+:root[data-theme="dark"] .creator-groups-dropdown b,
+:root[data-theme="dark"] .creator-groups-dropdown strong,
+:root[data-theme="dark"] .creator-groups-dropdown label,
+:root[data-theme="dark"] .creator-groups-dropdown span,
+:root[data-theme="dark"] .creator-admin-groups h1,
+:root[data-theme="dark"] .creator-admin-groups h2,
+:root[data-theme="dark"] .creator-admin-groups h3,
+:root[data-theme="dark"] .creator-admin-groups h4,
+:root[data-theme="dark"] .creator-admin-groups b,
+:root[data-theme="dark"] .creator-admin-groups strong,
+:root[data-theme="dark"] .creator-admin-groups label,
+:root[data-theme="dark"] .creator-admin-groups span {
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"] p,
+:root[data-theme="dark"] .creator-platform [class*="group"] small,
+:root[data-theme="dark"] .creator-platform [class*="group"] em,
+:root[data-theme="dark"] .creator-platform [class*="Group"] p,
+:root[data-theme="dark"] .creator-platform [class*="Group"] small,
+:root[data-theme="dark"] .creator-platform [class*="Group"] em,
+:root[data-theme="dark"] .creator-groups-dropdown p,
+:root[data-theme="dark"] .creator-groups-dropdown small,
+:root[data-theme="dark"] .creator-admin-groups p,
+:root[data-theme="dark"] .creator-admin-groups small {
+  color:#bdbdbd!important;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"] button,
+:root[data-theme="dark"] .creator-platform [class*="Group"] button,
+:root[data-theme="dark"] .creator-groups-dropdown button,
+:root[data-theme="dark"] .creator-admin-groups button {
+  background-color:#1b1b1b!important;
+  border-color:#383838!important;
+  color:#f5f5f5!important;
+}
+:root[data-theme="dark"] .creator-platform [class*="group"] input,
+:root[data-theme="dark"] .creator-platform [class*="group"] textarea,
+:root[data-theme="dark"] .creator-platform [class*="group"] select,
+:root[data-theme="dark"] .creator-platform [class*="Group"] input,
+:root[data-theme="dark"] .creator-platform [class*="Group"] textarea,
+:root[data-theme="dark"] .creator-platform [class*="Group"] select,
+:root[data-theme="dark"] .creator-groups-dropdown input,
+:root[data-theme="dark"] .creator-admin-groups input {
+  background:#080808!important;
+  border-color:#383838!important;
+  color:#f5f5f5!important;
+}
