@@ -86,3 +86,19 @@
 .lp-settings-password-input button:disabled{opacity:.5!important;cursor:wait!important}
 .lp-settings-password-form .lumen-settings-primary{width:max-content!important;min-width:170px!important}
 @media(max-width:760px){.lp-settings-password-form .lumen-settings-primary{width:100%!important}}
+
+
+.lp-theme-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+.lp-theme-options>button{display:flex!important;align-items:center!important;gap:12px!important;min-width:0!important;padding:14px!important;border:1px solid #dce5f0!important;border-radius:14px!important;background:#fbfdff!important;color:#344761!important;text-align:left!important;cursor:pointer!important;transition:border-color .18s,background .18s,box-shadow .18s!important}
+.lp-theme-options>button>span:nth-child(2){display:grid!important;gap:4px!important;flex:1!important;min-width:0!important}
+.lp-theme-options>button b{font-size:12px!important;font-weight:850!important}
+.lp-theme-options>button small{color:#8795a8!important;font-size:10px!important}
+.lp-theme-options>button.active{border-color:#6e9ed5!important;background:#f0f6ff!important;box-shadow:0 0 0 3px #3978c812!important;color:#285b9d!important}
+.lp-theme-preview{display:grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;border:1px solid #dce5f0!important;border-radius:12px!important}
+.lp-theme-preview-light{background:#fff!important;color:#3569b8!important}
+.lp-theme-preview-dark{background:#111b2b!important;border-color:#34445b!important;color:#a9d2ff!important}
+.lp-theme-options>button:disabled{opacity:.6!important;cursor:wait!important}
+@media(max-width:560px){.lp-theme-options{grid-template-columns:1fr!important}}
+:root[data-theme="dark"] .lp-theme-options>button{background:#0d1726!important;border-color:#34445b!important;color:#dce7f5!important}
+:root[data-theme="dark"] .lp-theme-options>button.active{background:#1a2b43!important;border-color:#6e9ed5!important;color:#b9d9ff!important;box-shadow:0 0 0 3px #6e9ed51a!important}
+:root[data-theme="dark"] .lp-theme-options>button small{color:#9cabc0!important}
