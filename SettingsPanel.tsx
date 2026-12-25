@@ -5,10 +5,11 @@ import "./SettingsPanel.css";
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
-  Settings, ShieldCheck, Trash2, User, UserRound, X
+  Settings, ShieldCheck, Sun, Moon, Trash2, User, UserRound, X
 } from "lucide-react";
 
 type Preferences = {
+  appearance: { theme: "light" | "dark" };
   privacy: {
     whoCanMessage: "everyone" | "following" | "nobody";
     onlineStatus: boolean;
@@ -34,6 +35,7 @@ type Preferences = {
 };
 
 const defaults: Preferences = {
+  appearance: { theme: "light" },
   privacy: { whoCanMessage: "everyone", onlineStatus: true, readReceipts: true, profileVisibility: "public" },
   notifications: { messages: true, groups: true, posts: true, comments: true, sound: true, quietMode: false },
   storage: { dataSaver: true },
@@ -41,6 +43,7 @@ const defaults: Preferences = {
 };
 
 const sections = [
+  { id: "appearance", label: "Appearance", icon: Sun, description: "Choose the look and feel of Lumen Play." },
   { id: "privacy", label: "Privacy & Security", icon: ShieldCheck, description: "Control who can reach you and what others can see." },
   { id: "notifications", label: "Notifications", icon: Bell, description: "Choose which activity deserves an alert." },
   { id: "chat", label: "Chat Preferences", icon: MessageCircle, description: "Adjust how conversations look and behave." },
@@ -54,6 +57,7 @@ type SectionId = typeof sections[number]["id"];
 function mergePreferences(value: unknown): Preferences {
   const saved = value && typeof value === "object" ? value as Partial<Preferences> : {};
   return {
+    appearance: { ...defaults.appearance, ...(saved.appearance || {}) },
     privacy: { ...defaults.privacy, ...(saved.privacy || {}) },
     notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
     storage: { ...defaults.storage, ...(saved.storage || {}) },
@@ -480,6 +484,14 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <section className={"lp-settings-main " + (mobileSectionOpen ? "mobile-section-open" : "mobile-section-hidden")}>
           <div className="lp-settings-heading"><button type="button" className="lp-settings-mobile-back" onClick={() => { setMobileSectionOpen(false); setStatus(""); }} aria-label="Back to settings categories"><ArrowLeft size={18} /><span>Settings</span></button><div><span className="lumen-settings-kicker">CONTROL CENTRE</span><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div></div>
           {loading ? <div className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-loader" /><h2>Loading settings</h2><p>Checking your account and preferences…</p></div> : <>
+            {section === "appearance" && <section className="lumen-settings-page-card lp-settings-card lp-appearance-card">
+              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Sun size={19} /></span><div><b>App appearance</b><p>Choose how Lumen Play looks across your device.</p></div></div>
+              <div className="lp-theme-options" role="group" aria-label="Choose app appearance">
+                <button type="button" className={preferences.appearance.theme === "light" ? "active" : ""} aria-pressed={preferences.appearance.theme === "light"} onClick={() => void updatePreference("appearance", "theme", "light")} disabled={busy}><span className="lp-theme-preview lp-theme-preview-light"><Sun size={21} /></span><span><b>Light mode</b><small>Bright and clear</small></span>{preferences.appearance.theme === "light" && <Check size={17} />}</button>
+                <button type="button" className={preferences.appearance.theme === "dark" ? "active" : ""} aria-pressed={preferences.appearance.theme === "dark"} onClick={() => void updatePreference("appearance", "theme", "dark")} disabled={busy}><span className="lp-theme-preview lp-theme-preview-dark"><Moon size={21} /></span><span><b>Dark mode</b><small>Easy on the eyes</small></span>{preferences.appearance.theme === "dark" && <Check size={17} />}</button>
+              </div>
+              <p className="lumen-settings-note">Your choice is saved to your account and will be restored when you return to Lumen Play.</p>
+            </section>}
             {section === "privacy" && <>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Who can contact you</b><p>Choose who can start a private conversation with you.</p></div></div>
