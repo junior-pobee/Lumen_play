@@ -7,7 +7,7 @@ import SettingsPanel from "./SettingsPanel";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import { supabase } from "./supabaseClient";
 import {
-  ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, Compass, Film, Flame,
+  ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
   TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut
 } from "lucide-react";
@@ -135,6 +135,7 @@ function App() {
   const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
+  const [profilePopupImageOpen, setProfilePopupImageOpen] = useState(false);
   const [profilePopupLoading, setProfilePopupLoading] = useState(false);
   const [profilePopupFollowing, setProfilePopupFollowing] = useState(false);
   const [profilePopupFollowers, setProfilePopupFollowers] = useState(0);
@@ -661,10 +662,10 @@ function App() {
         </div>
       </main>
       {profilePopupLoading && <div className="lumen-profile-popup-overlay" role="status"><div className="lumen-profile-popup-card"><span className="loader-ring" /><p>Opening profile…</p></div></div>}
-      {profilePopup && <div className="lumen-profile-popup-overlay" role="dialog" aria-modal="true" aria-label="Creator profile" onClick={() => setProfilePopup(null)}>
+      {profilePopup && <div className="lumen-profile-popup-overlay" role="dialog" aria-modal="true" aria-label="Creator profile" onClick={() => setProfilePopup(null)} style={profilePopupImageOpen ? { display: "none" } : undefined}>
         <div className="lumen-profile-popup-card" onClick={event => event.stopPropagation()}>
           <button className="lumen-profile-popup-close" onClick={() => setProfilePopup(null)} aria-label="Close profile"><X size={19} /></button>
-          <div className="lumen-profile-popup-avatar">{profilePopup.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /> : (profilePopup.display_name || profilePopup.username).slice(0, 1).toUpperCase()}</div>
+          <div className="lumen-profile-popup-avatar-wrap">{profilePopup.avatar_path ? <><button type="button" className="lumen-profile-popup-avatar" onClick={() => setProfilePopupImageOpen(true)} aria-label="Open full profile picture"><img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt="" /></button><button type="button" className="lumen-profile-popup-avatar-camera" onClick={() => setProfilePopupImageOpen(true)} aria-label="View profile picture"><Camera size={16} /></button></> : <div className="lumen-profile-popup-avatar">{(profilePopup.display_name || profilePopup.username).slice(0, 1).toUpperCase()}</div>}</div>
           <h2>{profilePopup.display_name || profilePopup.username}</h2>
           <span className="lumen-profile-popup-username">@{profilePopup.username}</span>
           <div className="lumen-profile-popup-stats">
@@ -686,6 +687,7 @@ function App() {
           </div>
         </div>
       </div>}
+      {profilePopupImageOpen && profilePopup?.avatar_path && createPortal(<div className="lumen-profile-image-viewer" role="dialog" aria-modal="true" aria-label="Full profile picture" onClick={() => setProfilePopupImageOpen(false)}><button type="button" className="lumen-profile-image-viewer-close" onClick={() => setProfilePopupImageOpen(false)} aria-label="Close full profile picture"><X size={22} /></button><img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt={profilePopup.display_name || profilePopup.username} onClick={event => event.stopPropagation()} /></div>, document.body)}
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} />, document.body)}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
