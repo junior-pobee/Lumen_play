@@ -736,3 +736,6 @@ button.lumen-settings-trigger:hover{border-color:#8aaddb!important;background:li
 button.lumen-settings-trigger:active{transform:scale(.96)!important}
 button.lumen-settings-trigger:focus-visible{outline:3px solid #6f9bd255!important;outline-offset:3px!important}
 @media(max-width:600px){button.lumen-settings-trigger,.topbar-actions>button.lumen-settings-trigger{flex-basis:40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;border-radius:13px!important}}
+
+.chat-platform .chat-thread-person small{font-size:22px!important;font-weight:800!important;line-height:1.15!important;color:#26354b!important}
+@media(max-width:650px){.chat-platform .chat-thread-person small{font-size:20px!important}}
