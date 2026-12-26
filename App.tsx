@@ -722,7 +722,7 @@ function App() {
       {profilePopupImageOpen && profilePopup?.avatar_path && createPortal(<div className="lumen-profile-image-viewer" role="dialog" aria-modal="true" aria-label="Full profile picture" onClick={() => setProfilePopupImageOpen(false)}><button type="button" className="lumen-profile-image-viewer-close" onClick={() => setProfilePopupImageOpen(false)} aria-label="Close full profile picture"><X size={22} /></button><img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt={profilePopup.display_name || profilePopup.username} onClick={event => event.stopPropagation()} /></div>, document.body)}
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} />, document.body)}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
-      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></div>}
+      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src={import.meta.env.BASE_URL + "lumen-play.jpg"} alt="Lumen Play" /></div>}
     </div>
   );
 }
