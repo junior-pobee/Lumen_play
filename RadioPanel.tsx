@@ -6,8 +6,8 @@ type Station = { stationuuid: string; name: string; url: string; url_resolved?: 
 type RadioMode = "popular" | "ghana" | "world" | "favorites";
 const FAVORITES_KEY = "lumen-play-radio-favorites-v1";
 
-function readFavorites(): string[] {
-  try { const value = localStorage.getItem(FAVORITES_KEY); return value ? JSON.parse(value) as string[] : []; } catch { return []; }
+function readFavorites(): Station[] {
+  try { const value = localStorage.getItem(FAVORITES_KEY); return value ? JSON.parse(value) as Station[] : []; } catch { return []; }
 }
 
 async function getServers(): Promise<string[]> {
@@ -38,7 +38,7 @@ export default function RadioPanel({ active }: { active: boolean }) {
   const [stations, setStations] = useState<Station[]>([]);
   const [mode, setMode] = useState<RadioMode>("popular");
   const [search, setSearch] = useState("");
-  const [favorites, setFavorites] = useState<string[]>(readFavorites);
+  const [favorites, setFavorites] = useState<Station[]>(readFavorites);
   const [current, setCurrent] = useState<Station | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -93,10 +93,10 @@ export default function RadioPanel({ active }: { active: boolean }) {
   }
 
   function toggleFavorite(station: Station) {
-    setFavorites(value => value.includes(station.stationuuid) ? value.filter(id => id !== station.stationuuid) : [...value, station.stationuuid]);
+    setFavorites(value => value.some(item => item.stationuuid === station.stationuuid) ? value.filter(item => item.stationuuid !== station.stationuuid) : [...value, station]);
   }
 
-  const visibleStations = mode === "favorites" ? stations.filter(station => favorites.includes(station.stationuuid)) : stations;
+  const visibleStations = mode === "favorites" ? favorites : stations;
 
   return (
     <section className="radio-page">
@@ -118,7 +118,7 @@ export default function RadioPanel({ active }: { active: boolean }) {
       {current && <div className="radio-now-playing"><div className="radio-now-art">{current.favicon ? <img src={current.favicon} alt="" onError={event => { event.currentTarget.style.display = "none"; }} /> : <Radio size={25} />}</div><div className="radio-now-copy"><span>NOW {playing ? "PLAYING" : "SELECTED"}</span><strong>{current.name}</strong><small>{current.country || "Internet radio"}{current.codec ? " · " + current.codec : ""}{current.bitrate ? " · " + current.bitrate + " kbps" : ""}</small></div><button className="radio-main-play" onClick={() => void playStation(current)} aria-label={playing ? "Pause radio" : "Play radio"}>{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button><label className="radio-volume"><Volume2 size={16} /><input type="range" min="0" max="1" step="0.01" value={volume} onChange={event => setVolume(Number(event.target.value))} aria-label="Volume" /></label></div>}
       {playError && <div className="radio-error"><AlertCircle size={16} />{playError}</div>}
       <div className="radio-list-heading"><div><span>THE DIRECTORY</span><h2>{mode === "ghana" ? "Stations from Ghana" : mode === "favorites" ? "Your favorites" : mode === "world" ? "Worldwide stations" : "Popular stations"}</h2></div><small>{visibleStations.length} stations loaded</small></div>
-      {loading ? <div className="radio-empty"><span className="radio-loader" /><p>Finding stations...</p></div> : error && mode !== "favorites" ? <div className="radio-empty radio-empty-error"><AlertCircle size={22} /><p>{error}</p><button onClick={() => void loadStations(mode, search)}>Try again</button></div> : visibleStations.length ? <div className="radio-station-grid">{visibleStations.map(station => <article className={"radio-station-card " + (current?.stationuuid === station.stationuuid ? "is-current" : "")} key={station.stationuuid}><div className="radio-station-art">{station.favicon ? <img src={station.favicon} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = "none"; }} /> : <Radio size={25} />}</div><div className="radio-station-info"><strong title={station.name}>{station.name}</strong><span>{station.country || "Worldwide"}{station.language ? " · " + station.language.split(",")[0] : ""}</span><small>{station.tags?.split(",").slice(0, 2).join(" · ") || station.codec || "Live station"}</small></div><button className="radio-favorite" onClick={() => toggleFavorite(station)} aria-label={favorites.includes(station.stationuuid) ? "Remove favorite" : "Add favorite"}><Heart size={17} fill={favorites.includes(station.stationuuid) ? "currentColor" : "none"} /></button><button className="radio-station-play" onClick={() => void playStation(station)} aria-label={(current?.stationuuid === station.stationuuid && playing ? "Pause " : "Play ") + station.name}>{current?.stationuuid === station.stationuuid && playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button></article>)}</div> : <div className="radio-empty"><Headphones size={25} /><p>{mode === "favorites" ? "Your favorite stations will appear here." : "No stations to display."}</p></div>}
+      {loading ? <div className="radio-empty"><span className="radio-loader" /><p>Finding stations...</p></div> : error && mode !== "favorites" ? <div className="radio-empty radio-empty-error"><AlertCircle size={22} /><p>{error}</p><button onClick={() => void loadStations(mode, search)}>Try again</button></div> : visibleStations.length ? <div className="radio-station-grid">{visibleStations.map(station => <article className={"radio-station-card " + (current?.stationuuid === station.stationuuid ? "is-current" : "")} key={station.stationuuid}><div className="radio-station-art">{station.favicon ? <img src={station.favicon} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = "none"; }} /> : <Radio size={25} />}</div><div className="radio-station-info"><strong title={station.name}>{station.name}</strong><span>{station.country || "Worldwide"}{station.language ? " · " + station.language.split(",")[0] : ""}</span><small>{station.tags?.split(",").slice(0, 2).join(" · ") || station.codec || "Live station"}</small></div><button className="radio-favorite" onClick={() => toggleFavorite(station)} aria-label={favorites.some(item => item.stationuuid === station.stationuuid) ? "Remove favorite" : "Add favorite"}><Heart size={17} fill={favorites.includes(station.stationuuid) ? "currentColor" : "none"} /></button><button className="radio-station-play" onClick={() => void playStation(station)} aria-label={(current?.stationuuid === station.stationuuid && playing ? "Pause " : "Play ") + station.name}>{current?.stationuuid === station.stationuuid && playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button></article>)}</div> : <div className="radio-empty"><Headphones size={25} /><p>{mode === "favorites" ? "Your favorite stations will appear here." : "No stations to display."}</p></div>}
       <div className="radio-footnote">Station listings are provided by the Radio Browser community directory.</div>
     </section>
   );
