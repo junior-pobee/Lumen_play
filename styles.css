@@ -2340,3 +2340,30 @@ body{font-size:16px}
 }
 
 .chat-panel-active .chat-message-bubble p{font-size:15px!important;line-height:1.65!important}
+
+
+.chat-platform:not(.chat-platform-fullscreen) .chat-layout{grid-template-columns:minmax(350px,410px) minmax(0,1fr)}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{min-height:54px;margin:16px;padding:0 13px;gap:11px;border-radius:12px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-form input{height:48px;font-size:15px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-form>svg{width:20px;height:20px;flex:0 0 20px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-form button{width:36px;height:36px;flex:0 0 36px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-history-link{margin:0 16px 13px;padding:7px 0;font-size:14px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-results{padding:0 14px 13px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-list-label{padding:9px 4px;font-size:10px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-person-row,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row{gap:12px;padding:14px;border-radius:12px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-person-row b,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row b{font-size:14px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-person-row small,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row small{font-size:12px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-list-heading{padding:17px 18px 11px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-list-heading b{font-size:15px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-list-heading small{font-size:12px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-list{padding:0 10px 14px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row time{font-size:10px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-copy .chat-preview{font-size:12px;max-width:240px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-empty-small{padding:24px 18px;font-size:13px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-welcome{padding:24px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-welcome-icon{width:56px;height:56px;border-radius:17px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-welcome-icon svg{width:25px;height:25px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-welcome h2{margin:13px 0 6px;font-size:19px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-welcome p{max-width:390px;font-size:14px;line-height:1.65}
+@media(max-width:850px) and (min-width:651px){.chat-platform:not(.chat-platform-fullscreen) .chat-layout{grid-template-columns:minmax(310px,360px) minmax(0,1fr)}}
+@media(max-width:650px){.chat-platform:not(.chat-platform-fullscreen) .chat-layout{grid-template-columns:minmax(0,1fr)}.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{margin:13px;min-height:52px}.chat-platform:not(.chat-platform-fullscreen) .chat-search-form input{font-size:15px}.chat-platform:not(.chat-platform-fullscreen) .chat-history-link{font-size:14px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row{padding:13px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row b,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row b{font-size:14px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row small,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row small{font-size:12px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome{padding:22px 16px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome h2{font-size:18px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome p{font-size:14px}}
