@@ -278,6 +278,13 @@ function App() {
         const { data: receipt } = await supabase.from("official_announcement_reads").select("announcement_id").eq("user_id", presenceUserId).eq("announcement_id", announcement.id).maybeSingle();
         if (active && !receipt) setOfficialAnnouncement({ ...announcement, image_path: announcement.image_path || null });
       })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "official_announcements" }, payload => {
+        const deletedId = String((payload.old as { id?: string })?.id || "");
+        if (deletedId && active) {
+          setOfficialAnnouncement(current => current?.id === deletedId ? null : current);
+          setOfficialAnnouncementImageOpen(false);
+        }
+      })
       .subscribe();
     return () => {
       active = false;

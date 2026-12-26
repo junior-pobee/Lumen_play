@@ -114,6 +114,9 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcement_reads", filter: "user_id=eq." + userId }, () => {
         void loadOfficialAnnouncements(userId, clearedAt);
       })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "official_announcements" }, () => {
+        void loadOfficialAnnouncements(userId, clearedAt);
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
