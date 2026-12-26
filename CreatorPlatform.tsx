@@ -277,8 +277,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [loadingPlaybackId, setLoadingPlaybackId] = useState<string | null>(null);
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementBody, setAnnouncementBody] = useState("");
+  const [announcementImage, setAnnouncementImage] = useState<File | null>(null);
   const [announcementBusy, setAnnouncementBusy] = useState(false);
-  const [announcementPopup, setAnnouncementPopup] = useState<{ id: string; title: string; body: string; created_at: string } | null>(null);
   const [announcementNotice, setAnnouncementNotice] = useState("");
   const [groupAdminDirectoryOpen, setGroupAdminDirectoryOpen] = useState(false);
   const [groupAdminSearch, setGroupAdminSearch] = useState("");
@@ -341,27 +341,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, []);
 
   useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    const seenKey = "lumen-play-announcement-seen:" + user.id;
-    supabase.from("official_announcements").select("id,title,body,created_at").order("created_at", { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
-      if (!active || !data) return;
-      if (localStorage.getItem(seenKey) !== data.id) setAnnouncementPopup(data);
-    });
-    const channel = supabase.channel("lumen-official-announcements")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcements" }, payload => {
-        const announcement = payload.new as { id: string; title: string; body: string; created_at: string };
-        if (!announcement?.id) return;
-        setAnnouncementPopup(announcement);
-      })
-      .subscribe();
-    return () => {
-      active = false;
-      void supabase.removeChannel(channel);
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
     if (mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com") {
       void loadAdminGroups();
       void loadAdminReports();
@@ -370,7 +349,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   function requestAnnouncementVerification(event: FormEvent) {
     event.preventDefault();
-    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !announcementTitle.trim() || !announcementBody.trim() || announcementBusy) return;
+    if (user?.email?.toLowerCase() !== "emmanuelpobee112@gmail.com" || !announcementTitle.trim() || (!announcementBody.trim() && !announcementImage) || announcementBusy) return;
     setPhoneLock("");
     setPhoneLockError("");
     setPhoneLockOpen(true);
@@ -386,12 +365,23 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       if (authError || data.user?.id !== user.id) throw new Error("Phone Lock verification failed. Check the value and try again.");
       const cleanTitle = announcementTitle.trim();
       const cleanBody = announcementBody.trim();
-      if (!cleanTitle || !cleanBody) throw new Error("Add an announcement title and message first.");
+      if (!cleanTitle || (!cleanBody && !announcementImage)) throw new Error("Add an announcement title and either a message or an image.");
       setAnnouncementBusy(true);
-      const { error } = await supabase.from("official_announcements").insert({ title: cleanTitle, body: cleanBody, created_by: user.id });
-      if (error) throw error;
+      let imagePath: string | null = null;
+      if (announcementImage) {
+        const extension = announcementImage.type === "image/png" ? "png" : announcementImage.type === "image/webp" ? "webp" : announcementImage.type === "image/gif" ? "gif" : "jpg";
+        imagePath = user.id + "/" + Date.now() + "." + extension;
+        const { error: uploadError } = await supabase.storage.from("official-announcements").upload(imagePath, announcementImage, { contentType: announcementImage.type, upsert: false });
+        if (uploadError) throw uploadError;
+      }
+      const { error } = await supabase.from("official_announcements").insert({ title: cleanTitle, body: cleanBody, image_path: imagePath, created_by: user.id });
+      if (error) {
+        if (imagePath) await supabase.storage.from("official-announcements").remove([imagePath]);
+        throw error;
+      }
       setAnnouncementTitle("");
       setAnnouncementBody("");
+      setAnnouncementImage(null);
       setAnnouncementNotice("Official announcement published.");
       setPhoneLockOpen(false);
       setPhoneLock("");
@@ -401,11 +391,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setAnnouncementBusy(false);
       setPhoneLockBusy(false);
     }
-  }
-
-  function closeAnnouncementPopup() {
-    if (user?.id && announcementPopup?.id) localStorage.setItem("lumen-play-announcement-seen:" + user.id, announcementPopup.id);
-    setAnnouncementPopup(null);
   }
 
   useEffect(() => {
@@ -1673,8 +1658,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         <div className="creator-admin-heading"><span className="lumen-verified-badge"><span>LP</span><BadgeCheck size={14} /> VERIFIED</span><span className="eyebrow">LUMEN PLAY ADMINISTRATOR</span><h2>Official announcements</h2><p>Publish an update that appears for signed-in Lumen Play users.</p></div>
         <form onSubmit={requestAnnouncementVerification}>
           <input value={announcementTitle} onChange={event => setAnnouncementTitle(event.target.value)} maxLength={120} placeholder="Announcement title" required />
-          <textarea value={announcementBody} onChange={event => setAnnouncementBody(event.target.value)} maxLength={3000} placeholder="Write your official update…" required />
-          <button type="submit" disabled={announcementBusy}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
+          <textarea value={announcementBody} onChange={event => setAnnouncementBody(event.target.value)} maxLength={3000} placeholder="Write your official update… (optional when an image is attached)" />
+          <label className="creator-announcement-image-upload">Optional announcement image<input key={announcementImage ? "image-selected" : "image-empty"} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => setAnnouncementImage(event.target.files?.[0] || null)} /></label>
+          {announcementImage && <div className="creator-announcement-image-selected"><span>{announcementImage.name}</span><button type="button" onClick={() => setAnnouncementImage(null)}>Remove image</button></div>}
+          <button type="submit" disabled={announcementBusy || !announcementTitle.trim() || (!announcementBody.trim() && !announcementImage)}>{announcementBusy ? "Publishing…" : "Send announcement to all users"}</button>
         </form>
         {announcementNotice && <small>{announcementNotice}</small>}
       </section>}
@@ -1701,7 +1688,6 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         </>}
       </section>}
       {adminDeleteTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-delete-account-title"><form className="creator-delete-account-card" onSubmit={confirmAdminAccountDeletion}><div className="creator-delete-account-icon"><ShieldCheck size={23}/></div><span className="eyebrow">ADMINISTRATOR SECURITY CHECK</span><h2 id="admin-delete-account-title">Permanently delete @{adminDeleteTarget.username}?</h2><p>This removes the selected user's Lumen Play account, profile, published posts, saved stickers, follows, notifications, comments, likes, private conversations, group messages, saved places and cloud files. The account's sign-in credential is deleted too.</p><p className="creator-delete-account-impact">The user will be signed out across devices when their access tokens expire or are refreshed. Device-only offline files and browser caches cannot be remotely erased from a device that is offline. Provider backups may remain for the provider's normal backup-retention period. This action cannot be undone.</p><label>Enter your administrator account password<input type="password" autoComplete="current-password" value={adminDeletePassword} onChange={event => setAdminDeletePassword(event.target.value)} placeholder="Administrator password" required /></label>{adminDeleteError && <small className="phone-lock-error">{adminDeleteError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAdminDeleteTarget(null); setAdminDeletePassword(""); setAdminDeleteError(""); }} disabled={adminDeleteBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={adminDeleteBusy || !adminDeletePassword}>{adminDeleteBusy ? "Deleting account…" : "Verify and permanently delete"}</button></div></form></div>, document.body)}
-      {announcementPopup && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><BadgeCheck size={13} /> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{announcementPopup.title}</h2><p>{announcementPopup.body}</p><small>{new Date(announcementPopup.created_at).toLocaleString()}</small><button onClick={closeAnnouncementPopup}>Got it</button></div></div>, document.body)}
       {deactivationOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-deactivate-title"><form className="phone-lock-card" onSubmit={confirmAccountDeactivation}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="creator-deactivate-title">Deactivate account?</h2><p>Your account will disappear from Explore and searches. Your videos, messages, followers and profile information will remain saved. You can sign in later and reactivate it.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deactivationPassword} onChange={event => setDeactivationPassword(event.target.value)} placeholder="Enter your password" required /></label>{deactivationError && <small className="phone-lock-error">{deactivationError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeactivationOpen(false)}>Cancel</button><button type="submit" disabled={deactivationBusy}>{deactivationBusy ? "Verifying…" : "Confirm deactivation"}</button></div></form></div>, document.body)}
       {exploreVisibilityOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-explore-visibility-title"><form className="phone-lock-card" onSubmit={confirmExploreVisibilityChange}><div className="phone-lock-icon"><EyeOff size={24} /></div><span className="eyebrow">EXPLORE VISIBILITY</span><h2 id="creator-explore-visibility-title">Hide your profile from Explore?</h2><p>Your profile will stop appearing in the Explore creator list. People can still find your account by searching your username anywhere in Lumen Play.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={exploreVisibilityPassword} onChange={event => setExploreVisibilityPassword(event.target.value)} placeholder="Enter your password" required /></label>{exploreVisibilityError && <small className="phone-lock-error">{exploreVisibilityError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setExploreVisibilityOpen(false); setExploreVisibilityPassword(""); setExploreVisibilityError(""); }} disabled={exploreVisibilityBusy}>Cancel</button><button type="submit" disabled={exploreVisibilityBusy || !exploreVisibilityPassword}>{exploreVisibilityBusy ? "Verifying…" : "Verify and hide from Explore"}</button></div></form></div>, document.body)}
       {deleteAccountOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-delete-account-title"><form className="creator-delete-account-card" onSubmit={confirmPermanentAccountDeletion}><div className="creator-delete-account-icon"><Trash2 size={23} /></div><span className="eyebrow">PERMANENT ACCOUNT REMOVAL</span><h2 id="creator-delete-account-title">Delete your account forever?</h2><p>This permanently removes your Lumen Play profile, username, posts, stickers, follows, saved places, account files and account credentials. Your username and email can be used again after deletion.</p><p className="creator-delete-account-impact">Private conversations involving your account will be removed for both participants, and groups you created will be deleted. This action cannot be undone. Service backups may remain for the provider's normal backup-retention period.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deleteAccountPassword} onChange={event => setDeleteAccountPassword(event.target.value)} placeholder="Enter your current password" required /></label>{deleteAccountError && <small className="phone-lock-error">{deleteAccountError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setDeleteAccountOpen(false); setDeleteAccountPassword(""); setDeleteAccountError(""); }} disabled={deleteAccountBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={deleteAccountBusy || !deleteAccountPassword}>{deleteAccountBusy ? "Verifying password…" : "Verify and permanently delete account"}</button></div></form></div>, document.body)}
