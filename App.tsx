@@ -136,6 +136,7 @@ function App() {
   const [settingsBlockLoading, setSettingsBlockLoading] = useState(false);
   const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [downloadCount, setDownloadCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
   const [profilePopupImageOpen, setProfilePopupImageOpen] = useState(false);
   const [profilePopupLoading, setProfilePopupLoading] = useState(false);
@@ -601,9 +602,12 @@ function App() {
           {navItems.map(item => {
             const Icon = item.icon;
             return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "")} onClick={() => selectSection(item.label)}>
-              <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} /></span><span>{item.label}</span>
-              {item.label === "Library" && saved.length > 0 && <small>{saved.length}</small>}
-              {item.label === "Chat" && unreadChatCount > 0 && <small className="nav-unread-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</small>}
+              <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} />
+                {item.label === "Library" && saved.length > 0 && <span className="nav-count-badge">{saved.length > 99 ? "99+" : saved.length}</span>}
+                {item.label === "Downloads" && downloadCount > 0 && <span className="nav-count-badge">{downloadCount > 99 ? "99+" : downloadCount}</span>}
+                {item.label === "History" && history.length > 0 && <span className="nav-count-badge">{history.length > 99 ? "99+" : history.length}</span>}
+                {item.label === "Chat" && unreadChatCount > 0 && <span className="nav-count-badge nav-unread-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>}
+              </span><span>{item.label}</span>
             </button>;
           })}
         </nav>
@@ -651,7 +655,7 @@ function App() {
             </section>
           ) : section === "Downloads" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
           ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
             <>
