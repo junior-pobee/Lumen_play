@@ -2312,3 +2312,8 @@ body{font-size:16px}
 
 
 .creator-result .creator-bio{color:#16895b;font-weight:700}
+@media(max-width:760px){
+  .sidebar .side-nav .nav-item:nth-child(even) .nav-icon-wrap{order:2}
+  .sidebar .side-nav .nav-item:nth-child(even)>span:not(.nav-icon-wrap){order:1}
+  .sidebar .side-nav .nav-item:nth-child(even)>small{order:3}
+}
