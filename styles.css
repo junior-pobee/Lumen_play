@@ -2323,7 +2323,7 @@ body{font-size:16px}
     grid-column:1;
     grid-row:1;
     min-width:0;
-    text-align:left;
+    text-align:right;
   }
   .sidebar .side-nav .nav-item:nth-child(even) .nav-icon-wrap{
     grid-column:2;
