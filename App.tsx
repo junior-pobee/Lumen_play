@@ -254,7 +254,7 @@ function App() {
   useEffect(() => {
     const storedTheme = localStorage.getItem("lumen-play-theme-v1");
     document.documentElement.dataset.theme = storedTheme === "dark" ? "dark" : "light";
-    const startupTimer = window.setTimeout(() => setStartupVisible(false), 1000);
+    const startupTimer = window.setTimeout(() => setStartupVisible(false), 1500);
     return () => window.clearTimeout(startupTimer);
   }, []);
 
