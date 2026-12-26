@@ -148,6 +148,8 @@ function App() {
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [appInstalled, setAppInstalled] = useState(false);
+  const [officialAnnouncement, setOfficialAnnouncement] = useState<{ id: string; title: string; body: string; image_path: string | null; created_at: string } | null>(null);
+  const [officialAnnouncementImageOpen, setOfficialAnnouncementImageOpen] = useState(false);
 
   const [presenceUserId, setPresenceUserId] = useState<string | null>(null);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
@@ -253,6 +255,33 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(0, 60)));
   }, [history]);
+
+  useEffect(() => {
+    if (!presenceUserId) {
+      setOfficialAnnouncement(null);
+      return;
+    }
+    let active = true;
+    const loadLatestAnnouncement = async () => {
+      const { data: latest } = await supabase.from("official_announcements").select("id,title,body,image_path,created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!active || !latest) return;
+      const { data: receipt } = await supabase.from("official_announcement_reads").select("announcement_id").eq("user_id", presenceUserId).eq("announcement_id", latest.id).maybeSingle();
+      if (active && !receipt) setOfficialAnnouncement(latest);
+    };
+    void loadLatestAnnouncement();
+    const channel = supabase.channel("lumen-official-announcements-global:" + presenceUserId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcements" }, async payload => {
+        const announcement = payload.new as { id: string; title: string; body: string; image_path?: string | null; created_at: string };
+        if (!announcement?.id) return;
+        const { data: receipt } = await supabase.from("official_announcement_reads").select("announcement_id").eq("user_id", presenceUserId).eq("announcement_id", announcement.id).maybeSingle();
+        if (active && !receipt) setOfficialAnnouncement({ ...announcement, image_path: announcement.image_path || null });
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [presenceUserId]);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("lumen-play-theme-v1");
@@ -728,6 +757,8 @@ function App() {
         </div>
       </div>}
       {profilePopupImageOpen && profilePopup?.avatar_path && createPortal(<div className="lumen-profile-image-viewer" role="dialog" aria-modal="true" aria-label="Full profile picture" onClick={() => setProfilePopupImageOpen(false)}><button type="button" className="lumen-profile-image-viewer-close" onClick={() => setProfilePopupImageOpen(false)} aria-label="Close full profile picture"><X size={22} /></button><img src={supabase.storage.from("creator-avatars").getPublicUrl(profilePopup.avatar_path).data.publicUrl} alt={profilePopup.display_name || profilePopup.username} onClick={event => event.stopPropagation()} /></div>, document.body)}
+      {officialAnnouncement && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><span>✓</span> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{officialAnnouncement.title}</h2>{officialAnnouncement.body && <p>{officialAnnouncement.body}</p>}{officialAnnouncement.image_path && <button type="button" className="creator-announcement-image-button" onClick={() => setOfficialAnnouncementImageOpen(true)} aria-label="View announcement image full screen"><img className="creator-announcement-image" src={supabase.storage.from("official-announcements").getPublicUrl(officialAnnouncement.image_path).data.publicUrl} alt="Official announcement" /></button>}<small>{new Date(officialAnnouncement.created_at).toLocaleString()}</small><button onClick={async () => { if (presenceUserId && officialAnnouncement) await supabase.from("official_announcement_reads").upsert({ user_id: presenceUserId, announcement_id: officialAnnouncement.id }, { onConflict: "user_id,announcement_id", ignoreDuplicates: true }); setOfficialAnnouncement(null); }}>Got it</button></div></div>, document.body)}
+      {officialAnnouncementImageOpen && officialAnnouncement?.image_path && createPortal(<div className="creator-announcement-image-viewer" role="dialog" aria-modal="true" aria-label="Full announcement image" onClick={() => setOfficialAnnouncementImageOpen(false)}><button type="button" onClick={() => setOfficialAnnouncementImageOpen(false)} aria-label="Close image">×</button><img src={supabase.storage.from("official-announcements").getPublicUrl(officialAnnouncement.image_path).data.publicUrl} alt="Official announcement" onClick={event => event.stopPropagation()} /></div>, document.body)}
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} />, document.body)}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/lumen-play.jpg" alt="Lumen Play" /></div>}
