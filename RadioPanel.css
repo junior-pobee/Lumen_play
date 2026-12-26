@@ -1,0 +1,52 @@
+.radio-page{max-width:1240px;margin:0 auto;padding:12px 0 36px;color:var(--text)}
+.radio-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:210px;padding:34px 38px;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:radial-gradient(circle at 82% 50%,#5a86d52a,transparent 34%),linear-gradient(125deg,var(--surface),var(--surface-2));box-shadow:0 18px 48px #15294a12}
+.radio-eyebrow{display:flex;align-items:center;gap:9px;color:var(--accent);font:700 10px "DM Mono",monospace;letter-spacing:.17em}
+.radio-eyebrow span{width:7px;height:7px;border-radius:50%;background:#25bd83;box-shadow:0 0 12px #25bd83}
+.radio-hero h1{margin:15px 0 9px;font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-.045em}
+.radio-hero h1 span{color:var(--accent)}
+.radio-hero p{max-width:520px;margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+.radio-hero-mark{width:116px;height:116px;flex:none;display:grid;place-items:center;position:relative;border:1px solid #8ab7ed40;border-radius:50%;color:var(--accent);background:linear-gradient(145deg,#8ab7ed24,#8b79dc16);box-shadow:0 0 46px #5a86d525,inset 0 1px 8px #ffffff1c}
+.radio-hero-mark span{position:absolute;bottom:22px;font:700 8px "DM Mono",monospace;letter-spacing:.18em}
+.radio-toolbar{display:flex;gap:10px;margin:24px 0 15px}
+.radio-search{height:48px;display:flex;align-items:center;gap:11px;flex:1;padding:0 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--muted)}
+.radio-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:var(--text);font-size:13px}
+.radio-search button,.radio-refresh{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--surface-2);color:var(--accent)}
+.radio-refresh{width:48px;height:48px;border:1px solid var(--line);background:var(--surface)}
+.radio-mode-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.radio-mode-tabs button{display:flex;align-items:center;gap:7px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:800}
+.radio-mode-tabs button.active{border-color:#5d91d966;background:#3569b81a;color:var(--accent)}
+.radio-now-playing{display:flex;align-items:center;gap:14px;margin:0 0 28px;padding:15px 17px;border:1px solid #568bd74d;border-radius:17px;background:linear-gradient(110deg,#3569b81a,var(--surface));box-shadow:0 12px 30px #1b4d8b12}
+.radio-now-art,.radio-station-art{width:54px;height:54px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--surface-2);color:var(--accent)}
+.radio-now-art img,.radio-station-art img{width:100%;height:100%;object-fit:contain;padding:5px}
+.radio-now-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.radio-now-copy span,.radio-list-heading>div>span{color:var(--accent);font:700 9px "DM Mono",monospace;letter-spacing:.16em}
+.radio-now-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.radio-now-copy small{color:var(--muted);font-size:10px}
+.radio-main-play,.radio-station-play{width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:var(--accent);color:#fff;box-shadow:0 5px 16px #3569b833}
+.radio-volume{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.radio-volume input{width:80px;accent-color:var(--accent)}
+.radio-list-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:0 0 14px}
+.radio-list-heading h2{margin:6px 0 0;font-size:21px;letter-spacing:-.025em}
+.radio-list-heading>small{color:var(--muted);font:10px "DM Mono",monospace}
+.radio-station-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.radio-station-card{min-width:0;display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface);transition:border-color .2s,transform .2s,box-shadow .2s}
+.radio-station-card:hover,.radio-station-card.is-current{border-color:#5d91d966;box-shadow:0 10px 26px #244a8112;transform:translateY(-1px)}
+.radio-station-art{width:48px;height:48px;border-radius:12px}
+.radio-station-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.radio-station-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.radio-station-info span,.radio-station-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
+.radio-station-info small{font-size:9px;opacity:.8}
+.radio-favorite{width:30px;height:34px;flex:none;display:grid;place-items:center;border:0;background:transparent;color:var(--muted)}
+.radio-favorite:has(svg[fill="currentColor"]){color:#df668c}
+.radio-station-play{width:35px;height:35px;background:var(--surface-2);color:var(--accent);box-shadow:none}
+.radio-empty{min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1px dashed var(--line);border-radius:17px;color:var(--muted);text-align:center}
+.radio-empty p{max-width:420px;margin:0;font-size:12px}
+.radio-empty button{padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--accent);font-size:11px;font-weight:800}
+.radio-empty-error{color:#d87979}
+.radio-loader{width:27px;height:27px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:radio-spin .8s linear infinite}
+@keyframes radio-spin{to{transform:rotate(360deg)}}
+.radio-error{display:flex;align-items:center;gap:8px;margin:-12px 0 20px;color:#d87979;font-size:11px}
+.radio-footnote{margin-top:24px;color:var(--muted);font-size:10px;text-align:center;opacity:.8}
+.radio-persistent-player:not(.active){display:none}
+@media(max-width:760px){.radio-page{padding-top:4px}.radio-hero{min-height:178px;padding:25px 22px;border-radius:19px}.radio-hero-mark{width:76px;height:76px}.radio-hero-mark svg{width:32px}.radio-hero-mark span{bottom:12px;font-size:7px}.radio-hero p{font-size:12px}.radio-toolbar{margin-top:18px}.radio-station-grid{grid-template-columns:1fr}.radio-station-card{padding:11px}.radio-now-playing{gap:10px;padding:12px}.radio-now-art{width:44px;height:44px}.radio-volume{display:none}.radio-list-heading h2{font-size:19px}}
+@media(max-width:390px){.radio-hero-mark{display:none}.radio-mode-tabs button{padding:9px 11px;font-size:10px}.radio-now-copy strong{font-size:12px}}
