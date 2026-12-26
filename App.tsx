@@ -629,7 +629,7 @@ function App() {
         </header>
 
         <div className={"content-wrap " + (section === "Home" && !selected ? "home-content-wrap" : "")}>
-          {section === "Home" && !selected && <div className="home-media-tabs"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-news-tab home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>}
+          {section === "Home" && !selected && <div className="home-media-tabs"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>}
           {selected ? (
             <section className="watch-view">
               <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to {section.toLowerCase()}</button>
