@@ -48,3 +48,41 @@
 [data-theme="dark"] .lumen-news-range select{background:#15191f;border-color:rgba(255,255,255,.13);color:#e6ebf2}
 [data-theme="dark"] .lumen-news-image-empty{background:linear-gradient(135deg,#222b36,#1b222c);color:#7f91a8}
 @media(max-width:760px){.lumen-news-heading{align-items:flex-start;flex-direction:column;margin-bottom:20px}.lumen-news-refresh{align-self:flex-start}.lumen-news-search{gap:8px;padding-left:12px}.lumen-news-search input{font-size:12px}.lumen-news-search-submit{padding:0 13px}.lumen-news-toolbar{align-items:flex-start;flex-direction:column}.lumen-news-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.lumen-news-tabs button{justify-content:center}.lumen-news-range{width:100%;justify-content:space-between}.lumen-news-range select{flex:1;max-width:180px}.lumen-news-grid{grid-template-columns:1fr;gap:13px}.lumen-news-card-content{padding:15px}.lumen-news-card h2{font-size:16px}.lumen-news-image{aspect-ratio:16/9}}
+
+.lumen-news-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.lumen-news-switch-youtube{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 15px;border:1px solid rgba(50,110,184,.18);border-radius:12px;background:#eaf1fb;color:#285fa9;font:750 12px Inter,sans-serif;cursor:pointer}
+.lumen-news-view-switch{display:flex;gap:7px;margin:0 0 16px;padding:5px;width:max-content;max-width:100%;border:1px solid var(--border-color,rgba(28,42,65,.1));border-radius:14px;background:var(--surface,#fff)}
+.lumen-news-view-switch button,.lumen-news-region-nav button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:37px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--text-secondary,#687386);font:700 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.lumen-news-view-switch button.active,.lumen-news-region-nav button.active{background:#eaf1fb;color:#285fa9}
+.lumen-news-region-nav{display:flex;gap:5px;overflow-x:auto;padding:3px 0 10px;scrollbar-width:none}
+.lumen-news-region-nav::-webkit-scrollbar{display:none}
+.lumen-article-reader{max-width:900px;margin:0 auto;padding:4px 0 35px}
+.lumen-article-back{display:inline-flex;align-items:center;gap:8px;min-height:38px;margin:0 0 18px;padding:0 12px;border:1px solid var(--border-color,rgba(28,42,65,.12));border-radius:10px;background:var(--surface,#fff);color:var(--text-primary,#273247);font:700 12px Inter,sans-serif;cursor:pointer}
+.lumen-article-hero{display:block;width:100%;max-height:440px;aspect-ratio:16/8;object-fit:cover;border-radius:18px;margin-bottom:22px}
+.lumen-article-meta,.lumen-video-meta{display:flex;justify-content:space-between;gap:12px;color:var(--text-secondary,#718097);font:650 11px "DM Mono",monospace}
+.lumen-article-reader h2{margin:15px 0;color:var(--text-primary,#202c40);font-size:clamp(25px,4vw,38px);line-height:1.2;letter-spacing:-.8px}
+.lumen-article-author{color:var(--text-secondary,#758195);font-size:12px}
+.lumen-article-body{max-width:760px;margin:25px 0;color:var(--text-primary,#344156);font-size:16px;line-height:1.85;white-space:pre-line}
+.lumen-article-source-note{display:flex;gap:14px;margin-top:30px;padding:19px;border:1px solid var(--border-color,rgba(28,42,65,.1));border-radius:15px;background:var(--surface,#fff);color:#326eb8}
+.lumen-article-source-note strong{color:var(--text-primary,#263247);font-size:13px}
+.lumen-article-source-note p{margin:6px 0 12px;color:var(--text-secondary,#718097);font-size:12px;line-height:1.65}
+.lumen-article-source-note a{display:inline-flex;align-items:center;gap:7px;color:#326eb8;text-decoration:none;font-size:12px;font-weight:750}
+.lumen-news-card h2 button{padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.lumen-news-read{padding:0;border:0;background:transparent;cursor:pointer}
+.lumen-news-video-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.lumen-news-video-card{display:flex;flex-direction:column;overflow:hidden;min-width:0;padding:0;border:1px solid var(--border-color,rgba(28,42,65,.1));border-radius:16px;background:var(--surface,#fff);text-align:left;box-shadow:0 7px 24px rgba(26,42,68,.045);cursor:pointer}
+.lumen-news-video-thumb{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:#e9edf3}
+.lumen-news-video-thumb img{width:100%;height:100%;object-fit:cover}
+.lumen-news-video-thumb>span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgba(8,18,32,.12)}
+.lumen-news-video-thumb>span svg{width:52px;height:52px;padding:15px;border-radius:50%;background:rgba(12,28,48,.72);box-shadow:0 5px 18px rgba(0,0,0,.22)}
+.lumen-news-video-copy{display:flex;flex-direction:column;gap:7px;padding:15px 16px 17px}
+.lumen-news-video-copy strong{color:var(--text-primary,#263247);font-size:14px;line-height:1.45}
+.lumen-news-video-copy span,.lumen-news-video-copy time{color:var(--text-secondary,#788497);font-size:11px}
+.lumen-video-reader{max-width:960px;margin:0 auto}
+.lumen-video-player{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:16px;background:#07101d}
+.lumen-video-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lumen-video-reader h2{margin:18px 0 10px;color:var(--text-primary,#263247);font-size:22px;line-height:1.35}
+.lumen-video-reader>p{color:var(--text-secondary,#748095);font-size:13px;line-height:1.7}
+[data-theme="dark"] .lumen-news-view-switch,[data-theme="dark"] .lumen-news-video-card,[data-theme="dark"] .lumen-article-source-note,[data-theme="dark"] .lumen-article-back{background:#15191f;border-color:rgba(255,255,255,.1)}
+[data-theme="dark"] .lumen-news-switch-youtube{background:#1d3553;color:#a9cbff;border-color:rgba(255,255,255,.08)}
+@media(max-width:760px){.lumen-news-heading-actions{width:100%;justify-content:flex-start}.lumen-news-video-grid{grid-template-columns:1fr}.lumen-news-region-nav{margin-right:-2px}.lumen-article-body{font-size:14px}.lumen-article-hero{aspect-ratio:16/9}.lumen-news-view-switch{width:100%}.lumen-news-view-switch button{flex:1}}
