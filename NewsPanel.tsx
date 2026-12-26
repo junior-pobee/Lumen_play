@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Briefcase, Cpu, ExternalLink, Globe2, Newspaper, RefreshCw } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Briefcase, Cpu, ExternalLink, Globe2, Newspaper, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import "./NewsPanel.css";
 
@@ -39,6 +39,8 @@ function formatPublished(value: string) {
 function NewsPanel() {
   const [category, setCategory] = useState<NewsCategory>("latest");
   const [days, setDays] = useState<7 | 30>(30);
+  const [searchInput, setSearchInput] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -51,10 +53,10 @@ function NewsPanel() {
     else setLoading(true);
     try {
       const { data, error: functionError } = await supabase.functions.invoke("lumen-news", {
-        body: { category, days, refresh: force }
+        body: { category, days, search: submittedSearch, refresh: force }
       });
       if (functionError) throw functionError;
-      if (!data || !Array.isArray(data.news)) throw new Error("The news service returned an unexpected response.");
+      if (!data || !Array.isArray(data.news)) throw new Error(data?.error || "The news service returned an unexpected response.");
       setArticles(data.news);
       setLastUpdated(new Date());
     } catch (err) {
@@ -65,11 +67,23 @@ function NewsPanel() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [category, days]);
+  }, [category, days, submittedSearch]);
 
   useEffect(() => {
     void loadNews();
   }, [loadNews]);
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const term = searchInput.trim().slice(0, 100);
+    setSearchInput(term);
+    setSubmittedSearch(term);
+  };
+
+  const clearSearch = () => {
+    setSearchInput("");
+    setSubmittedSearch("");
+  };
 
   const visibleArticles = useMemo(() => [...articles].sort((a, b) => new Date(b.published).getTime() - new Date(a.published).getTime()), [articles]);
 
@@ -86,6 +100,20 @@ function NewsPanel() {
           Refresh
         </button>
       </div>
+
+      <form className="lumen-news-search" onSubmit={handleSearch}>
+        <Search size={18} />
+        <input
+          type="search"
+          value={searchInput}
+          onChange={event => setSearchInput(event.target.value)}
+          placeholder="Search a topic, person, company or event..."
+          aria-label="Search news"
+          maxLength={100}
+        />
+        {searchInput && <button className="lumen-news-clear" type="button" onClick={clearSearch} aria-label="Clear search"><X size={17} /></button>}
+        <button className="lumen-news-search-submit" type="submit" disabled={!searchInput.trim() || loading || refreshing}>Search</button>
+      </form>
 
       <div className="lumen-news-toolbar">
         <div className="lumen-news-tabs" role="tablist" aria-label="News categories">
@@ -109,16 +137,16 @@ function NewsPanel() {
       </div>
 
       <div className="lumen-news-status">
-        <span>{visibleArticles.length} {visibleArticles.length === 1 ? "story" : "stories"}</span>
+        <span>{visibleArticles.length} {visibleArticles.length === 1 ? "story" : "stories"}{submittedSearch ? " for “" + submittedSearch + "”" : ""}</span>
         <span>{lastUpdated ? "Updated " + lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Live news feed"}</span>
       </div>
 
       {loading ? (
-        <div className="lumen-news-state"><span className="lumen-news-loader" /><p>Loading recent stories…</p></div>
+        <div className="lumen-news-state"><span className="lumen-news-loader" /><p>{submittedSearch ? "Searching recent stories…" : "Loading recent stories…"}</p></div>
       ) : error ? (
-        <div className="lumen-news-state lumen-news-error"><div className="lumen-news-state-icon"><Newspaper size={22} /></div><h2>News is temporarily unavailable</h2><p>{error}</p><button type="button" onClick={() => void loadNews(true)}>Try again</button></div>
+        <div className="lumen-news-state lumen-news-error"><div className="lumen-news-state-icon"><Newspaper size={22} /></div><h2>{submittedSearch ? "Search is temporarily unavailable" : "News is temporarily unavailable"}</h2><p>{error}</p><button type="button" onClick={() => void loadNews(true)}>Try again</button></div>
       ) : !visibleArticles.length ? (
-        <div className="lumen-news-state"><div className="lumen-news-state-icon"><Newspaper size={22} /></div><h2>No recent stories found</h2><p>There are no matching articles in this time range right now. Try another category or time range.</p></div>
+        <div className="lumen-news-state"><div className="lumen-news-state-icon"><Newspaper size={22} /></div><h2>{submittedSearch ? "No matching stories found" : "No recent stories found"}</h2><p>{submittedSearch ? "Try a different search phrase or expand the time range." : "There are no matching articles in this time range right now. Try another category or time range."}</p></div>
       ) : (
         <div className="lumen-news-grid">
           {visibleArticles.map(article => (
