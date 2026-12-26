@@ -2151,7 +2151,8 @@ body{font-size:16px}
   color:#fff!important;
 }
 
-.home-news-floater{position:fixed;z-index:30;top:86px;right:clamp(18px,3vw,42px);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:78px;height:48px;padding:0 15px;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:linear-gradient(145deg,#fff 0%,#edf3fc 100%);color:#285fa9;box-shadow:0 8px 22px rgba(26,54,96,.16),0 2px 5px rgba(26,54,96,.1),inset 0 1px 0 rgba(255,255,255,.95);font:750 12px Inter,sans-serif;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
-.home-news-floater:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(26,54,96,.2),0 3px 7px rgba(26,54,96,.12),inset 0 1px 0 rgba(255,255,255,.95)}
-[data-theme="dark"] .home-news-floater{background:linear-gradient(145deg,#26384f,#17263a);border-color:rgba(255,255,255,.16);color:#c4dcff;box-shadow:0 9px 24px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.08)}
-@media(max-width:760px){.home-news-floater{top:78px;right:16px;min-width:72px;height:44px}}
+.home-news-floater{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;margin:0 0 18px auto;padding:0;aspect-ratio:1;border:1px solid rgba(255,255,255,.88);border-radius:50%;background:linear-gradient(145deg,#ffffff 0%,#e8f0fb 58%,#dce8f8 100%);color:#285fa9;box-shadow:0 10px 24px rgba(26,54,96,.2),0 3px 8px rgba(26,54,96,.12),inset 0 2px 2px rgba(255,255,255,.98),inset 0 -2px 4px rgba(49,91,148,.08);cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.home-news-floater:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(26,54,96,.24),0 4px 10px rgba(26,54,96,.14),inset 0 2px 2px rgba(255,255,255,.98)}
+.home-news-floater:active{transform:translateY(1px);box-shadow:0 5px 12px rgba(26,54,96,.18),inset 0 2px 5px rgba(49,91,148,.12)}
+[data-theme="dark"] .home-news-floater{background:linear-gradient(145deg,#314967,#17263a);border-color:rgba(255,255,255,.2);color:#d0e4ff;box-shadow:0 10px 24px rgba(0,0,0,.42),0 3px 8px rgba(0,0,0,.24),inset 0 1px 2px rgba(255,255,255,.16)}
+@media(max-width:760px){.home-news-floater{width:52px;height:52px;min-width:52px;margin-bottom:16px}}
