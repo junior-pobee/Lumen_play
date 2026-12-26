@@ -2313,7 +2313,27 @@ body{font-size:16px}
 
 .creator-result .creator-bio{color:#16895b;font-weight:700}
 @media(max-width:760px){
-  .sidebar .side-nav .nav-item:nth-child(even) .nav-icon-wrap{order:2}
-  .sidebar .side-nav .nav-item:nth-child(even)>span:not(.nav-icon-wrap){order:1}
-  .sidebar .side-nav .nav-item:nth-child(even)>small{order:3}
+  .sidebar .side-nav .nav-item:nth-child(even){
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 21px;
+    align-items:center;
+    column-gap:7px;
+  }
+  .sidebar .side-nav .nav-item:nth-child(even)>span:not(.nav-icon-wrap){
+    grid-column:1;
+    grid-row:1;
+    min-width:0;
+    text-align:left;
+  }
+  .sidebar .side-nav .nav-item:nth-child(even) .nav-icon-wrap{
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
+    order:initial;
+  }
+  .sidebar .side-nav .nav-item:nth-child(even)>small{
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:start;
+  }
 }
