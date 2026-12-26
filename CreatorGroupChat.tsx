@@ -1025,7 +1025,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "3600", upsert: false, contentType: sticker.mime_type });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
+      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size, reply_to: replyTo }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) throw error;
       void sendChatPushNotification("group", data.id);
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
@@ -1035,6 +1035,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         return next;
       });
       setStickersOpen(false);
+      setReplyTo(null);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Sticker could not be sent.");
     }
@@ -1050,7 +1051,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
       const path = selectedGroup.id + "/" + user.id + "/" + crypto.randomUUID() + ".png";
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/png" });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
+      const { data, error } = await supabase.from("creator_group_messages").insert({ group_id: selectedGroup.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size, reply_to: replyTo }).select("id,group_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("group", data.id);
       const signed = await supabase.storage.from("chat-attachments").createSignedUrl(path, 3600);
@@ -1060,6 +1061,7 @@ export default function CreatorGroupChat({ active = true, onClose, targetGroupId
         return next;
       });
       setStickersOpen(false);
+      setReplyTo(null);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not send built-in sticker.");
     } finally {
