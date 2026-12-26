@@ -1078,7 +1078,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + ".png";
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "31536000", upsert: false, contentType: "image/png" });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: "", attachment_path: path, attachment_name: "sticker:" + sticker.name, attachment_mime_type: "image/png", attachment_size: blob.size, reply_to: replyTo }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("private", data.id);
       const [resolved] = await resolveMessageAttachments([data]);
@@ -1088,6 +1088,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         return next;
       });
       setStickerPickerOpen(false);
+      setReplyTo(null);
       shouldScrollToLatestRef.current = true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not send built-in sticker.");
@@ -1108,10 +1109,10 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const path = activeConversation.id + "/" + user.id + "/" + crypto.randomUUID() + "." + ext;
       const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, blob, { cacheControl: "3600", upsert: false, contentType: sticker.mime_type });
       if (uploadError) throw uploadError;
-      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
+      const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, body: sticker.caption || "", attachment_path: path, attachment_name: "sticker:" + sticker.sticker_name, attachment_mime_type: sticker.mime_type, attachment_size: blob.size, reply_to: replyTo }).select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size,reply_to").single();
       if (error) { await supabase.storage.from("chat-attachments").remove([path]); throw error; }
       void sendChatPushNotification("private", data.id);
-      const [resolved] = await resolveMessageAttachments([data]); setMessages(current => { const next = [...current, resolved]; void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next); return next; }); setStickerPickerOpen(false); shouldScrollToLatestRef.current = true;
+      const [resolved] = await resolveMessageAttachments([data]); setMessages(current => { const next = [...current, resolved]; void writeChatCache("messages:" + user.id + ":" + activeConversation.id, next); return next; }); setStickerPickerOpen(false); setReplyTo(null); shouldScrollToLatestRef.current = true;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send sticker."); }
     finally { setSending(false); setUploadingAttachment(false); }
   }
