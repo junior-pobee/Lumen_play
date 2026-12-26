@@ -51,10 +51,11 @@ export default function RadioPanel({ active }: { active: boolean }) {
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({ hidebroken: "true", order: "clickcount", reverse: "true", limit: "60" });
+      const params = new URLSearchParams({ hidebroken: "true", order: nextMode === "world" ? "random" : "clickcount", reverse: "true", limit: "60" });
       if (nextMode === "ghana") params.set("countrycode", "GH");
       if (term.trim()) params.set("name", term.trim());
-      const result = await radioRequest<Station[]>("/json/stations/search?" + params.toString());
+      const endpoint = nextMode === "popular" && !term.trim() ? "/json/stations/topclick/60?hidebroken=true" : "/json/stations/search?" + params.toString();
+      const result = await radioRequest<Station[]>(endpoint);
       const unique = new Map<string, Station>();
       result.forEach(station => { if (station.stationuuid && (station.url_resolved || station.url)) unique.set(station.stationuuid, station); });
       setStations(Array.from(unique.values()));
