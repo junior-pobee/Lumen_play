@@ -198,7 +198,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
   });
 }
 
-export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onlineUserIds = [], installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onlineUserIds?: string[]; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
+export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onlineUserIds = [], onDownloadsCountChange, installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onlineUserIds?: string[]; onDownloadsCountChange?: (count: number) => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Creator | null>(null);
@@ -536,6 +536,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       void loadFeed().catch(error => setMessage(error instanceof Error ? error.message : "Creator videos could not be loaded."));
     }
   }, [user]);
+
+  useEffect(() => {
+    onDownloadsCountChange?.(offlineVideos.length);
+  }, [offlineVideos.length, onDownloadsCountChange]);
 
   useEffect(() => {
     if (mode !== "downloads") return;
