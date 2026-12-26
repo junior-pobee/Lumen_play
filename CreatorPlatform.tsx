@@ -1239,6 +1239,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         setVideos(current => current.map(item => item.id === video.id
           ? { ...item, liked: false, likes: Math.max(0, (item.likes || 0) - (removed ? 1 : 0)) }
           : item));
+        setStatusPlaylist(current => current.map(item => item.id === video.id
+          ? { ...item, liked: false, likes: Math.max(0, (item.likes || 0) - (removed ? 1 : 0)) }
+          : item));
       } else {
         const { data, error } = await supabase
           .from("video_likes")
@@ -1250,6 +1253,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         if (error) throw error;
         const inserted = (data || []).length > 0;
         setVideos(current => current.map(item => item.id === video.id
+          ? { ...item, liked: true, likes: (item.likes || 0) + (inserted ? 1 : 0) }
+          : item));
+        setStatusPlaylist(current => current.map(item => item.id === video.id
           ? { ...item, liked: true, likes: (item.likes || 0) + (inserted ? 1 : 0) }
           : item));
       }
@@ -1566,8 +1572,23 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   async function openStatus(creatorId: string) {
-    const playlist = videos.filter(video => video.user_id === creatorId);
-    if (!playlist.length) return;
+    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creatorId).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    const rows = data || [];
+    if (!rows.length) return;
+    const statsResult = await supabase.rpc("get_video_feed_stats", { p_video_ids: rows.map((video: any) => video.id) });
+    if (statsResult.error) {
+      setMessage(statsResult.error.message);
+      return;
+    }
+    const stats = new Map((statsResult.data || []).map((item: any) => [item.video_id, item]));
+    const playlist = rows.map((video: any) => {
+      const item = stats.get(video.id) as { like_count?: number; liked_by_user?: boolean } | undefined;
+      return { ...video, playbackUrl: "", likes: Number(item?.like_count || 0), liked: !!item?.liked_by_user };
+    }) as CreatorVideo[];
     setStatusPlaylist(playlist);
     setStatusIndex(0);
     setStatusViewerOpen(true);
