@@ -112,7 +112,7 @@ function NewsPanel() {
           maxLength={100}
         />
         {searchInput && <button className="lumen-news-clear" type="button" onClick={clearSearch} aria-label="Clear search"><X size={17} /></button>}
-        <button className="lumen-news-search-submit" type="submit" disabled={!searchInput.trim() || loading || refreshing}>Search</button>
+        <button className="lumen-news-search-submit" type="submit" disabled={searchInput.trim().length < 2 || loading || refreshing}>Search</button>
       </form>
 
       <div className="lumen-news-toolbar">
