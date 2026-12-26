@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f5f3ee",
+  "theme_color": "#f5f3ee",
   "categories": ["video", "entertainment", "social"],
   "icons": [
     {
