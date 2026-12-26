@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Headphones, Search, Play, Pause, Radio, Globe2, Heart, RefreshCw, Volume2, Signal, AlertCircle } from "lucide-react";
+import { Headphones, Search, Play, Pause, Radio, Globe2, Heart, RefreshCw, Volume2, Signal, AlertCircle, Youtube } from "lucide-react";
 import "./RadioPanel.css";
 
 type Station = { stationuuid: string; name: string; url: string; url_resolved?: string; homepage?: string; favicon?: string; country?: string; countrycode?: string; language?: string; tags?: string; codec?: string; bitrate?: number };
@@ -33,7 +33,7 @@ async function radioRequest<T>(path: string): Promise<T> {
   throw lastError instanceof Error ? lastError : new Error("Radio directory is temporarily unavailable.");
 }
 
-export default function RadioPanel({ active }: { active: boolean }) {
+export default function RadioPanel({ active, onSwitchYouTube }: { active: boolean; onSwitchYouTube: () => void }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [stations, setStations] = useState<Station[]>([]);
   const [mode, setMode] = useState<RadioMode>("popular");
@@ -102,7 +102,7 @@ export default function RadioPanel({ active }: { active: boolean }) {
     <section className="radio-page">
       <audio ref={audioRef} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onError={() => { if (current) setPlayError("The station stream is unavailable right now. Try another station."); setPlaying(false); }} />
       <div className="radio-hero">
-        <div className="radio-hero-copy"><div className="radio-eyebrow"><span /> LIVE AUDIO · WORLDWIDE</div><h1>Radio, <span>without borders.</span></h1><p>Explore stations from Ghana and around the world, all in one listening space.</p></div>
+        <div className="radio-hero-copy"><div className="radio-eyebrow"><span /> LIVE AUDIO · WORLDWIDE</div><h1>Radio, <span>without borders.</span></h1><p>Explore stations from Ghana and around the world, all in one listening space.</p></div><button type="button" className="radio-back-youtube" onClick={onSwitchYouTube}><Youtube size={16} /> Back to YouTube</button>
         <div className="radio-hero-mark"><Radio size={43} strokeWidth={1.35} /><span>LIVE</span></div>
       </div>
       <div className="radio-toolbar">
