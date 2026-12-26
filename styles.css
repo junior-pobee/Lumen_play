@@ -844,6 +844,15 @@ body{font-size:16px}
 .chat-sticker-video{display:block;width:min(210px,65vw);max-height:230px;border-radius:12px;object-fit:contain;background:#111}
 .chat-sticker-context{display:grid;gap:8px;width:min(100%,310px);padding:12px;border-radius:16px;background:#fff;box-shadow:0 20px 60px #07101d55}
 .chat-sticker-context button{display:flex;align-items:center;gap:10px;padding:13px;border:0;border-radius:10px;background:#f4f7fb;color:#263b56;text-align:left;font-weight:650}
+.chat-sticker-context-title{display:grid;gap:3px;padding:3px 4px 6px;color:#263b56}
+.chat-sticker-context-title b{font-size:14px;font-weight:800}
+.chat-sticker-context-title span{font-size:11px;color:#7b8798}
+.chat-sticker-context-reactions{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:5px 2px 8px;border-bottom:1px solid #edf0f4}
+.chat-sticker-context-reactions button{display:grid;place-items:center;flex:1;min-width:0;height:42px;padding:0;border-radius:11px;background:#f4f7fb;font-size:22px}
+.chat-sticker-context-reactions button:hover{background:#eaf1fb}
+.chat-sticker-context-reactions .chat-sticker-context-more{display:flex;flex:0 0 auto;gap:4px;width:auto;padding:0 9px;color:#315f9d;font-size:11px;font-weight:750}
+.chat-sticker-context>button{min-height:42px}
+@media(max-width:520px){.chat-sticker-context{width:min(100%,340px);padding:13px}.chat-sticker-context-reactions button{height:44px;font-size:23px}}
 .chat-composer{position:relative}
 @media(max-width:520px){.chat-sticker-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.chat-sticker-picker{left:6px;right:6px}.chat-sticker-button{width:34px;height:36px;flex-basis:34px}}
 
