@@ -6,11 +6,12 @@ import ChatPlatform from "./ChatPlatform";
 import SettingsPanel from "./SettingsPanel";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import NewsPanel from "./NewsPanel";
+import RadioPanel from "./RadioPanel";
 import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
-  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut, Newspaper
+  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut, Newspaper, Radio
 } from "lucide-react";
 
 type Video = {
@@ -25,7 +26,7 @@ type Video = {
   source?: string;
 };
 
-type Section = "Home" | "Discover" | "Trending" | "News" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
+type Section = "Home" | "Discover" | "Trending" | "News" | "Radio" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
 type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean; is_profile_private?: boolean };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
@@ -454,6 +455,7 @@ function App() {
     { label: "Home", icon: Home },
     { label: "Discover", icon: Compass },
     { label: "Trending", icon: Flame },
+    { label: "Radio", icon: Radio },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
     { label: "Downloads", icon: ArrowDownToLine },
@@ -652,7 +654,7 @@ function App() {
             <CreatorPageBoundary key={section}>
               <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
-          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Chat" ? null : section === "Home" ? (
+          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
@@ -691,6 +693,7 @@ function App() {
               <VideoGrid items={visibleVideos} />
             </>
           )}
+          <div className={"radio-persistent-player " + (section === "Radio" ? "active" : "")} aria-hidden={section !== "Radio"}><RadioPanel active={section === "Radio"} /></div>
           <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} onlineUserIds={onlineUserIds} />
           {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
