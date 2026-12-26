@@ -2317,13 +2317,14 @@ body{font-size:16px}
     display:grid;
     grid-template-columns:minmax(0,1fr) 21px;
     align-items:center;
-    column-gap:7px;
+    column-gap:3px;
   }
   .sidebar .side-nav .nav-item:nth-child(even)>span:not(.nav-icon-wrap){
     grid-column:1;
     grid-row:1;
     min-width:0;
-    text-align:right;
+    padding-left:8px;
+    text-align:left;
   }
   .sidebar .side-nav .nav-item:nth-child(even) .nav-icon-wrap{
     grid-column:2;
