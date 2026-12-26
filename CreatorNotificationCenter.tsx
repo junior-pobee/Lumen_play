@@ -34,15 +34,19 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
   const [reportLoading, setReportLoading] = useState(false);
   const [officialAnnouncements, setOfficialAnnouncements] = useState<OfficialAnnouncementNotice[]>([]);
   const [announcementReadIds, setAnnouncementReadIds] = useState<string[]>([]);
+  const [clearedAt, setClearedAt] = useState("");
+  const [clearing, setClearing] = useState(false);
   const unreadCount = useMemo(() => items.filter(item => !item.read_at).length + officialAnnouncements.filter(item => !announcementReadIds.includes(item.id)).length, [items, officialAnnouncements, announcementReadIds]);
 
-  async function loadNotifications(id: string) {
-    const { data, error } = await supabase
+  async function loadNotifications(id: string, cutoff: string) {
+    let query = supabase
       .from("creator_notifications")
       .select("id,recipient_id,actor_id,created_at,read_at,notification_type,support_report_id,actor:profiles!creator_notifications_actor_id_fkey(id,username,display_name,avatar_path)")
       .eq("recipient_id", id)
       .order("created_at", { ascending: false })
       .limit(50);
+    if (cutoff) query = query.gt("created_at", cutoff);
+    const { data, error } = await query;
     if (error) return;
     const rows = (data || []) as unknown as FollowNotice[];
     setItems(rows);
@@ -55,9 +59,11 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setFollowingIds((follows || []).map(item => item.creator_id));
   }
 
-  async function loadOfficialAnnouncements(id: string) {
+  async function loadOfficialAnnouncements(id: string, cutoff: string) {
+    let announcementsQuery = supabase.from("official_announcements").select("id,title,body,image_path,created_at").order("created_at", { ascending: false }).limit(20);
+    if (cutoff) announcementsQuery = announcementsQuery.gt("created_at", cutoff);
     const [{ data: announcements }, { data: receipts }] = await Promise.all([
-      supabase.from("official_announcements").select("id,title,body,image_path,created_at").order("created_at", { ascending: false }).limit(20),
+      announcementsQuery,
       supabase.from("official_announcement_reads").select("announcement_id").eq("user_id", id)
     ]);
     setOfficialAnnouncements((announcements || []) as OfficialAnnouncementNotice[]);
@@ -92,26 +98,50 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
       setFollowingIds([]);
       setOfficialAnnouncements([]);
       setAnnouncementReadIds([]);
+      setClearedAt("");
       return;
     }
-    void loadNotifications(userId);
-    void loadOfficialAnnouncements(userId);
+    void loadNotifications(userId, clearedAt);
+    void loadOfficialAnnouncements(userId, clearedAt);
     const channel = supabase
       .channel("creator-follow-notifications:" + userId)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_notifications", filter: "recipient_id=eq." + userId }, () => {
-        void loadNotifications(userId);
+        void loadNotifications(userId, clearedAt);
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcements" }, () => {
-        void loadOfficialAnnouncements(userId);
+        void loadOfficialAnnouncements(userId, clearedAt);
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcement_reads", filter: "user_id=eq." + userId }, () => {
-        void loadOfficialAnnouncements(userId);
+        void loadOfficialAnnouncements(userId, clearedAt);
       })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
+  }, [userId, clearedAt]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    supabase.from("creator_notification_clears").select("cleared_at").eq("user_id", userId).maybeSingle().then(({ data }) => {
+      if (active) setClearedAt(data?.cleared_at || "");
+    });
+    return () => { active = false; };
   }, [userId]);
+
+  async function clearNotifications() {
+    if (!userId || clearing) return;
+    setClearing(true);
+    const { data, error } = await supabase.from("creator_notification_clears").upsert({ user_id: userId, cleared_at: new Date().toISOString() }, { onConflict: "user_id" }).select("cleared_at").single();
+    if (error) {
+      window.alert(error.message);
+    } else {
+      setClearedAt(data.cleared_at);
+      setItems([]);
+      setOfficialAnnouncements([]);
+    }
+    setClearing(false);
+  }
 
   async function openPanel() {
     setOpen(value => !value);
@@ -183,6 +213,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
           <span className="creator-notification-copy"><b>{item.actor?.display_name || "A creator"}</b><small className="lumen-username">@{item.actor?.username || "creator"}</small><span>{item.notification_type === "group_request" ? "submitted a new group creation request for administrator review." : item.notification_type === "support_report" ? "submitted a Lumen Play support report." : "started following you"}</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>
           {item.notification_type === "group_request" ? <span className="creator-followback-done"><Check size={14} /> Review in Groups</span> : item.notification_type === "support_report" ? <button className="creator-followback-button" onClick={() => void openSupportReport(item)}>Review report</button> : followingIds.includes(item.actor_id) ? <span className="creator-followback-done"><Check size={14} /> Following</span> : <button className="creator-followback-button" onClick={() => void followBack(item)} disabled={busyIds.includes(item.actor_id)}><UserPlus size={14} /> Follow back</button>}
         </div>) : <div className="creator-notification-empty">No notifications yet.</div>}
+        <button className="creator-notification-clear" onClick={() => void clearNotifications()} disabled={clearing}>{clearing ? "Clearing…" : "Clear notifications"}</button>
         <button className="creator-notification-footer" onClick={() => { setOpen(false); onOpenCreators(); }}>Open creators</button>
       </div>}
     </div>

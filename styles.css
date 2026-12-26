@@ -380,7 +380,8 @@ body{font-size:16px}
 .creator-followback-button:disabled{opacity:.55}
 .creator-followback-done{background:#f0f4f1;color:#60816b}
 .creator-notification-empty{padding:28px 10px;color:#8491a3;font-size:11px;text-align:center}
-.creator-notification-footer{width:100%;margin-top:9px;padding:9px;border:1px solid #e6ebf2;border-radius:9px;background:#f7f9fc;color:#42618b;font-size:10px;font-weight:800}
+.creator-notification-clear{display:block;width:100%;margin-top:10px;padding:7px 9px;border:0;background:transparent;color:#b45353;font-size:10px;font-weight:800;text-align:center;cursor:pointer}.creator-notification-clear:disabled{opacity:.55;cursor:wait}
+.creator-notification-footer{width:100%;margin-top:3px;padding:9px;border:1px solid #e6ebf2;border-radius:9px;background:#f7f9fc;color:#42618b;font-size:10px;font-weight:800}
 @media(max-width:650px){.creator-notification-panel{position:fixed;top:70px;right:10px}.creator-notification-item{gap:7px}.creator-followback-button,.creator-followback-done{padding:6px;font-size:8px}}
 
 
