@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, Check, UserRound, UserPlus } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
+type OfficialAnnouncementNotice = { id: string; title: string; body: string; image_path: string | null; created_at: string };
+
 type FollowNotice = {
   id: string;
   recipient_id: string;
@@ -30,7 +32,9 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
   const [busyIds, setBusyIds] = useState<string[]>([]);
   const [selectedReport, setSelectedReport] = useState<any>(null);
   const [reportLoading, setReportLoading] = useState(false);
-  const unreadCount = useMemo(() => items.filter(item => !item.read_at).length, [items]);
+  const [officialAnnouncements, setOfficialAnnouncements] = useState<OfficialAnnouncementNotice[]>([]);
+  const [announcementReadIds, setAnnouncementReadIds] = useState<string[]>([]);
+  const unreadCount = useMemo(() => items.filter(item => !item.read_at).length + officialAnnouncements.filter(item => !announcementReadIds.includes(item.id)).length, [items, officialAnnouncements, announcementReadIds]);
 
   async function loadNotifications(id: string) {
     const { data, error } = await supabase
@@ -51,6 +55,23 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setFollowingIds((follows || []).map(item => item.creator_id));
   }
 
+  async function loadOfficialAnnouncements(id: string) {
+    const [{ data: announcements }, { data: receipts }] = await Promise.all([
+      supabase.from("official_announcements").select("id,title,body,image_path,created_at").order("created_at", { ascending: false }).limit(20),
+      supabase.from("official_announcement_reads").select("announcement_id").eq("user_id", id)
+    ]);
+    setOfficialAnnouncements((announcements || []) as OfficialAnnouncementNotice[]);
+    setAnnouncementReadIds((receipts || []).map(item => item.announcement_id));
+  }
+
+  async function openOfficialAnnouncement(item: OfficialAnnouncementNotice) {
+    if (userId && !announcementReadIds.includes(item.id)) {
+      const { error } = await supabase.from("official_announcement_reads").upsert({ user_id: userId, announcement_id: item.id }, { onConflict: "user_id,announcement_id", ignoreDuplicates: true });
+      if (!error) setAnnouncementReadIds(current => current.includes(item.id) ? current : [...current, item.id]);
+    }
+    if (item.image_path) window.open(supabase.storage.from("official-announcements").getPublicUrl(item.image_path).data.publicUrl, "_blank", "noopener,noreferrer");
+  }
+
   useEffect(() => {
     let alive = true;
     supabase.auth.getSession().then(({ data }) => {
@@ -69,13 +90,22 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     if (!userId) {
       setItems([]);
       setFollowingIds([]);
+      setOfficialAnnouncements([]);
+      setAnnouncementReadIds([]);
       return;
     }
     void loadNotifications(userId);
+    void loadOfficialAnnouncements(userId);
     const channel = supabase
       .channel("creator-follow-notifications:" + userId)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "creator_notifications", filter: "recipient_id=eq." + userId }, () => {
         void loadNotifications(userId);
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcements" }, () => {
+        void loadOfficialAnnouncements(userId);
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "official_announcement_reads", filter: "user_id=eq." + userId }, () => {
+        void loadOfficialAnnouncements(userId);
       })
       .subscribe();
     return () => {
@@ -137,6 +167,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
       </button>
       {open && <div className="creator-notification-panel">
         <div className="creator-notification-panel-head"><b>Creator notifications</b><span>{items.length}</span></div>
+        {officialAnnouncements.length > 0 && <section className="creator-official-announcement-notices"><b>Official announcements</b>{officialAnnouncements.map(item => <button type="button" key={item.id} className={"creator-official-announcement-notice " + (announcementReadIds.includes(item.id) ? "read" : "unread")} onClick={() => void openOfficialAnnouncement(item)}>{item.image_path && <img src={supabase.storage.from("official-announcements").getPublicUrl(item.image_path).data.publicUrl} alt="" />}<span><strong>{item.title}</strong>{item.body && <small>{item.body}</small>}<time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>{!announcementReadIds.includes(item.id) && <i />}</button>)}</section>}
         {selectedReport ? <div className="creator-report-review">
           <button type="button" onClick={() => setSelectedReport(null)}>Back to notifications</button>
           <span className="creator-report-review-kicker">{selectedReport.report_type === "problem" ? "PROBLEM REPORT" : "ACCOUNT REPORT"}</span>
