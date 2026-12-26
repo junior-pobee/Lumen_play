@@ -2150,3 +2150,8 @@ body{font-size:16px}
 :root[data-theme="dark"] .chat-platform .chat-message.mine .chat-bubble {
   color:#fff!important;
 }
+
+.home-news-floater{position:fixed;z-index:30;top:86px;right:clamp(18px,3vw,42px);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:78px;height:48px;padding:0 15px;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:linear-gradient(145deg,#fff 0%,#edf3fc 100%);color:#285fa9;box-shadow:0 8px 22px rgba(26,54,96,.16),0 2px 5px rgba(26,54,96,.1),inset 0 1px 0 rgba(255,255,255,.95);font:750 12px Inter,sans-serif;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.home-news-floater:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(26,54,96,.2),0 3px 7px rgba(26,54,96,.12),inset 0 1px 0 rgba(255,255,255,.95)}
+[data-theme="dark"] .home-news-floater{background:linear-gradient(145deg,#26384f,#17263a);border-color:rgba(255,255,255,.16);color:#c4dcff;box-shadow:0 9px 24px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.08)}
+@media(max-width:760px){.home-news-floater{top:78px;right:16px;min-width:72px;height:44px}}
