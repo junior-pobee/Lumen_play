@@ -2174,3 +2174,12 @@ body{font-size:16px}
 .home-media-tabs .home-radio-tab:active{transform:translateY(1px)}
 :root[data-theme="dark"] .home-media-tabs .home-radio-tab{background:linear-gradient(135deg,#263d5a,#17263a);border-color:#54739b;color:#d5e7ff;box-shadow:0 5px 16px #0005,inset 0 1px 0 #ffffff1c}
 @media(max-width:760px){.home-media-tabs .home-radio-tab{min-width:80px;height:36px;border-radius:10px 0 0 10px;font-size:9px}}
+
+@media(max-width:760px){
+  .hero-block{width:100%;align-items:center;text-align:center}
+  .hero-block h1{width:100%;text-align:center}
+  .hero-block h1 br{display:none}
+  .hero-block>p{width:100%;margin-left:auto;margin-right:auto;text-align:center}
+  .hero-search{width:100%;margin-left:auto;margin-right:auto}
+  .quick-tags{width:100%;justify-content:center}
+}
