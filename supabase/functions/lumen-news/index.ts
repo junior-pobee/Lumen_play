@@ -71,7 +71,7 @@ Deno.serve(async req => {
   const apiKey = Deno.env.get("CURRENTS_API_KEY");
   if (!apiKey) return jsonResponse({ error: "The news provider key has not been configured yet." }, 503, origin);
 
-  let input: { category?: string; days?: number; refresh?: boolean };
+  let input: { category?: string; days?: number; refresh?: boolean; search?: string };
   try {
     input = await req.json();
   } catch {
@@ -80,9 +80,11 @@ Deno.serve(async req => {
 
   const category = typeof input.category === "string" ? input.category : "latest";
   const days = input.days === 7 ? 7 : 30;
+  const search = typeof input.search === "string" ? input.search.trim().slice(0, 100) : "";
   if (!(category in categoryMap)) return jsonResponse({ error: "Unsupported news category." }, 400, origin);
+  if (search.length > 0 && search.length < 2) return jsonResponse({ error: "Enter at least two characters to search." }, 400, origin);
 
-  const cacheKey = category + ":" + days;
+  const cacheKey = category + ":" + days + ":" + search.toLowerCase();
   const cached = cache.get(cacheKey);
   if (!input.refresh && cached && cached.expires > Date.now()) {
     return jsonResponse({ news: cached.news, cached: true }, 200, origin);
@@ -93,7 +95,7 @@ Deno.serve(async req => {
     const oldest = new Date(now.getTime() - days * 86400000);
     let rawNews: any[] = [];
 
-    if (category === "latest") {
+    if (category === "latest" && !search) {
       const url = new URL("https://api.currentsapi.services/v2/latest-news");
       url.searchParams.set("language", "en");
       url.searchParams.set("page_size", "20");
@@ -110,7 +112,8 @@ Deno.serve(async req => {
       const responses = await Promise.all(windows.map(({ start, end }) => {
         const url = new URL("https://api.currentsapi.services/v2/search");
         url.searchParams.set("language", "en");
-        url.searchParams.set("category", categoryValue || "general");
+        if (search) url.searchParams.set("keywords", search);
+        if (categoryValue) url.searchParams.set("category", categoryValue);
         url.searchParams.set("start_date", toRfc3339(start));
         url.searchParams.set("end_date", toRfc3339(end));
         url.searchParams.set("page_size", "20");
