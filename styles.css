@@ -2410,3 +2410,6 @@ body{font-size:16px}
 .creator-official-announcement-notice time{color:#94a3b8;font-size:9px}
 .creator-official-announcement-notice>i{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#2875c7}
 @media(max-width:520px){.creator-announcement-card{padding:20px}.creator-announcement-image{max-height:150px}.creator-announcement-image-viewer{padding:14px}}
+
+.creator-announcement-card{position:relative}
+.creator-announcement-card>.creator-announcement-close{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid #e2e8f0;border-radius:50%;background:#f8fafc;color:#64748b;font-size:21px;line-height:1}
