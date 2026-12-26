@@ -1,0 +1,1 @@
+drop policy if exists "Official announcement images are publicly viewable" on storage.objects;
