@@ -2367,3 +2367,15 @@ body{font-size:16px}
 .chat-platform:not(.chat-platform-fullscreen) .chat-welcome p{max-width:390px;font-size:14px;line-height:1.65}
 @media(max-width:850px) and (min-width:651px){.chat-platform:not(.chat-platform-fullscreen) .chat-layout{grid-template-columns:minmax(310px,360px) minmax(0,1fr)}}
 @media(max-width:650px){.chat-platform:not(.chat-platform-fullscreen) .chat-layout{grid-template-columns:minmax(0,1fr)}.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{margin:13px;min-height:52px}.chat-platform:not(.chat-platform-fullscreen) .chat-search-form input{font-size:15px}.chat-platform:not(.chat-platform-fullscreen) .chat-history-link{font-size:14px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row{padding:13px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row b,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row b{font-size:14px}.chat-platform:not(.chat-platform-fullscreen) .chat-person-row small,.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-row small{font-size:12px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome{padding:22px 16px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome h2{font-size:18px}.chat-platform:not(.chat-platform-fullscreen) .chat-welcome p{font-size:14px}}
+
+
+.chat-platform:not(.chat-platform-fullscreen) .chat-layout{height:min(74vh,780px);min-height:560px;align-items:stretch}
+.chat-platform:not(.chat-platform-fullscreen) .chat-sidebar{height:100%;min-height:0;overflow:hidden}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-list{flex:1 1 0%;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-platform:not(.chat-platform-fullscreen) .chat-data-note{flex:0 0 auto}
+@media(max-width:650px){
+.chat-platform:not(.chat-platform-fullscreen) .chat-layout{height:min(68dvh,680px);min-height:420px;max-height:680px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-sidebar{width:100%;height:100%;min-height:0;overflow:hidden}
+.chat-platform:not(.chat-platform-fullscreen) .chat-panel:not(.chat-panel-active){display:none!important}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-list{flex:1 1 0%;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
