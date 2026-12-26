@@ -13,13 +13,13 @@
   "categories": ["video", "entertainment", "social"],
   "icons": [
     {
-      "src": "/Lumen_play/icons/grand-lumen-icon.svg",
+      "src": "/Lumen_play/icons/android-launch-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/Lumen_play/icons/grand-lumen-icon.svg",
+      "src": "/Lumen_play/icons/android-launch-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
