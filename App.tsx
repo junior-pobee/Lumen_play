@@ -454,7 +454,6 @@ function App() {
     { label: "Home", icon: Home },
     { label: "Discover", icon: Compass },
     { label: "Trending", icon: Flame },
-    { label: "News", icon: Newspaper },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
     { label: "Downloads", icon: ArrowDownToLine },
@@ -629,6 +628,7 @@ function App() {
         </header>
 
         <div className="content-wrap">
+          {section === "Home" && !selected && <button type="button" className="home-news-floater" onClick={() => selectSection("News")} aria-label="Open Lumen News"><Newspaper size={19} strokeWidth={2.2} /><span>News</span></button>}
           {selected ? (
             <section className="watch-view">
               <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to {section.toLowerCase()}</button>
@@ -652,7 +652,7 @@ function App() {
             <CreatorPageBoundary key={section}>
               <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
-          ) : section === "News" ? <NewsPanel /> : section === "Chat" ? null : section === "Home" ? (
+          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
