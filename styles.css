@@ -2166,3 +2166,11 @@ body{font-size:16px}
 @media(max-width:760px){.home-news-tab{top:8px;right:17px;min-width:80px;height:36px;border-radius:10px 0 0 10px;font-size:9px}.home-content-wrap .hero-block{padding-top:10px}.home-content-wrap .hero-block h1{padding-right:82px}}
 
 .home-media-tabs{position:absolute;z-index:4;top:10px;right:clamp(20px,4vw,56px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}.home-media-tabs .home-news-tab{position:relative;top:auto;right:auto}.home-media-tabs .home-radio-tab{min-width:88px}@media(max-width:760px){.home-media-tabs{top:8px;right:17px;gap:7px}.home-media-tabs .home-news-tab{height:36px;min-width:80px;font-size:9px}.home-media-tabs .home-radio-tab{min-width:80px}}.radio-page-top{display:flex;justify-content:flex-start;margin:0 0 14px}.radio-back-youtube{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent);font-size:11px;font-weight:800;cursor:pointer}.radio-back-youtube:hover{background:var(--surface-2)}
+
+
+.home-media-tabs .home-radio-tab{position:relative;top:auto;right:auto;display:flex;align-items:center;justify-content:center;gap:7px;min-width:88px;height:40px;padding:0 12px 0 10px;border:1px solid #9bb9df;border-right:0;border-radius:12px 0 0 12px;background:linear-gradient(135deg,#fdfefe 0%,#e8f0fb 100%);color:#28558f;box-shadow:0 5px 16px #244a811a,inset 0 1px 0 #fff;font-size:10px;font-weight:900;letter-spacing:.13em;cursor:pointer;transition:background .2s ease,box-shadow .2s ease,transform .2s ease}
+.home-media-tabs .home-radio-tab:after{content:"";position:absolute;right:-1px;top:0;width:4px;height:100%;background:#8fb2df;border-radius:0 0 0 3px}
+.home-media-tabs .home-radio-tab:hover{background:linear-gradient(135deg,#fff 0%,#dce9fb 100%);box-shadow:0 8px 20px #244a8128}
+.home-media-tabs .home-radio-tab:active{transform:translateY(1px)}
+:root[data-theme="dark"] .home-media-tabs .home-radio-tab{background:linear-gradient(135deg,#263d5a,#17263a);border-color:#54739b;color:#d5e7ff;box-shadow:0 5px 16px #0005,inset 0 1px 0 #ffffff1c}
+@media(max-width:760px){.home-media-tabs .home-radio-tab{min-width:80px;height:36px;border-radius:10px 0 0 10px;font-size:9px}}
