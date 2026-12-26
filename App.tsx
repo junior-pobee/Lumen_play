@@ -657,7 +657,7 @@ function App() {
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
-                <h1>Find your next<br /><span>great watch.</span></h1>
+                <h1>Find your next{" "}<br /><span>great watch.</span></h1>
                 <p>Discover ideas, stories and creators from across the video world. One calm place to search, explore and watch.</p>
                 <form className="hero-search" onSubmit={event => { event.preventDefault(); searchVideos(); }}>
                   <Search size={19} />
