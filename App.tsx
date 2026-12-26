@@ -5,11 +5,12 @@ import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import SettingsPanel from "./SettingsPanel";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
+import NewsPanel from "./NewsPanel";
 import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
-  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut
+  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut, Newspaper
 } from "lucide-react";
 
 type Video = {
@@ -24,7 +25,7 @@ type Video = {
   source?: string;
 };
 
-type Section = "Home" | "Discover" | "Trending" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
+type Section = "Home" | "Discover" | "Trending" | "News" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
 type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean; is_profile_private?: boolean };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
@@ -453,6 +454,7 @@ function App() {
     { label: "Home", icon: Home },
     { label: "Discover", icon: Compass },
     { label: "Trending", icon: Flame },
+    { label: "News", icon: Newspaper },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
     { label: "Downloads", icon: ArrowDownToLine },
@@ -650,7 +652,7 @@ function App() {
             <CreatorPageBoundary key={section}>
               <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
-          ) : section === "Chat" ? null : section === "Home" ? (
+          ) : section === "News" ? <NewsPanel /> : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
