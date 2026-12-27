@@ -736,3 +736,5 @@ button.lumen-settings-trigger:hover{border-color:#8aaddb!important;background:li
 button.lumen-settings-trigger:active{transform:scale(.96)!important}
 button.lumen-settings-trigger:focus-visible{outline:3px solid #6f9bd255!important;outline-offset:3px!important}
 @media(max-width:600px){button.lumen-settings-trigger,.topbar-actions>button.lumen-settings-trigger{flex-basis:40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;border-radius:13px!important}}
+
+@media(max-width:760px){.sidebar .side-nav .nav-item{gap:7px;padding:9px 8px;font-size:10px;min-height:43px}.sidebar .side-nav .nav-item .nav-icon-wrap{flex:0 0 18px;width:18px;height:18px}.sidebar .side-nav .nav-item .nav-icon-wrap svg{width:16px;height:16px;flex-basis:16px}}
