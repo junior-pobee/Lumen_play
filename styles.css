@@ -2749,3 +2749,25 @@ body{font-size:16px}
     border-radius:50%!important;
   }
 }
+
+@media(max-width:760px){
+  .sidebar .side-nav .radial-menu-center{
+    width:86px!important;
+    height:86px!important;
+    overflow:hidden!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+  .sidebar .side-nav .radial-menu-center img{
+    width:140px!important;
+    height:249px!important;
+    max-width:none!important;
+    max-height:none!important;
+    object-fit:cover!important;
+    object-position:center center!important;
+    border-radius:0!important;
+    transform:scale(1.12)!important;
+  }
+}
