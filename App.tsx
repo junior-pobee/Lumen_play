@@ -648,6 +648,7 @@ function App() {
               </span><span>{item.label}</span>
             </button>;
           })}
+          <div className="radial-menu-center" aria-hidden="true"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/lumen-play.jpg" alt="" /></div>
         </nav>
         <div className="sidebar-footer">
           <div className="source-status"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "VIDEO SOURCE CONNECTED" : "SOURCE SETUP REQUIRED"}</div>
