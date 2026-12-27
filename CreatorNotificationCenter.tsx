@@ -190,6 +190,8 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setBusyIds(current => current.filter(id => id !== item.actor_id));
   }
 
+  if (!userId) return null;
+
   return (
     <div className="creator-notification-center">
       <button className="creator-notification-trigger" onClick={openPanel} aria-label="Creator notifications">
