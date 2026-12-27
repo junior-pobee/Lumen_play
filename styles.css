@@ -2315,7 +2315,7 @@ body{font-size:16px}
 }
 
 
-.creator-result .creator-bio{color:#16895b;font-weight:700}
+.creator-result .creator-bio{color:#73777b;font-weight:700}
 @media(max-width:760px){
   .sidebar .side-nav .nav-item:nth-child(even){
     display:grid;
