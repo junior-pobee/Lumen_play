@@ -275,6 +275,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [statusActivity, setStatusActivity] = useState<{ viewers: any[]; likers: any[] }>({ viewers: [], likers: [] });
   const [statusActivityLoading, setStatusActivityLoading] = useState(false);
   const [statusViewCounts, setStatusViewCounts] = useState<Record<string, number>>({});
+  const [statusViewedIds, setStatusViewedIds] = useState<string[]>([]);
   const [activePlaybackId, setActivePlaybackId] = useState<string | null>(null);
   const [loadingPlaybackId, setLoadingPlaybackId] = useState<string | null>(null);
   const [announcementTitle, setAnnouncementTitle] = useState("");
@@ -730,6 +731,12 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       return { ...video, playbackUrl: "", likes: Number(item?.like_count || 0), liked: !!item?.liked_by_user };
     });
     setVideos(rows);
+    if (user && videoRows.length) {
+      const { data: viewedRows, error: viewedError } = await supabase.from("video_views").select("video_id").eq("viewer_id", user.id).in("video_id", videoRows.map((video: any) => video.id));
+      setStatusViewedIds(viewedError ? [] : (viewedRows || []).map((row: any) => row.video_id));
+    } else {
+      setStatusViewedIds([]);
+    }
     setShowAllVideos(false);
     setActivePlaybackId(null);
     setComments({});
@@ -1615,7 +1622,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     const { error } = await supabase.from("video_views").insert(
       { video_id: video.id, viewer_id: viewerId }
     );
-    if (error && error.code !== "23505") setMessage(error.message);
+    if (!error || error.code === "23505") {
+      setStatusViewedIds(current => current.includes(video.id) ? current : [...current, video.id]);
+    } else {
+      setMessage(error.message);
+    }
   }
 
   async function openStatus(creatorId: string) {
@@ -1674,6 +1685,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   const visibleVideos = useMemo(() => activeCreator ? videos.filter(video => video.user_id === activeCreator.id) : videos, [videos, activeCreator]);
+
+  function hasUnseenStatus(creatorId: string) {
+    return !!user && videos.some(video => video.user_id === creatorId && !statusViewedIds.includes(video.id));
+  }
 
   function beginProfileHold(creator: Creator) {
     if (profilePreviewTimer.current) clearTimeout(profilePreviewTimer.current);
@@ -1819,7 +1834,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
             {(showAllVideos || statusViewerOpen) && <div className="creator-status-screen">
               <div className="creator-status-screen-head"><div><span className="eyebrow">LUMEN PLAY / UPDATES</span><h2>Updates</h2><p>Recent posts from creators and your own status activity.</p></div><button type="button" className="creator-status-close" onClick={() => setShowAllVideos(false)}><X size={17} /> Close</button></div>
               {user && <section className="creator-status-group"><div className="creator-status-group-title"><b>My Status</b><span>{videos.filter(item => item.user_id === user.id).length} updates</span></div><div className="creator-status-list">{(() => { const ownVideos = videos.filter(item => item.user_id === user.id); const latest = ownVideos[0]; return latest ? <button type="button" className="creator-status-card creator-status-own" key={user.id} onClick={() => void openStatus(user.id)}><span className="creator-status-avatar creator-status-row-avatar">{latest.profiles?.avatar_path ? <img src={getAvatarUrl(latest.profiles.avatar_path)} alt="" /> : (latest.profiles?.display_name || latest.profiles?.username || "You").slice(0,1).toUpperCase()}</span><span className="creator-status-copy"><b>{latest.profiles?.display_name || latest.profiles?.username || "My Status"}</b><small>{new Date(latest.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {new Date(latest.created_at).toLocaleDateString()}</small><small>{ownVideos.length} status {ownVideos.length === 1 ? "post" : "posts"}</small></span><span className="creator-status-arrow">›</span></button> : null; })()}</div></section>}
-              <section className="creator-status-group"><div className="creator-status-group-title"><b>Recent Updates</b><span>{new Set(videos.filter(item => item.user_id !== user?.id).map(item => item.user_id)).size} creators</span></div><div className="creator-status-list">{Array.from(new Map(videos.filter(item => item.user_id !== user?.id).map(video => [video.user_id, video])).values()).map(video => <button type="button" className="creator-status-card" key={video.user_id} onClick={() => void openStatus(video.user_id)}><span className="creator-status-avatar creator-status-row-avatar">{video.profiles?.avatar_path ? <img src={getAvatarUrl(video.profiles.avatar_path)} alt="" /> : (video.profiles?.display_name || video.profiles?.username || "C").slice(0,1).toUpperCase()}</span><span className="creator-status-copy"><b>{video.profiles?.display_name || video.profiles?.username || "Creator"}</b><small className="lumen-username">@{video.profiles?.username || "creator"} · {new Date(video.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {new Date(video.created_at).toLocaleDateString()}</small><small>{videos.filter(item => item.user_id === video.user_id).length} status {videos.filter(item => item.user_id === video.user_id).length === 1 ? "post" : "posts"}</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>
+              <section className="creator-status-group"><div className="creator-status-group-title"><b>Recent Updates</b><span>{new Set(videos.filter(item => item.user_id !== user?.id).map(item => item.user_id)).size} creators</span></div><div className="creator-status-list">{Array.from(new Map(videos.filter(item => item.user_id !== user?.id).map(video => [video.user_id, video])).values()).map(video => <button type="button" className="creator-status-card" key={video.user_id} onClick={() => void openStatus(video.user_id)}><span className={"creator-status-avatar creator-status-row-avatar" + (hasUnseenStatus(video.user_id) ? " creator-status-unseen" : "")}>{video.profiles?.avatar_path ? <img src={getAvatarUrl(video.profiles.avatar_path)} alt="" /> : (video.profiles?.display_name || video.profiles?.username || "C").slice(0,1).toUpperCase()}</span><span className="creator-status-copy"><b>{video.profiles?.display_name || video.profiles?.username || "Creator"}</b><small className="lumen-username">@{video.profiles?.username || "creator"} · {new Date(video.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {new Date(video.created_at).toLocaleDateString()}</small><small>{videos.filter(item => item.user_id === video.user_id).length} status {videos.filter(item => item.user_id === video.user_id).length === 1 ? "post" : "posts"}</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>
               {!visibleVideos.length && <div className="creator-status-empty">No updates are available yet.</div>}
               {statusViewerOpen && statusPlaylist[statusIndex] && createPortal(<div className="creator-status-viewer" role="dialog" aria-modal="true" aria-label="Status viewer">
                 <div className="creator-status-progress">{statusPlaylist.map((item,index) => <span key={item.id} className={index <= statusIndex ? "complete" : ""}><i /></span>)}</div>
