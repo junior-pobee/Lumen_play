@@ -190,8 +190,6 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setBusyIds(current => current.filter(id => id !== item.actor_id));
   }
 
-  if (!userId) return null;
-
   return (
     <div className="creator-notification-center">
       <button className="creator-notification-trigger" onClick={openPanel} aria-label="Creator notifications">
@@ -200,6 +198,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
       </button>
       {open && <div className="creator-notification-panel">
         <div className="creator-notification-panel-head"><b>Creator notifications</b><span>{items.length}</span></div>
+        {!userId ? <div className="creator-notification-empty">Sign in to view your notifications.</div> : <>
         {officialAnnouncements.length > 0 && <section className="creator-official-announcement-notices"><b>Official announcements</b>{officialAnnouncements.map(item => <button type="button" key={item.id} className={"creator-official-announcement-notice " + (announcementReadIds.includes(item.id) ? "read" : "unread")} onClick={() => void openOfficialAnnouncement(item)}>{item.image_path && <img src={supabase.storage.from("official-announcements").getPublicUrl(item.image_path).data.publicUrl} alt="" />}<span><strong>{item.title}</strong>{item.body && <small>{item.body}</small>}<time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</time></span>{!announcementReadIds.includes(item.id) && <i />}</button>)}</section>}
         {selectedReport ? <div className="creator-report-review">
           <button type="button" onClick={() => setSelectedReport(null)}>Back to notifications</button>
@@ -218,6 +217,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
         </div>) : <div className="creator-notification-empty">No notifications yet.</div>}
         <button className="creator-notification-clear" onClick={() => void clearNotifications()} disabled={clearing}>{clearing ? "Clearing…" : "Clear notifications"}</button>
         <button className="creator-notification-footer" onClick={() => { setOpen(false); onOpenCreators(); }}>Open creators</button>
+        </>}
       </div>}
     </div>
   );
