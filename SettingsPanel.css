@@ -102,3 +102,24 @@
 :root[data-theme="dark"] .lp-theme-options>button{background:#0d1726!important;border-color:#34445b!important;color:#dce7f5!important}
 :root[data-theme="dark"] .lp-theme-options>button.active{background:#1a2b43!important;border-color:#6e9ed5!important;color:#b9d9ff!important;box-shadow:0 0 0 3px #6e9ed51a!important}
 :root[data-theme="dark"] .lp-theme-options>button small{color:#9cabc0!important}
+
+.lp-personal-auth-switch{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;padding:5px!important;border:1px solid #e1e9f3!important;border-radius:13px!important;background:#f4f7fb!important}
+.lp-personal-auth-switch button{min-height:40px!important;border:0!important;border-radius:9px!important;background:transparent!important;color:#718198!important;font-size:12px!important;font-weight:850!important;cursor:pointer!important}
+.lp-personal-auth-switch button.active{background:#fff!important;color:#2f66a8!important;box-shadow:0 3px 12px #1b3b5d12!important}
+.lp-personal-auth-card .lumen-settings-form{gap:14px!important}
+.lp-personal-avatar-row{display:flex!important;align-items:center!important;gap:16px!important;padding:14px!important;border:1px solid #e4ebf4!important;border-radius:14px!important;background:#f8faff!important}
+.lp-personal-avatar{display:grid!important;place-items:center!important;flex:0 0 78px!important;width:78px!important;height:78px!important;overflow:hidden!important;border-radius:50%!important;background:#e5edf8!important;color:#3569b8!important;font-size:25px!important;font-weight:900!important}
+.lp-personal-avatar img{width:100%!important;height:100%!important;object-fit:cover!important}
+.lp-personal-avatar-row>div:last-child{display:grid!important;gap:6px!important;min-width:0!important}
+.lp-personal-avatar-row b{color:#344761!important;font-size:12px!important}
+.lp-personal-avatar-row small{color:#8997a9!important;font-size:10px!important}
+.lp-personal-upload{display:inline-flex!important;align-items:center!important;gap:7px!important;width:max-content!important;max-width:100%!important;padding:8px 11px!important;border:1px solid #d7e4f5!important;border-radius:9px!important;background:#fff!important;color:#3569a8!important;font-size:10px!important;font-weight:850!important;cursor:pointer!important}
+.lp-personal-upload input{display:none!important}
+.lp-settings-account-state,.lp-settings-account-danger{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:13px 0!important;border-bottom:1px solid #edf1f6!important}
+.lp-settings-account-state>div,.lp-settings-account-danger>div{display:grid!important;gap:5px!important;min-width:0!important}
+.lp-settings-account-state b,.lp-settings-account-danger b{color:#344761!important;font-size:12px!important}
+.lp-settings-account-state small,.lp-settings-account-danger small{color:#8997a9!important;font-size:10px!important;line-height:1.6!important}
+.lp-settings-account-danger{border-bottom:0!important}
+.lp-personal-action-dialog{width:min(100%,480px)!important}
+.lp-personal-action-dialog>p{line-height:1.7!important}
+@media(max-width:560px){.lp-settings-account-state,.lp-settings-account-danger{align-items:stretch!important;flex-direction:column!important}.lp-settings-account-state button,.lp-settings-account-danger button{width:100%!important}.lp-personal-avatar-row{align-items:flex-start!important}.lp-personal-action-dialog{max-height:calc(100dvh - 32px)!important;overflow-y:auto!important}}

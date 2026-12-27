@@ -3,9 +3,9 @@ import type { FormEvent } from "react";
 import { supabase } from "./supabaseClient";
 import "./SettingsPanel.css";
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Bell, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
+  AlertCircle, ArrowLeft, ArrowRight, Bell, Camera, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
-  Settings, ShieldCheck, Sun, Moon, Trash2, User, UserRound, X
+  Settings, ShieldCheck, Trash2, User, UserRound, X
 } from "lucide-react";
 
 type Preferences = {
@@ -43,12 +43,11 @@ const defaults: Preferences = {
 };
 
 const sections = [
-  { id: "appearance", label: "Appearance", icon: Sun, description: "Choose the look and feel of Lumen Play." },
   { id: "privacy", label: "Privacy & Security", icon: ShieldCheck, description: "Control who can reach you and what others can see." },
   { id: "notifications", label: "Notifications", icon: Bell, description: "Choose which activity deserves an alert." },
   { id: "chat", label: "Chat Preferences", icon: MessageCircle, description: "Adjust how conversations look and behave." },
   { id: "storage", label: "Storage & Data", icon: HardDrive, description: "Review local storage and clear temporary app data." },
-  { id: "account", label: "Account Management", icon: UserRound, description: "Manage your profile, sessions and account access." },
+  { id: "account", label: "Personal Account", icon: UserRound, description: "Create or manage your Lumen Play creator account." },
   { id: "help", label: "Help & Support", icon: CircleHelp, description: "Get help or send a report to the Lumen Play admin." }
 ] as const;
 
@@ -76,7 +75,17 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("privacy");
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "" });
+  const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "", avatar_path: "", is_deactivated: false, is_explore_visible: true });
+  const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
+  const [authUsername, setAuthUsername] = useState("");
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [accountAction, setAccountAction] = useState<"hide" | "deactivate" | "delete" | null>(null);
+  const [accountActionPassword, setAccountActionPassword] = useState("");
+  const [accountActionError, setAccountActionError] = useState("");
+  const [accountActionBusy, setAccountActionBusy] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [postLifetime, setPostLifetime] = useState("");
   const [loading, setLoading] = useState(true);
@@ -110,12 +119,16 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       try {
         const { data: auth, error: authError } = await supabase.auth.getUser();
         if (authError) throw authError;
-        if (!auth.user) throw new Error("Sign in to manage your Lumen Play settings.");
         if (!alive) return;
+        if (!auth.user) {
+          setUser(null);
+          setLoading(false);
+          return;
+        }
         setUser(auth.user);
         const [settingsResult, profileResult] = await Promise.all([
           supabase.from("lumen_play_settings").select("preferences,post_lifetime_hours").eq("user_id", auth.user.id).maybeSingle(),
-          supabase.from("profiles").select("username,display_name,bio,website").eq("id", auth.user.id).maybeSingle()
+          supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", auth.user.id).maybeSingle()
         ]);
         if (settingsResult.error) throw settingsResult.error;
         if (profileResult.error) throw profileResult.error;
@@ -126,7 +139,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           username: profileResult.data?.username || "",
           display_name: profileResult.data?.display_name || "",
           bio: profileResult.data?.bio || "",
-          website: profileResult.data?.website || ""
+          website: profileResult.data?.website || "",
+          avatar_path: profileResult.data?.avatar_path || "",
+          is_deactivated: !!profileResult.data?.is_deactivated,
+          is_explore_visible: profileResult.data?.is_explore_visible !== false
         });
         await loadBlockedUsers(auth.user.id);
         await refreshStorageUsage();
@@ -260,13 +276,159 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         is_profile_private: preferences.privacy.profileVisibility === "private"
       }).eq("id", user.id);
       if (error) throw error;
-      setProfile(current => ({ ...current, username }));
+      setProfile(current => ({ ...current, username, display_name: profile.display_name.trim().slice(0, 60), bio: profile.bio.trim().slice(0, 240), website: profile.website.trim() }));
       setStatus("Profile details saved.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Your profile could not be updated.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function submitPersonalAccount(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setStatus("");
+    setStatusIsError(false);
+    try {
+      if (authMode === "signup") {
+        const cleanUsername = authUsername.trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) throw new Error("Username must be 3–24 characters and use only letters, numbers or underscores.");
+        if (authDisplayName.trim().length < 2) throw new Error("Display name must contain at least 2 characters.");
+        if (authPassword.length < 8) throw new Error("Password must contain at least 8 characters.");
+        const { data: existing, error: lookupError } = await supabase.from("profiles").select("id").eq("username", cleanUsername).maybeSingle();
+        if (lookupError) throw lookupError;
+        if (existing) throw new Error("That username is already taken. Choose another one.");
+        const { data, error } = await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { username: cleanUsername, display_name: authDisplayName.trim() } } });
+        if (error) throw error;
+        if (!data.session || !data.user) {
+          setStatus("Your account request was accepted. Follow the email instructions if confirmation is required. Once signed in, this section will show your Personal Account controls.");
+          return;
+        }
+        setUser(data.user);
+        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
+        if (profileError) throw profileError;
+        setProfile({ username: savedProfile?.username || cleanUsername, display_name: savedProfile?.display_name || authDisplayName.trim(), bio: savedProfile?.bio || "", website: savedProfile?.website || "", avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
+        setAuthPassword("");
+        setStatus("Your Lumen Play account has been created.");
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+        if (error) throw error;
+        if (!data.user) throw new Error("We could not verify this account.");
+        setUser(data.user);
+        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
+        if (profileError) throw profileError;
+        setProfile({ username: savedProfile?.username || "", display_name: savedProfile?.display_name || "", bio: savedProfile?.bio || "", website: savedProfile?.website || "", avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
+        setAuthPassword("");
+        setStatus("You are signed in. Your Personal Account controls are now available.");
+      }
+    } catch (error) {
+      setStatusIsError(true);
+      setStatus(error instanceof Error ? error.message : "Your account request could not be completed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadPersonalAvatar(file?: File) {
+    if (!user?.id || !file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      setStatusIsError(true);
+      setStatus("Choose a JPG, PNG, WebP or GIF image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatusIsError(true);
+      setStatus("Profile photos must be 5 MB or smaller.");
+      return;
+    }
+    setAvatarBusy(true);
+    setStatus("");
+    try {
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = user.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("creator-avatars").upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: updateError } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", user.id);
+      if (updateError) {
+        await supabase.storage.from("creator-avatars").remove([path]);
+        throw updateError;
+      }
+      if (profile.avatar_path) await supabase.storage.from("creator-avatars").remove([profile.avatar_path]);
+      setProfile(current => ({ ...current, avatar_path: path }));
+      setStatus("Your profile picture has been updated.");
+      setStatusIsError(false);
+    } catch (error) {
+      setStatusIsError(true);
+      setStatus(error instanceof Error ? error.message : "Your profile picture could not be uploaded.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function confirmPersonalAccountAction(event: FormEvent) {
+    event.preventDefault();
+    if (!user?.email || !user.id || !accountAction || !accountActionPassword || accountActionBusy) return;
+    setAccountActionBusy(true);
+    setAccountActionError("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: accountActionPassword });
+      if (authError || authData.user?.id !== user.id) throw new Error("Password verification failed. Check your password and try again.");
+      if (accountAction === "delete") {
+        const { error } = await supabase.functions.invoke("delete-account", { body: { password: accountActionPassword } });
+        if (error) throw error;
+        await supabase.auth.signOut({ scope: "local" });
+        setUser(null);
+        setAccountAction(null);
+        setAccountActionPassword("");
+        setStatus("Your Lumen Play account has been permanently deleted.");
+        return;
+      }
+      const changes = accountAction === "hide" ? { is_explore_visible: false } : { is_deactivated: true, is_online: false };
+      const { error } = await supabase.from("profiles").update(changes).eq("id", user.id);
+      if (error) throw error;
+      setProfile(current => ({ ...current, ...(accountAction === "hide" ? { is_explore_visible: false } : { is_deactivated: true }) }));
+      setStatus(accountAction === "hide" ? "Your profile is now hidden from Explore. Your creator profile remains available elsewhere." : "Your account is deactivated. Your profile and content are preserved; sign in again and reactivate when you are ready.");
+      setStatusIsError(false);
+      setAccountAction(null);
+      setAccountActionPassword("");
+    } catch (error) {
+      setAccountActionError(error instanceof Error ? error.message : "This account action could not be completed.");
+    } finally {
+      setAccountActionBusy(false);
+    }
+  }
+
+  async function updatePersonalAccountVisibility(visible: boolean) {
+    if (!user?.id || busy) return;
+    setBusy(true);
+    setStatus("");
+    const { error } = await supabase.from("profiles").update({ is_explore_visible: visible }).eq("id", user.id);
+    if (error) {
+      setStatusIsError(true);
+      setStatus(error.message);
+    } else {
+      setProfile(current => ({ ...current, is_explore_visible: visible }));
+      setStatus(visible ? "Your profile is visible in Explore again." : "Your profile is hidden from Explore.");
+      setStatusIsError(false);
+    }
+    setBusy(false);
+  }
+
+  async function reactivatePersonalAccount() {
+    if (!user?.id || busy) return;
+    setBusy(true);
+    setStatus("");
+    const { error } = await supabase.from("profiles").update({ is_deactivated: false }).eq("id", user.id);
+    if (error) {
+      setStatusIsError(true);
+      setStatus(error.message);
+    } else {
+      setProfile(current => ({ ...current, is_deactivated: false }));
+      setStatus("Your account is active again.");
+      setStatusIsError(false);
+    }
+    setBusy(false);
   }
 
   async function savePostLifetime(event: FormEvent) {
@@ -451,7 +613,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     if (!window.confirm("Sign out of Lumen Play on this device?")) return;
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) setStatus(error.message);
-    else onClose();
+    else {
+      setUser(null);
+      setProfile({ username: "", display_name: "", bio: "", website: "", avatar_path: "", is_deactivated: false, is_explore_visible: true });
+      setSection("account");
+      setStatus("You have signed out. You can sign in or create an account from Personal Account.");
+    }
   }
 
   function toggleFaq(index: number) {
@@ -484,14 +651,6 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <section className={"lp-settings-main " + (mobileSectionOpen ? "mobile-section-open" : "mobile-section-hidden")}>
           <div className="lp-settings-heading"><button type="button" className="lp-settings-mobile-back" onClick={() => { setMobileSectionOpen(false); setStatus(""); }} aria-label="Back to settings categories"><ArrowLeft size={18} /><span>Settings</span></button><div><span className="lumen-settings-kicker">CONTROL CENTRE</span><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div></div>
           {loading ? <div className="lumen-settings-page-card lumen-settings-state-card"><span className="lumen-settings-loader" /><h2>Loading settings</h2><p>Checking your account and preferences…</p></div> : <>
-            {section === "appearance" && <section className="lumen-settings-page-card lp-settings-card lp-appearance-card">
-              <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Sun size={19} /></span><div><b>App appearance</b><p>Choose how Lumen Play looks across your device.</p></div></div>
-              <div className="lp-theme-options" role="group" aria-label="Choose app appearance">
-                <button type="button" className={preferences.appearance.theme === "light" ? "active" : ""} aria-pressed={preferences.appearance.theme === "light"} onClick={() => void updatePreference("appearance", "theme", "light")} disabled={busy}><span className="lp-theme-preview lp-theme-preview-light"><Sun size={21} /></span><span><b>Light mode</b><small>Bright and clear</small></span>{preferences.appearance.theme === "light" && <Check size={17} />}</button>
-                <button type="button" className={preferences.appearance.theme === "dark" ? "active" : ""} aria-pressed={preferences.appearance.theme === "dark"} onClick={() => void updatePreference("appearance", "theme", "dark")} disabled={busy}><span className="lp-theme-preview lp-theme-preview-dark"><Moon size={21} /></span><span><b>Dark mode</b><small>Easy on the eyes</small></span>{preferences.appearance.theme === "dark" && <Check size={17} />}</button>
-              </div>
-              <p className="lumen-settings-note">Your choice is saved to your account and will be restored when you return to Lumen Play.</p>
-            </section>}
             {section === "privacy" && <>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Who can contact you</b><p>Choose who can start a private conversation with you.</p></div></div>
@@ -560,23 +719,52 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               <p className="lumen-settings-note">Downloaded video files are managed by your browser or device. This panel will not delete files outside Lumen Play’s own caches.</p>
             </section>}
             {section === "account" && <>
-              <section className="lumen-settings-page-card lp-settings-card">
-                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><User size={19} /></span><div><b>Profile information</b><p>Update the details shown on your creator profile.</p></div></div>
-                <form className="lumen-settings-form" onSubmit={saveProfile}>
-                  <label>Username<input value={profile.username} onChange={event => setProfile(current => ({ ...current, username: event.target.value }))} placeholder="username" maxLength={24} /></label>
-                  <label>Display name<input value={profile.display_name} onChange={event => setProfile(current => ({ ...current, display_name: event.target.value }))} placeholder="Your display name" maxLength={60} /></label>
-                  <label>Bio<textarea value={profile.bio} onChange={event => setProfile(current => ({ ...current, bio: event.target.value }))} placeholder="A short description" maxLength={240} rows={3} /></label>
-                  <label>Website<input value={profile.website} onChange={event => setProfile(current => ({ ...current, website: event.target.value }))} placeholder="https://example.com" /></label>
-                  <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save profile</button>
+              {!user ? <section className="lumen-settings-page-card lp-settings-card lp-personal-auth-card">
+                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><UserRound size={19} /></span><div><b>{authMode === "signup" ? "Create your Lumen Play account" : "Welcome back"}</b><p>{authMode === "signup" ? "Set up your creator identity and start building your profile." : "Sign in to access your Personal Account settings."}</p></div></div>
+                <div className="lp-personal-auth-switch"><button type="button" className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setStatus(""); }}>Create account</button><button type="button" className={authMode === "signin" ? "active" : ""} onClick={() => { setAuthMode("signin"); setStatus(""); }}>Sign in</button></div>
+                <form className="lumen-settings-form" onSubmit={submitPersonalAccount}>
+                  {authMode === "signup" && <>
+                    <label>Username<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={authUsername} onChange={event => setAuthUsername(event.target.value.toLowerCase())} placeholder="your_username" /></label>
+                    <label>Display name<input required minLength={2} maxLength={60} value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} placeholder="Your name" /></label>
+                  </>}
+                  <label>Email address<input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+                  <label>Password<input required minLength={authMode === "signup" ? 8 : 1} type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder={authMode === "signup" ? "At least 8 characters" : "Enter your password"} /></label>
+                  <button className="lumen-settings-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : authMode === "signup" ? "Create my account" : "Sign in"}</button>
                 </form>
-              </section>
-              <section className="lumen-settings-page-card lp-settings-card">
-                <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Monitor size={19} /></span><div><b>Sessions and account access</b><p>Manage the devices signed in to your account.</p></div></div>
-                <div className="lp-settings-session"><Monitor size={19} /><div><b>This device</b><small>Current signed-in session</small></div><span>Active</span></div>
-                <button className="lumen-settings-switch" onClick={() => void signOutOtherSessions()} disabled={busy}><LogOut size={16} /> Sign out other sessions <ArrowRight size={16} /></button>
-                <button className="lumen-settings-switch" onClick={() => void requestPasswordReset()} disabled={busy}><LockKeyhole size={16} /> Send password recovery email <ArrowRight size={16} /></button>
-                <button className="lp-settings-danger" onClick={() => void signOutCurrentSession()}><LogOut size={15} /> Sign out on this device</button>
-              </section>
+                <p className="lumen-settings-note">You can also create or manage your creator profile from the Creators page. Once you sign in here, these account options replace the sign-in form.</p>
+              </section> : <>
+                <section className="lumen-settings-page-card lp-settings-card lp-personal-profile-card">
+                  <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><User size={19} /></span><div><b>Your creator identity</b><p>Manage the same profile shown on your Creators page.</p></div></div>
+                  <div className="lp-personal-avatar-row">
+                    <div className="lp-personal-avatar">{profile.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(profile.avatar_path).data.publicUrl} alt="Your profile" /> : <span>{(profile.display_name || profile.username || "U").slice(0,1).toUpperCase()}</span>}</div>
+                    <div><b>Profile picture</b><small>JPG, PNG, WebP or GIF · up to 5 MB</small><label className="lp-personal-upload"><Camera size={15} /> {avatarBusy ? "Uploading…" : "Upload picture"}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={avatarBusy} onChange={event => { void uploadPersonalAvatar(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div>
+                  </div>
+                  <form className="lumen-settings-form" onSubmit={saveProfile}>
+                    <label>Username<input value={profile.username} onChange={event => setProfile(current => ({ ...current, username: event.target.value }))} placeholder="username" maxLength={24} required /></label>
+                    <label>Display name<input value={profile.display_name} onChange={event => setProfile(current => ({ ...current, display_name: event.target.value }))} placeholder="Your display name" maxLength={60} required /></label>
+                    <label>Bio<textarea value={profile.bio} onChange={event => setProfile(current => ({ ...current, bio: event.target.value }))} placeholder="A short description" maxLength={240} rows={3} /></label>
+                    <label>Website<input value={profile.website} onChange={event => setProfile(current => ({ ...current, website: event.target.value }))} placeholder="https://example.com" /></label>
+                    <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save profile</button>
+                  </form>
+                </section>
+                <section className="lumen-settings-page-card lp-settings-card">
+                  <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Eye size={19} /></span><div><b>Creator visibility</b><p>Choose whether your creator profile appears in Explore.</p></div></div>
+                  <div className="lp-settings-account-state"><div><b>{profile.is_explore_visible ? "Visible in Explore" : "Hidden from Explore"}</b><small>{profile.is_explore_visible ? "Your profile can appear in the Explore creator list." : "Your profile is excluded from the Explore creator list."}</small></div><button type="button" className="lumen-settings-switch" disabled={busy || profile.is_deactivated} onClick={() => profile.is_explore_visible ? (setAccountAction("hide"), setAccountActionPassword(""), setAccountActionError("")) : void updatePersonalAccountVisibility(true)}>{profile.is_explore_visible ? <><EyeOff size={15} /> Hide from Explore</> : <><Eye size={15} /> Show in Explore</>}</button></div>
+                </section>
+                <section className="lumen-settings-page-card lp-settings-card">
+                  <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><ShieldCheck size={19} /></span><div><b>Account status</b><p>Temporarily deactivate or permanently remove your account.</p></div></div>
+                  <div className="lp-settings-account-state"><div><b>{profile.is_deactivated ? "Account deactivated" : "Account active"}</b><small>{profile.is_deactivated ? "Your creator account is currently inactive." : "Your account is active and available."}</small></div>{profile.is_deactivated && <button type="button" className="lumen-settings-primary" onClick={() => void reactivatePersonalAccount()} disabled={busy}>Reactivate account</button>}</div>
+                  {!profile.is_deactivated && <button type="button" className="lp-settings-danger" onClick={() => { setAccountAction("deactivate"); setAccountActionPassword(""); setAccountActionError(""); }}><ShieldCheck size={15} /> Deactivate account</button>}
+                  <div className="lp-settings-account-danger"><div><b>Delete account permanently</b><small>This cannot be undone. Your creator account and associated cloud content will be removed.</small></div><button type="button" className="lp-settings-danger" onClick={() => { setAccountAction("delete"); setAccountActionPassword(""); setAccountActionError(""); }}><Trash2 size={15} /> Delete account</button></div>
+                </section>
+                <section className="lumen-settings-page-card lp-settings-card">
+                  <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Monitor size={19} /></span><div><b>Sessions and account access</b><p>Manage the devices signed in to your account.</p></div></div>
+                  <div className="lp-settings-session"><Monitor size={19} /><div><b>This device</b><small>{user.email || "Signed-in account"}</small></div><span>Active</span></div>
+                  <button className="lumen-settings-switch" onClick={() => void signOutOtherSessions()} disabled={busy}><LogOut size={16} /> Sign out other sessions <ArrowRight size={16} /></button>
+                  <button className="lumen-settings-switch" onClick={() => void requestPasswordReset()} disabled={busy}><LockKeyhole size={16} /> Send password recovery email <ArrowRight size={16} /></button>
+                  <button className="lp-settings-danger" onClick={() => void signOutCurrentSession()}><LogOut size={15} /> Sign out</button>
+                </section>
+              </>}
             </>}
             {section === "help" && <>
               <section className="lumen-settings-page-card lp-settings-card">
@@ -609,6 +797,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           {status && <div className={"lp-settings-status " + (statusIsError ? "is-error" : "is-success")} role="status"><span>{statusIsError ? <AlertCircle size={15} /> : <Check size={15} />}</span>{status}</div>}
         </section>
       </div>
+      {accountAction && <div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="lp-personal-action-title"><form className="phone-lock-card lp-personal-action-dialog" onSubmit={confirmPersonalAccountAction}><div className="phone-lock-icon">{accountAction === "delete" ? <Trash2 size={24} /> : accountAction === "hide" ? <EyeOff size={24} /> : <ShieldCheck size={24} />}</div><span className="eyebrow">PERSONAL ACCOUNT SECURITY</span><h2 id="lp-personal-action-title">{accountAction === "delete" ? "Delete your account permanently?" : accountAction === "hide" ? "Hide your profile from Explore?" : "Deactivate your account?"}</h2><p>{accountAction === "delete" ? "This permanently removes your Lumen Play account and associated cloud content. This action cannot be undone." : accountAction === "hide" ? "Your profile will stop appearing in Explore. Your account and creator content remain available." : "Your profile and content will be preserved while your account is inactive. You can sign in again and reactivate it later."}</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={accountActionPassword} onChange={event => setAccountActionPassword(event.target.value)} placeholder="Enter your password" required /></label>{accountActionError && <small className="phone-lock-error">{accountActionError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAccountAction(null); setAccountActionPassword(""); setAccountActionError(""); }} disabled={accountActionBusy}>Cancel</button><button type="submit" className={accountAction === "delete" ? "creator-delete-account-confirm" : ""} disabled={accountActionBusy || !accountActionPassword}>{accountActionBusy ? "Verifying…" : accountAction === "delete" ? "Verify and delete permanently" : accountAction === "hide" ? "Verify and hide profile" : "Verify and deactivate"}</button></div></form></div>}
       <footer className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</footer>
     </main>
   );
