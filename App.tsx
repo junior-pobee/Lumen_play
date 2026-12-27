@@ -648,6 +648,16 @@ function App() {
               </span><span>{item.label}</span>
             </button>;
           })}
+          <div className="radial-menu-center" aria-hidden="true">
+            <svg viewBox="160 145 200 190" xmlns="http://www.w3.org/2000/svg">
+              <g fill="none" stroke="#a7a49d" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="174" y="194" width="164" height="124" rx="25" />
+                <path d="M205 194l18-31h66l18 31" />
+                <circle cx="256" cy="256" r="39" />
+                <path d="M350 220h8" />
+              </g>
+            </svg>
+          </div>
         </nav>
         <div className="sidebar-footer">
           <div className="source-status"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "VIDEO SOURCE CONNECTED" : "SOURCE SETUP REQUIRED"}</div>
