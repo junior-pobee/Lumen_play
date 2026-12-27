@@ -123,3 +123,7 @@
 .lp-personal-action-dialog{width:min(100%,480px)!important}
 .lp-personal-action-dialog>p{line-height:1.7!important}
 @media(max-width:560px){.lp-settings-account-state,.lp-settings-account-danger{align-items:stretch!important;flex-direction:column!important}.lp-settings-account-state button,.lp-settings-account-danger button{width:100%!important}.lp-personal-avatar-row{align-items:flex-start!important}.lp-personal-action-dialog{max-height:calc(100dvh - 32px)!important;overflow-y:auto!important}}
+
+.lp-personal-copy-link{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:max-content!important;max-width:100%!important;min-height:42px!important;padding:10px 14px!important;border:1px solid #cdddf0!important;border-radius:11px!important;background:#eef5ff!important;color:#315f9f!important;font-size:11px!important;font-weight:850!important;cursor:pointer!important}
+.lp-personal-copy-link:disabled{opacity:.5!important;cursor:not-allowed!important}
+@media(max-width:560px){.lp-personal-copy-link{width:100%!important}}
