@@ -2937,3 +2937,6 @@ body{font-size:16px}
 
 @media(min-width:761px){.creator-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.creator-tabs button{width:100%;min-width:0;padding:7px 6px;border-radius:7px;font-size:12px;gap:5px}}
 @media(max-width:760px){.creator-tabs button{border-radius:7px}}
+
+.creator-platform .creator-search input:focus,.creator-platform .creator-search input:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
+.creator-platform .creator-search:focus-within{outline:none!important;box-shadow:0 2px 8px rgba(23,32,51,.08)!important;border-color:#d4d1ce!important}
