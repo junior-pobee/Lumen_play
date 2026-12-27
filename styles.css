@@ -2768,6 +2768,13 @@ body{font-size:16px}
     object-fit:contain!important;
     object-position:center bottom!important;
     border-radius:0!important;
-    transform:translateY(-78px) scale(1.12)!important;
+    transform:translate(-24px,-78px) scale(1.12)!important;
+  }
+}
+
+@media(min-width:761px){
+  .sidebar .side-nav .nav-item{
+    width:180px!important;
+    max-width:100%!important;
   }
 }
