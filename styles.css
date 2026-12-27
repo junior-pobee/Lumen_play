@@ -2790,3 +2790,26 @@ body{font-size:16px}
     filter:drop-shadow(0 7px 9px rgba(20,43,75,.28)) drop-shadow(0 0 7px rgba(53,105,184,.14))!important;
   }
 }
+
+@media(max-width:760px){
+  .sidebar .side-nav .radial-menu-center{
+    isolation:isolate!important;
+  }
+  .sidebar .side-nav .radial-menu-center:before{
+    content:""!important;
+    position:absolute!important;
+    z-index:0!important;
+    inset:12px!important;
+    border-radius:50%!important;
+    background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.08) 0%,rgba(53,105,184,.13) 48%,rgba(28,53,88,.2) 72%,transparent 100%)!important;
+    filter:blur(9px)!important;
+    box-shadow:0 9px 22px rgba(28,48,78,.2)!important;
+    pointer-events:none!important;
+  }
+  .sidebar .side-nav .radial-menu-center img{
+    position:relative!important;
+    z-index:1!important;
+    mix-blend-mode:multiply!important;
+    filter:contrast(1.08)!important;
+  }
+}
