@@ -5,7 +5,7 @@ import "./SettingsPanel.css";
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bell, Camera, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
-  Settings, ShieldCheck, Trash2, User, UserRound, X, Instagram, Youtube, Linkedin, Copy
+  Settings, ShieldCheck, Trash2, User, UserRound, X, Instagram, Youtube, Linkedin, Copy, Download
 } from "lucide-react";
 
 type Preferences = {
@@ -71,7 +71,7 @@ function formatBytes(value: number) {
   return (value / Math.pow(1024, index)).toFixed(index ? 1 : 0) + " " + units[index];
 }
 
-export default function SettingsPanel({ onClose }: { onClose: () => void }) {
+export default function SettingsPanel({ onClose, installPrompt, appInstalled, onInstallPromptConsumed }: { onClose: () => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [section, setSection] = useState<SectionId>("privacy");
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -285,6 +285,31 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function installPersonalApp() {
+    if (appInstalled) {
+      setStatus("Lumen Play is already installed on this device.");
+      setStatusIsError(false);
+      return;
+    }
+    const promptEvent = installPrompt;
+    if (promptEvent && typeof promptEvent.prompt === "function") {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      onInstallPromptConsumed?.();
+      setStatus(choice?.outcome === "accepted" ? "Lumen Play installation was accepted. Follow your browser prompt to finish." : "Installation was cancelled. You can install Lumen Play anytime from this button.");
+      setStatusIsError(false);
+      return;
+    }
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isChrome = /chrome|crios/i.test(navigator.userAgent) && !/edg|opr/i.test(navigator.userAgent);
+    setStatus(isIOS
+      ? "To install Lumen Play on iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen."
+      : isChrome
+        ? "To install Lumen Play, open your browser menu and choose Install app or Add to Home screen."
+        : "To install Lumen Play, open this page in Chrome or your browser’s menu and choose Install app or Add to Home screen.");
+    setStatusIsError(false);
   }
 
   async function copyPersonalProfileLink() {
@@ -764,6 +789,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     <label>YouTube<input value={profile.social_links.youtube} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, youtube: event.target.value } }))} placeholder="YouTube channel URL" /></label>
                     <label>LinkedIn<input value={profile.social_links.linkedin} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, linkedin: event.target.value } }))} placeholder="LinkedIn profile URL" /></label>
                     <button type="button" className="lp-personal-copy-link" onClick={() => void copyPersonalProfileLink()} disabled={!profile.username}><Copy size={15} /> Copy public profile link</button>
+                    <button type="button" className="lp-personal-install-button" onClick={() => void installPersonalApp()} disabled={!!appInstalled}><Download size={16} /> {appInstalled ? "App installed" : installPrompt ? "Install Lumen Play" : "Install App"}</button>
                     <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save profile</button>
                   </form>
                 </section>
