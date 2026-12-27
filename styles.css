@@ -2739,8 +2739,33 @@ body{font-size:16px}
 
 
 @media(max-width:760px){
-  .sidebar .side-nav>:not(.nav-item){
+  .sidebar .side-nav>:not(.nav-item):not(.radial-menu-center){
     display:none!important;
+  }
+  .sidebar .side-nav .radial-menu-center{
+    position:absolute!important;
+    top:50%!important;
+    left:50%!important;
+    z-index:0!important;
+    display:grid!important;
+    place-items:center!important;
+    width:86px!important;
+    height:86px!important;
+    margin:0!important;
+    padding:0!important;
+    transform:translate(-50%,-50%)!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    overflow:visible!important;
+    pointer-events:none!important;
+  }
+  .sidebar .side-nav .radial-menu-center svg{
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    overflow:visible!important;
   }
   .sidebar .side-nav:before,
   .sidebar .side-nav:after{
