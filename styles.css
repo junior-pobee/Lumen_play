@@ -2806,3 +2806,22 @@ body{font-size:16px}
 
 .chat-platform:not(.chat-group-platform) .chat-heading-account{align-self:center;flex:0 0 auto;min-width:0;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
 @media(max-width:650px){.chat-platform:not(.chat-group-platform) .chat-heading-account{align-self:flex-start;width:auto;max-width:100%;margin:0!important}}
+
+
+@media(max-width:650px){
+  .chat-platform:not(.chat-group-platform) .chat-heading{
+    margin-bottom:8px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-heading-account{
+    align-self:flex-end!important;
+    margin-left:auto!important;
+    margin-right:0!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-heading-actions{
+    gap:6px!important;
+    margin-top:0!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-search-form{
+    margin-top:5px!important;
+  }
+}
