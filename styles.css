@@ -2765,9 +2765,9 @@ body{font-size:16px}
     height:249px!important;
     max-width:none!important;
     max-height:none!important;
-    object-fit:cover!important;
-    object-position:center center!important;
+    object-fit:contain!important;
+    object-position:center bottom!important;
     border-radius:0!important;
-    transform:scale(1.12)!important;
+    transform:translateY(-78px) scale(1.12)!important;
   }
 }
