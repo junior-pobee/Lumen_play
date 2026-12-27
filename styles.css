@@ -2736,3 +2736,15 @@ body{font-size:16px}
 
 @media(max-width:760px){
 }
+
+
+@media(max-width:760px){
+  .sidebar .side-nav>:not(.nav-item){
+    display:none!important;
+  }
+  .sidebar .side-nav:before,
+  .sidebar .side-nav:after{
+    display:none!important;
+    content:none!important;
+  }
+}
