@@ -2908,3 +2908,15 @@ body{font-size:16px}
 .lp-install-guide-steps p{margin:0;color:#68778c;font-size:12px;line-height:1.5}
 .lp-install-guide-done{width:100%;min-height:46px;margin-top:21px;border:0;border-radius:13px;background:#2867b7;color:#fff;font-size:14px;font-weight:800}
 @media(max-width:480px){.lp-install-guide{padding:23px 19px;border-radius:21px}.lp-install-guide h2{font-size:22px}.lp-install-guide-overlay{padding:12px}}
+
+
+.lp-install-reminder{position:relative;display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:12px 14px;border:1px solid rgba(53,105,184,.2);border-radius:17px;background:linear-gradient(110deg,rgba(238,245,255,.98),rgba(255,255,255,.96));box-shadow:0 8px 24px rgba(35,70,120,.07);color:#18263b}
+.lp-install-reminder-copy{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.lp-install-reminder-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:12px;background:#e1edff;color:#2f68b4}
+.lp-install-reminder-copy strong,.lp-install-reminder-copy small{display:block}
+.lp-install-reminder-copy strong{font-size:13px;font-weight:850;line-height:1.3}
+.lp-install-reminder-copy small{margin-top:2px;color:#64738a;font-size:11px;line-height:1.35}
+.lp-install-reminder-action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:37px;padding:0 14px;border:0;border-radius:999px;background:#3569b8;color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+.lp-install-reminder-close{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:#738198}
+.lp-install-reminder-message{position:absolute;top:100%;left:12px;right:12px;z-index:5;margin:5px 0 0;padding:9px 11px;border:1px solid #dce5f1;border-radius:11px;background:#fff;color:#56667d;box-shadow:0 8px 20px rgba(25,40,65,.1);font-size:11px;line-height:1.45}
+@media(max-width:560px){.lp-install-reminder{gap:7px;margin-bottom:14px;padding:10px 9px;border-radius:14px}.lp-install-reminder-copy{gap:8px}.lp-install-reminder-icon{width:32px;height:32px;flex-basis:32px;border-radius:10px}.lp-install-reminder-copy strong{font-size:12px}.lp-install-reminder-copy small{font-size:10px}.lp-install-reminder-action{min-height:34px;padding:0 10px;font-size:11px}.lp-install-reminder-close{width:25px;height:25px;flex-basis:25px}}
