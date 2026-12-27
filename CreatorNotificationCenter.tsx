@@ -217,7 +217,6 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
         </div>) : <div className="creator-notification-empty">No notifications yet.</div>}
         <button className="creator-notification-clear" onClick={() => void clearNotifications()} disabled={clearing}>{clearing ? "Clearing…" : "Clear notifications"}</button>
         <button className="creator-notification-footer" onClick={() => { setOpen(false); onOpenCreators(); }}>Open creators</button>
-        </>}
       </div>}
     </div>
   );
