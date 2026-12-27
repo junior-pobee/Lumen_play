@@ -2928,3 +2928,9 @@ body{font-size:16px}
 :root[data-theme="dark"] .creator-tabs{background:transparent;border-color:transparent}
 :root[data-theme="dark"] .creator-tabs button{background:#1a2940;border-color:#ffffff20;color:#c8d7eb}
 :root[data-theme="dark"] .creator-tabs button.selected{background:#3569b833;border-color:#6e9bd966;color:#dceaff}
+
+.creator-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.creator-tabs button{width:100%;min-width:0;min-height:36px;padding:7px 5px;gap:5px;font-size:12px;white-space:nowrap}
+.creator-tabs button svg{width:14px;height:14px;flex:0 0 14px}
+@media(max-width:760px){.creator-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.creator-tabs button{min-height:35px;padding:7px 3px;font-size:11.5px;gap:4px}}
+@media(max-width:360px){.creator-tabs{gap:5px}.creator-tabs button{font-size:10.5px;gap:3px;padding:6px 2px}.creator-tabs button svg{width:13px;height:13px;flex-basis:13px}}
