@@ -2547,3 +2547,19 @@ body{font-size:16px}
     opacity:0!important;
   }
 }
+
+
+@media(max-width:760px){
+  .sidebar .side-nav .nav-item{
+    background:#e1e5eb!important;
+    color:#263b56!important;
+  }
+  .sidebar .side-nav .nav-item:hover,
+  .sidebar .side-nav .nav-item.active{
+    background:#cfd9e6!important;
+    color:#1f4f87!important;
+  }
+  .sidebar .side-nav .nav-item .nav-icon-wrap{
+    color:#3569b8!important;
+  }
+}
