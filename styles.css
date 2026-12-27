@@ -2803,3 +2803,6 @@ body{font-size:16px}
 @media(max-width:650px){.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{border-radius:999px!important;background:#e8e6e4!important;border-color:#d4d1ce!important}}
 
 .chat-platform:not(.chat-group-platform) .chat-heading-actions>.chat-account{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+
+.chat-platform:not(.chat-group-platform) .chat-heading-account{align-self:center;flex:0 0 auto;min-width:0;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+@media(max-width:650px){.chat-platform:not(.chat-group-platform) .chat-heading-account{align-self:flex-start;width:auto;max-width:100%;margin:0!important}}
