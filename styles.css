@@ -2825,3 +2825,66 @@ body{font-size:16px}
     margin-top:5px!important;
   }
 }
+
+
+.hero-search,.search-panel{
+  min-height:54px;
+  padding:6px 8px 6px 17px;
+  gap:11px;
+  border:1px solid #d4d1ce;
+  border-radius:999px;
+  background:#e8e6e4;
+  box-shadow:0 2px 8px rgba(23,32,51,.08);
+  overflow:hidden;
+}
+.hero-search input,.search-panel input{
+  min-width:0;
+  height:42px;
+  padding:0;
+  border:0;
+  border-radius:999px;
+  outline:0;
+  background:transparent;
+  color:#172033;
+  font-size:15px;
+}
+.hero-search input::placeholder,.search-panel input::placeholder{
+  color:#73777b;
+  opacity:1;
+}
+.hero-search button,.search-panel button{
+  flex:0 0 auto;
+  border-radius:999px;
+}
+.creator-results{
+  display:grid;
+  gap:0;
+}
+.creator-result{
+  padding:14px 5px;
+  border:0;
+  border-bottom:1px solid #d9dfe7;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.creator-result:last-child{
+  border-bottom:0;
+}
+.creator-result:hover{
+  background:rgba(53,105,184,.045);
+}
+@media(max-width:430px){
+  .hero-search,.search-panel{
+    min-height:52px;
+    padding:5px 6px 5px 14px;
+    gap:8px;
+  }
+  .hero-search input,.search-panel input{
+    height:40px;
+    font-size:14px;
+  }
+  .hero-search button,.search-panel button{
+    border-radius:999px;
+  }
+}
