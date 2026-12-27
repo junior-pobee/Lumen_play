@@ -2787,3 +2787,12 @@ body{font-size:16px}
   .topbar-actions .profile-button span{width:30px!important;height:30px!important}
 }
 
+
+
+.chat-platform:not(.chat-platform-fullscreen) .chat-layout{border:0;border-radius:0;overflow:visible;background:transparent;box-shadow:none;gap:22px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-sidebar{border:0;background:transparent}
+.chat-platform:not(.chat-platform-fullscreen) .chat-panel{background:transparent}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{margin:12px 0 16px;border-radius:8px}
+.chat-platform:not(.chat-platform-fullscreen) .chat-search-results{padding-left:0;padding-right:0}
+.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-list{padding-left:0;padding-right:0}
+@media(max-width:650px){.chat-platform:not(.chat-platform-fullscreen) .chat-layout{gap:0}.chat-platform:not(.chat-platform-fullscreen) .chat-sidebar{border:0}.chat-platform:not(.chat-platform-fullscreen) .chat-search-form{margin:12px 0 15px;border-radius:8px}.chat-platform:not(.chat-platform-fullscreen) .chat-search-results{padding-left:0;padding-right:0}.chat-platform:not(.chat-platform-fullscreen) .chat-conversation-list{padding-left:0;padding-right:0}}
