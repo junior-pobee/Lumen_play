@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import CreatorPlatform from "./CreatorPlatform";
 import ChatPlatform from "./ChatPlatform";
 import SettingsPanel from "./SettingsPanel";
+import InstallGuide from "./InstallGuide";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import NewsPanel from "./NewsPanel";
 import RadioPanel from "./RadioPanel";
@@ -147,7 +148,10 @@ function App() {
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
-  const [appInstalled, setAppInstalled] = useState(false);
+  const [appInstalled, setAppInstalled] = useState(() => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [installBannerMessage, setInstallBannerMessage] = useState("");
   const [officialAnnouncement, setOfficialAnnouncement] = useState<{ id: string; title: string; body: string; image_path: string | null; created_at: string } | null>(null);
   const [officialAnnouncementImageOpen, setOfficialAnnouncementImageOpen] = useState(false);
 
@@ -155,8 +159,9 @@ function App() {
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    setAppInstalled(standalone);
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    const updateInstalledState = () => setAppInstalled(displayMode.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+    updateInstalledState();
     const handleInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event);
@@ -167,11 +172,31 @@ function App() {
     };
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
     window.addEventListener("appinstalled", handleInstalled);
+    displayMode.addEventListener("change", updateInstalledState);
     return () => {
       window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
       window.removeEventListener("appinstalled", handleInstalled);
+      displayMode.removeEventListener("change", updateInstalledState);
     };
   }, []);
+
+  async function handleInstallBannerClick() {
+    if (appInstalled) return;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIOS) {
+      setInstallGuideOpen(true);
+      return;
+    }
+    if (installPrompt && typeof installPrompt.prompt === "function") {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallPrompt(null);
+      if (choice?.outcome === "accepted") setInstallBannerMessage("Installation started. Follow your browser prompt to finish adding Lumen Play.");
+      else setInstallBannerMessage("You can try installing Lumen Play again from this banner.");
+      return;
+    }
+    setInstallBannerMessage("Open your browser menu and choose Install app or Add to Home Screen. If the option is not available yet, try again after browsing this page.");
+  }
 
   useEffect(() => {
     let active = true;
@@ -680,6 +705,12 @@ function App() {
           </div>
         </header>
 
+        {!appInstalled && !installBannerDismissed && <div className="lp-install-reminder" role="region" aria-label="Install Lumen Play">
+          <div className="lp-install-reminder-copy"><span className="lp-install-reminder-icon"><ArrowDownToLine size={17} /></span><span><strong>Get the Lumen Play app</strong><small>Install for a faster, app-like experience.</small></span></div>
+          <button type="button" className="lp-install-reminder-action" onClick={() => void handleInstallBannerClick()}>Install <ArrowRight size={15} /></button>
+          <button type="button" className="lp-install-reminder-close" onClick={() => setInstallBannerDismissed(true)} aria-label="Dismiss installation reminder"><X size={17} /></button>
+          {installBannerMessage && <p className="lp-install-reminder-message">{installBannerMessage}</p>}
+        </div>}
         <div className={"content-wrap " + (section === "Home" && !selected ? "home-content-wrap" : "")}>
           {section === "Home" && !selected && <div className="home-media-tabs"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>}
           {selected ? (
@@ -779,6 +810,7 @@ function App() {
       {officialAnnouncement && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-announcement-title"><div className="creator-announcement-card"><button type="button" className="creator-announcement-close" aria-label="Close announcement" onClick={async () => { if (presenceUserId && officialAnnouncement) await supabase.from("official_announcement_reads").upsert({ user_id: presenceUserId, announcement_id: officialAnnouncement.id }, { onConflict: "user_id,announcement_id", ignoreDuplicates: true }); setOfficialAnnouncement(null); }}>×</button><div className="lumen-announcement-brand"><span className="lumen-verified-mark">LP</span><span><b>LUMEN PLAY</b><small><span>✓</span> VERIFIED OFFICIAL ANNOUNCEMENT</small></span></div><h2 id="creator-announcement-title">{officialAnnouncement.title}</h2>{officialAnnouncement.body && <p>{officialAnnouncement.body}</p>}{officialAnnouncement.image_path && <button type="button" className="creator-announcement-image-button" onClick={() => setOfficialAnnouncementImageOpen(true)} aria-label="View announcement image full screen"><img className="creator-announcement-image" src={supabase.storage.from("official-announcements").getPublicUrl(officialAnnouncement.image_path).data.publicUrl} alt="Official announcement" /></button>}<small>{new Date(officialAnnouncement.created_at).toLocaleString()}</small><button onClick={async () => { if (presenceUserId && officialAnnouncement) await supabase.from("official_announcement_reads").upsert({ user_id: presenceUserId, announcement_id: officialAnnouncement.id }, { onConflict: "user_id,announcement_id", ignoreDuplicates: true }); setOfficialAnnouncement(null); }}>Got it</button></div></div>, document.body)}
       {officialAnnouncementImageOpen && officialAnnouncement?.image_path && createPortal(<div className="creator-announcement-image-viewer" role="dialog" aria-modal="true" aria-label="Full announcement image" onClick={() => setOfficialAnnouncementImageOpen(false)}><button type="button" onClick={() => setOfficialAnnouncementImageOpen(false)} aria-label="Close image">×</button><img src={supabase.storage.from("official-announcements").getPublicUrl(officialAnnouncement.image_path).data.publicUrl} alt="Official announcement" onClick={event => event.stopPropagation()} /></div>, document.body)}
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />, document.body)}
+      {installGuideOpen && <InstallGuide onClose={() => setInstallGuideOpen(false)} />}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
       {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/lumen-play.jpg" alt="Lumen Play" /></div>}
     </div>
