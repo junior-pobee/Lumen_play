@@ -1,3 +1,4 @@
+.radial-menu-center{display:none!important;}
 :root{font-family:Manrope,Arial,sans-serif;color:#f4f6ff;background:#06070d;font-synthesis:none;text-rendering:optimizeLegibility;--bg:#06070d;--surface:#0c1120;--surface-2:#11182a;--line:#ffffff16;--muted:#8994ad;--text:#f4f6ff;--accent:#9acbff;--accent-2:#8a7cff;--green:#63d6a1}
 :root[data-theme="light"]{color:#172033;background:#f5f7fb;--bg:#f5f7fb;--surface:#ffffff;--surface-2:#edf1f8;--line:#15294a18;--muted:#68758d;--text:#172033;--accent:#3569b8;--accent-2:#7964ce;--green:#16895b}
 *{box-sizing:border-box}
