@@ -1675,9 +1675,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     channel.on("broadcast", { event: "call-signal" }, ({ payload }) => {
       void handleCallSignal(payload as CallSignal).catch(error => setCallMessage(error instanceof Error ? error.message : "Call signalling error."));
     });
-    channel.subscribe((status: string) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setCallMessage("Incoming call connection is unavailable.");
-    });
+    channel.subscribe();
     userChannelRef.current = channel;
     return () => {
       void supabase.removeChannel(channel);
