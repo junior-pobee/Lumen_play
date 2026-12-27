@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import InstallGuide from "./InstallGuide";
 import { supabase } from "./supabaseClient";
 import "./SettingsPanel.css";
 import {
@@ -73,6 +74,7 @@ function formatBytes(value: number) {
 
 export default function SettingsPanel({ onClose, installPrompt, appInstalled, onInstallPromptConsumed }: { onClose: () => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [section, setSection] = useState<SectionId>("privacy");
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "", social_links: { instagram: "", tiktok: "", youtube: "", linkedin: "" }, avatar_path: "", is_deactivated: false, is_explore_visible: true });
@@ -302,11 +304,13 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
       setStatusIsError(false);
       return;
     }
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIOS) {
+      setInstallGuideOpen(true);
+      return;
+    }
     const isChrome = /chrome|crios/i.test(navigator.userAgent) && !/edg|opr/i.test(navigator.userAgent);
-    setStatus(isIOS
-      ? "To install Lumen Play on iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen."
-      : isChrome
+    setStatus(isChrome
         ? "To install Lumen Play, open your browser menu and choose Install app or Add to Home screen."
         : "To install Lumen Play, open this page in Chrome or your browser’s menu and choose Install app or Add to Home screen.");
     setStatusIsError(false);
@@ -844,6 +848,7 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
         </section>
       </div>
       {accountAction && <div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="lp-personal-action-title"><form className="phone-lock-card lp-personal-action-dialog" onSubmit={confirmPersonalAccountAction}><div className="phone-lock-icon">{accountAction === "delete" ? <Trash2 size={24} /> : accountAction === "hide" ? <EyeOff size={24} /> : <ShieldCheck size={24} />}</div><span className="eyebrow">PERSONAL ACCOUNT SECURITY</span><h2 id="lp-personal-action-title">{accountAction === "delete" ? "Delete your account permanently?" : accountAction === "hide" ? "Hide your profile from Explore?" : "Deactivate your account?"}</h2><p>{accountAction === "delete" ? "This permanently removes your Lumen Play account and associated cloud content. This action cannot be undone." : accountAction === "hide" ? "Your profile will stop appearing in Explore. Your account and creator content remain available." : "Your profile and content will be preserved while your account is inactive. You can sign in again and reactivate it later."}</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={accountActionPassword} onChange={event => setAccountActionPassword(event.target.value)} placeholder="Enter your password" required /></label>{accountActionError && <small className="phone-lock-error">{accountActionError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAccountAction(null); setAccountActionPassword(""); setAccountActionError(""); }} disabled={accountActionBusy}>Cancel</button><button type="submit" className={accountAction === "delete" ? "creator-delete-account-confirm" : ""} disabled={accountActionBusy || !accountActionPassword}>{accountActionBusy ? "Verifying…" : accountAction === "delete" ? "Verify and delete permanently" : accountAction === "hide" ? "Verify and hide profile" : "Verify and deactivate"}</button></div></form></div>}
+      {installGuideOpen && <InstallGuide onClose={() => setInstallGuideOpen(false)} />}
       <footer className="lumen-settings-page-footer">LUMEN PLAY <span>·</span> WATCH BEYOND</footer>
     </main>
   );
