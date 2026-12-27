@@ -2778,3 +2778,15 @@ body{font-size:16px}
     max-width:100%!important;
   }
 }
+
+
+@media(max-width:760px){
+  .sidebar .side-nav:before{
+    display:none!important;
+    content:none!important;
+  }
+  .sidebar .side-nav .radial-menu-center img{
+    mix-blend-mode:multiply!important;
+    filter:drop-shadow(0 7px 9px rgba(20,43,75,.28)) drop-shadow(0 0 7px rgba(53,105,184,.14))!important;
+  }
+}
