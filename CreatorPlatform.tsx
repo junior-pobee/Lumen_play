@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import InstallGuide from "./InstallGuide";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
@@ -200,6 +201,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
 
 export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onlineUserIds = [], onDownloadsCountChange, installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onlineUserIds?: string[]; onDownloadsCountChange?: (count: number) => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [user, setUser] = useState<User | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Creator | null>(null);
   const [editUsername, setEditUsername] = useState("");
@@ -1177,11 +1179,13 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       else setMessage("Installation was cancelled. You can install Lumen Play anytime from this button.");
       return;
     }
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIOS) {
+      setInstallGuideOpen(true);
+      return;
+    }
     const isChrome = /chrome|crios/i.test(navigator.userAgent) && !/edg|opr/i.test(navigator.userAgent);
-    setMessage(isIOS
-      ? "To install Lumen Play on iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen."
-      : isChrome
+    setMessage(isChrome
         ? "To install Lumen Play, open your browser menu and choose Install app or Add to Home screen."
         : "To install Lumen Play, open this page in Chrome or your browser’s menu and choose Install app or Add to Home screen.");
   }
@@ -1846,6 +1850,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           </article>)}</div>}
         </>
       )}
+      {installGuideOpen && <InstallGuide onClose={() => setInstallGuideOpen(false)} />}
     </section>
   );
 }
