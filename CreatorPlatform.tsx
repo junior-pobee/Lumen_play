@@ -733,7 +733,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setVideos(rows);
     if (user && videoRows.length) {
       const { data: viewedRows, error: viewedError } = await supabase.from("video_views").select("video_id").eq("viewer_id", user.id).in("video_id", videoRows.map((video: any) => video.id));
-      setStatusViewedIds(viewedError ? [] : (viewedRows || []).map((row: any) => row.video_id));
+      if (viewedError) setMessage(viewedError.message);
+      else setStatusViewedIds((viewedRows || []).map((row: any) => row.video_id));
     } else {
       setStatusViewedIds([]);
     }
@@ -1615,21 +1616,27 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setShowAllVideos(true);
   }
 
+  async function markCreatorStatusesSeen(creatorId: string, videoIds: string[], viewerId = user?.id) {
+    if (!viewerId || viewerId === creatorId || !videoIds.length) return;
+    const uniqueIds = Array.from(new Set(videoIds));
+    setStatusViewedIds(current => Array.from(new Set([...current, ...uniqueIds])));
+    const { error } = await supabase.from("video_views").upsert(
+      uniqueIds.map(videoId => ({ video_id: videoId, viewer_id: viewerId })),
+      { onConflict: "video_id,viewer_id", ignoreDuplicates: true }
+    );
+    if (error) setMessage(error.message);
+  }
+
   async function recordStatusView(video: CreatorVideo) {
     const { data: authResult, error: authError } = await supabase.auth.getUser();
     const viewerId = authResult.user?.id;
     if (authError || !viewerId || viewerId === video.user_id) return;
-    const { error } = await supabase.from("video_views").insert(
-      { video_id: video.id, viewer_id: viewerId }
-    );
-    if (!error || error.code === "23505") {
-      setStatusViewedIds(current => current.includes(video.id) ? current : [...current, video.id]);
-    } else {
-      setMessage(error.message);
-    }
+    await markCreatorStatusesSeen(video.user_id, [video.id], viewerId);
   }
 
   async function openStatus(creatorId: string) {
+    const knownVideoIds = videos.filter(video => video.user_id === creatorId).map(video => video.id);
+    void markCreatorStatusesSeen(creatorId, knownVideoIds);
     const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creatorId).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
     if (error) {
       setMessage(error.message);
@@ -1637,6 +1644,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     }
     const rows = data || [];
     if (!rows.length) return;
+    void markCreatorStatusesSeen(creatorId, rows.map((video: any) => video.id));
     const statsResult = await supabase.rpc("get_video_feed_stats", { p_video_ids: rows.map((video: any) => video.id) });
     if (statsResult.error) {
       setMessage(statsResult.error.message);
