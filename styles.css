@@ -2920,3 +2920,11 @@ body{font-size:16px}
 .lp-install-reminder-close{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:#738198}
 .lp-install-reminder-message{position:absolute;top:100%;left:12px;right:12px;z-index:5;margin:5px 0 0;padding:9px 11px;border:1px solid #dce5f1;border-radius:11px;background:#fff;color:#56667d;box-shadow:0 8px 20px rgba(25,40,65,.1);font-size:11px;line-height:1.45}
 @media(max-width:560px){.lp-install-reminder{gap:7px;margin-bottom:14px;padding:10px 9px;border-radius:14px}.lp-install-reminder-copy{gap:8px}.lp-install-reminder-icon{width:32px;height:32px;flex-basis:32px;border-radius:10px}.lp-install-reminder-copy strong{font-size:12px}.lp-install-reminder-copy small{font-size:10px}.lp-install-reminder-action{min-height:34px;padding:0 10px;font-size:11px}.lp-install-reminder-close{width:25px;height:25px;flex-basis:25px}}
+
+.creator-tabs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:9px;padding:0;border:0;border-radius:0;background:transparent;margin:0 0 20px}
+.creator-tabs button{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap}
+.creator-tabs button.selected{border-color:#3569b855;background:#3569b815;color:#234d87}
+@media(max-width:760px){.creator-tabs{display:flex;flex-wrap:wrap;gap:8px}.creator-tabs button{min-height:37px;padding:8px 11px;font-size:13px}}
+:root[data-theme="dark"] .creator-tabs{background:transparent;border-color:transparent}
+:root[data-theme="dark"] .creator-tabs button{background:#1a2940;border-color:#ffffff20;color:#c8d7eb}
+:root[data-theme="dark"] .creator-tabs button.selected{background:#3569b833;border-color:#6e9bd966;color:#dceaff}
