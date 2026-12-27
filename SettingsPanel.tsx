@@ -5,7 +5,7 @@ import "./SettingsPanel.css";
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bell, Camera, Check, ChevronDown, CircleHelp, Database, Eye, EyeOff, Film,
   FileText, Globe, HardDrive, LockKeyhole, LogOut, MessageCircle, Monitor, Save, Search,
-  Settings, ShieldCheck, Trash2, User, UserRound, X
+  Settings, ShieldCheck, Trash2, User, UserRound, X, Instagram, Youtube, Linkedin, Copy
 } from "lucide-react";
 
 type Preferences = {
@@ -75,7 +75,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("privacy");
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "", avatar_path: "", is_deactivated: false, is_explore_visible: true });
+  const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "", social_links: { instagram: "", tiktok: "", youtube: "", linkedin: "" }, avatar_path: "", is_deactivated: false, is_explore_visible: true });
   const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
   const [authUsername, setAuthUsername] = useState("");
   const [authDisplayName, setAuthDisplayName] = useState("");
@@ -128,7 +128,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         setUser(auth.user);
         const [settingsResult, profileResult] = await Promise.all([
           supabase.from("lumen_play_settings").select("preferences,post_lifetime_hours").eq("user_id", auth.user.id).maybeSingle(),
-          supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", auth.user.id).maybeSingle()
+          supabase.from("profiles").select("username,display_name,bio,website,social_links,avatar_path,is_deactivated,is_explore_visible").eq("id", auth.user.id).maybeSingle()
         ]);
         if (settingsResult.error) throw settingsResult.error;
         if (profileResult.error) throw profileResult.error;
@@ -276,12 +276,25 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         is_profile_private: preferences.privacy.profileVisibility === "private"
       }).eq("id", user.id);
       if (error) throw error;
-      setProfile(current => ({ ...current, username, display_name: profile.display_name.trim().slice(0, 60), bio: profile.bio.trim().slice(0, 240), website: profile.website.trim() }));
+      setProfile(current => ({ ...current, username, display_name: profile.display_name.trim().slice(0, 60), bio: profile.bio.trim().slice(0, 240), website: profile.website.trim(), social_links: { instagram: profile.social_links.instagram.trim(), tiktok: profile.social_links.tiktok.trim(), youtube: profile.social_links.youtube.trim(), linkedin: profile.social_links.linkedin.trim() } }));
       setStatus("Profile details saved.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Your profile could not be updated.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyPersonalProfileLink() {
+    if (!profile.username) return;
+    const url = window.location.origin + window.location.pathname + "?creator=" + encodeURIComponent(profile.username);
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Your public profile link has been copied.");
+      setStatusIsError(false);
+    } catch {
+      setStatus(url);
+      setStatusIsError(false);
     }
   }
 
@@ -306,9 +319,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           return;
         }
         setUser(data.user);
-        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
+        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,social_links,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
         if (profileError) throw profileError;
-        setProfile({ username: savedProfile?.username || cleanUsername, display_name: savedProfile?.display_name || authDisplayName.trim(), bio: savedProfile?.bio || "", website: savedProfile?.website || "", avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
+        setProfile({ username: savedProfile?.username || cleanUsername, display_name: savedProfile?.display_name || authDisplayName.trim(), bio: savedProfile?.bio || "", website: savedProfile?.website || "", social_links: { instagram: savedProfile?.social_links?.instagram || "", tiktok: savedProfile?.social_links?.tiktok || "", youtube: savedProfile?.social_links?.youtube || "", linkedin: savedProfile?.social_links?.linkedin || "" }, avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
         setAuthPassword("");
         setStatus("Your Lumen Play account has been created.");
       } else {
@@ -744,6 +757,11 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     <label>Display name<input value={profile.display_name} onChange={event => setProfile(current => ({ ...current, display_name: event.target.value }))} placeholder="Your display name" maxLength={60} required /></label>
                     <label>Bio<textarea value={profile.bio} onChange={event => setProfile(current => ({ ...current, bio: event.target.value }))} placeholder="A short description" maxLength={240} rows={3} /></label>
                     <label>Website<input value={profile.website} onChange={event => setProfile(current => ({ ...current, website: event.target.value }))} placeholder="https://example.com" /></label>
+                    <label>Instagram<input value={profile.social_links.instagram} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, instagram: event.target.value } }))} placeholder="Instagram profile URL or username" /></label>
+                    <label>TikTok<input value={profile.social_links.tiktok} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, tiktok: event.target.value } }))} placeholder="TikTok profile URL or username" /></label>
+                    <label>YouTube<input value={profile.social_links.youtube} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, youtube: event.target.value } }))} placeholder="YouTube channel URL" /></label>
+                    <label>LinkedIn<input value={profile.social_links.linkedin} onChange={event => setProfile(current => ({ ...current, social_links: { ...current.social_links, linkedin: event.target.value } }))} placeholder="LinkedIn profile URL" /></label>
+                    <button type="button" className="lp-personal-copy-link" onClick={() => void copyPersonalProfileLink()} disabled={!profile.username}><Copy size={15} /> Copy public profile link</button>
                     <button className="lumen-settings-primary" type="submit" disabled={busy}><Save size={15} /> Save profile</button>
                   </form>
                 </section>
