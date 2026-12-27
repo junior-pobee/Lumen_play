@@ -2941,3 +2941,4 @@ body{font-size:16px}
 
 .creator-platform .creator-search input:focus,.creator-platform .creator-search input:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
 .creator-platform .creator-search:focus-within{outline:none!important;box-shadow:0 2px 8px rgba(23,32,51,.08)!important;border-color:#d4d1ce!important}
+.creator-tabs button,.creator-tabs button.selected{background:#e8e6e4!important}
