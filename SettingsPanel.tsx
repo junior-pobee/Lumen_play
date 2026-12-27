@@ -140,6 +140,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           display_name: profileResult.data?.display_name || "",
           bio: profileResult.data?.bio || "",
           website: profileResult.data?.website || "",
+          social_links: { instagram: profileResult.data?.social_links?.instagram || "", tiktok: profileResult.data?.social_links?.tiktok || "", youtube: profileResult.data?.social_links?.youtube || "", linkedin: profileResult.data?.social_links?.linkedin || "" },
           avatar_path: profileResult.data?.avatar_path || "",
           is_deactivated: !!profileResult.data?.is_deactivated,
           is_explore_visible: profileResult.data?.is_explore_visible !== false
@@ -273,6 +274,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         display_name: profile.display_name.trim().slice(0, 60),
         bio: profile.bio.trim().slice(0, 240),
         website: profile.website.trim() || null,
+        social_links: { instagram: profile.social_links.instagram.trim(), tiktok: profile.social_links.tiktok.trim(), youtube: profile.social_links.youtube.trim(), linkedin: profile.social_links.linkedin.trim() },
         is_profile_private: preferences.privacy.profileVisibility === "private"
       }).eq("id", user.id);
       if (error) throw error;
@@ -329,9 +331,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         if (error) throw error;
         if (!data.user) throw new Error("We could not verify this account.");
         setUser(data.user);
-        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
+        const { data: savedProfile, error: profileError } = await supabase.from("profiles").select("username,display_name,bio,website,social_links,avatar_path,is_deactivated,is_explore_visible").eq("id", data.user.id).maybeSingle();
         if (profileError) throw profileError;
-        setProfile({ username: savedProfile?.username || "", display_name: savedProfile?.display_name || "", bio: savedProfile?.bio || "", website: savedProfile?.website || "", avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
+        setProfile({ username: savedProfile?.username || "", display_name: savedProfile?.display_name || "", bio: savedProfile?.bio || "", website: savedProfile?.website || "", social_links: { instagram: savedProfile?.social_links?.instagram || "", tiktok: savedProfile?.social_links?.tiktok || "", youtube: savedProfile?.social_links?.youtube || "", linkedin: savedProfile?.social_links?.linkedin || "" }, avatar_path: savedProfile?.avatar_path || "", is_deactivated: !!savedProfile?.is_deactivated, is_explore_visible: savedProfile?.is_explore_visible !== false });
         setAuthPassword("");
         setStatus("You are signed in. Your Personal Account controls are now available.");
       }
