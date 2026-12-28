@@ -34,6 +34,8 @@ const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
 const STORAGE_KEYS = {
   saved: "lumen-play-saved-v1",
   history: "lumen-play-history-v1",
+  videos: "lumen-play-youtube-videos-v1",
+  trending: "lumen-play-youtube-trending-v1",
 };
 
 const categories = ["All", "Technology", "Education", "Music", "Gaming", "Science", "Travel", "Documentary"];
@@ -117,8 +119,8 @@ function App() {
   const [section, setSection] = useState<Section>(() => new URLSearchParams(window.location.search).has("post") || new URLSearchParams(window.location.search).has("creator") ? "Creators" : "Home");
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-  const [videos, setVideos] = useState<Video[]>([]);
-  const [trending, setTrending] = useState<Video[]>([]);
+  const [videos, setVideos] = useState<Video[]>(() => readStored(STORAGE_KEYS.videos, []));
+  const [trending, setTrending] = useState<Video[]>(() => readStored(STORAGE_KEYS.trending, []));
   const [saved, setSaved] = useState<Video[]>(() => readStored(STORAGE_KEYS.saved, []));
   const [history, setHistory] = useState<Video[]>(() => readStored(STORAGE_KEYS.history, []));
   const [selected, setSelected] = useState<Video | null>(null);
@@ -278,6 +280,14 @@ function App() {
   }, [saved]);
 
   useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.videos, JSON.stringify(videos.slice(0, 60)));
+  }, [videos]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.trending, JSON.stringify(trending.slice(0, 30)));
+  }, [trending]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(0, 60)));
   }, [history]);
 
@@ -433,6 +443,13 @@ function App() {
 
   const isSaved = (video: Video) => saved.some(item => item.id === video.id);
 
+  function youtubeConnectionMessage(error: unknown, fallback: string) {
+    const message = error instanceof Error ? error.message : fallback;
+    return !navigator.onLine || /failed to fetch|fetch failed|networkerror|network request failed|load failed/i.test(message)
+      ? "Connect to the internet to load videos."
+      : message;
+  }
+
   async function requestYouTube(url: string) {
     const response = await fetch(url);
     const data = await response.json();
@@ -459,7 +476,7 @@ function App() {
         duration: item.contentDetails?.duration
       })));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load trending videos.");
+      setError(youtubeConnectionMessage(e, "Unable to load trending videos."));
     } finally {
       setLoading(false);
     }
@@ -490,7 +507,7 @@ function App() {
         description: item.snippet.description
       })));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Search could not be completed.");
+      setError(youtubeConnectionMessage(e, "Search could not be completed."));
     } finally {
       setLoading(false);
     }
@@ -812,7 +829,7 @@ function App() {
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />, document.body)}
       {installGuideOpen && <InstallGuide onClose={() => setInstallGuideOpen(false)} />}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
-      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/lumen-play.jpg" alt="Lumen Play" /></div>}
+      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="/Lumen_play/lumen-play.jpg" alt="Lumen Play" /></div>}
     </div>
   );
 }

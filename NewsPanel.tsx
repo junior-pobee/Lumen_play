@@ -45,6 +45,19 @@ function formatPublished(value: string) {
   return date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 }
 
+function readNewsCache<T>(key: string): T | null {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) as T : null;
+  } catch {
+    return null;
+  }
+}
+
+function newsCacheKey(category: NewsCategory, days: 7 | 30, search: string) {
+  return "lumen-play-news-v1:" + category + ":" + days + ":" + encodeURIComponent(search);
+}
+
 function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
   const [category, setCategory] = useState<NewsCategory>("latest");
   const [days, setDays] = useState<7 | 30>(30);
@@ -73,11 +86,20 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
       if (functionError) throw functionError;
       if (!data || !Array.isArray(data.news)) throw new Error(data?.error || "The news service returned an unexpected response.");
       setArticles(data.news);
+      localStorage.setItem(newsCacheKey(category, days, submittedSearch), JSON.stringify(data.news));
       setLastUpdated(new Date());
     } catch (err) {
       const message = err instanceof Error ? err.message : "News could not be loaded.";
-      setError(message.toLowerCase().includes("jwt") || message.includes("401") ? "Sign in to your Lumen Play account to access Lumen News." : message);
-      setArticles([]);
+      const cached = readNewsCache<NewsArticle[]>(newsCacheKey(category, days, submittedSearch));
+      if (message.toLowerCase().includes("jwt") || message.includes("401")) {
+        setError("Sign in to your Lumen Play account to access Lumen News.");
+      } else if (cached?.length) {
+        setArticles(cached);
+        setError("Connect to the internet to refresh Lumen News. Showing articles saved on this device.");
+      } else {
+        setArticles([]);
+        setError("Connect to the internet to load Lumen News.");
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -114,17 +136,27 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
       })
       .then(data => {
         if (!active) return;
-        setVideos((data.items || []).filter((item: any) => item.id?.videoId).map((item: any) => ({
+        const nextVideos = (data.items || []).filter((item: any) => item.id?.videoId).map((item: any) => ({
           id: item.id.videoId,
           title: item.snippet.title,
           channel: item.snippet.channelTitle,
           thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || "",
           published: item.snippet.publishedAt,
           description: item.snippet.description || ""
-        })));
+        }));
+        setVideos(nextVideos);
+        localStorage.setItem("lumen-play-news-videos-v1", JSON.stringify(nextVideos));
       })
-      .catch(err => {
-        if (active) setVideoError(err instanceof Error ? err.message : "Video News could not be loaded.");
+      .catch(() => {
+        if (active) {
+          const cached = readNewsCache<NewsVideo[]>("lumen-play-news-videos-v1");
+          if (cached?.length) {
+            setVideos(cached);
+            setVideoError("Connect to the internet to refresh Video News. Showing videos saved on this device.");
+          } else {
+            setVideoError("Connect to the internet to load Video News.");
+          }
+        }
       })
       .finally(() => {
         if (active) setVideoLoading(false);

@@ -1,30 +1,80 @@
-const CACHE_NAME = "lumen-play-shell-v24";
+const CACHE_NAME = "lumen-play-shell-v25";
+const DATA_CACHE = "lumen-play-data-v1";
+const MEDIA_CACHE = "lumen-play-media-v1";
+const EXTERNAL_CACHE = "lumen-play-external-v1";
 const APP_ROOT = "/Lumen_play/";
-const BLOCKED_PATHS = ["/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/"];
+const SUPABASE_ORIGIN = "https://rzscnbieokanffsivacd.supabase.co";
 
 self.addEventListener("message", event => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+async function trimCache(cache, maximum) {
+  const keys = await cache.keys();
+  const excess = keys.length - maximum;
+  if (excess > 0) await Promise.all(keys.slice(0, excess).map(key => cache.delete(key)));
+}
+
+function getUserPartition(request) {
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  const parts = token.split(".");
+  if (parts.length === 3) {
+    try {
+      const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = JSON.parse(atob(payload + "=".repeat((4 - payload.length % 4) % 4)));
+      if (typeof decoded.sub === "string" && decoded.sub) return decoded.sub;
+    } catch {
+      return request.headers.get("apikey") || "anonymous";
+    }
+  }
+  return request.headers.get("apikey") || "anonymous";
+}
+
+function partitionedCacheRequest(request) {
+  const key = new URL(request.url);
+  key.searchParams.set("__lumen_user", getUserPartition(request));
+  return new Request(key.toString(), { method: "GET" });
+}
+
+async function networkFirst(request, cacheName, cacheRequest, maximum, acceptOpaque = false) {
+  const cache = await caches.open(cacheName);
+  try {
+    const response = await fetch(request);
+    if (response.ok || (acceptOpaque && response.type === "opaque")) {
+      try {
+        await cache.put(cacheRequest || request, response.clone());
+        await trimCache(cache, maximum);
+      } catch {
+        return response;
+      }
+    }
+    return response;
+  } catch {
+    const cached = await cache.match(cacheRequest || request);
+    if (cached) return cached;
+    throw new Error("Connect to the internet to load this content.");
+  }
+}
+
 self.addEventListener("install", event => {
   event.waitUntil(
-    fetch(APP_ROOT, { cache: "no-store" })
+    fetch(APP_ROOT, { cache: "reload" })
       .then(response => {
         if (!response.ok) throw new Error("App shell update failed");
         return caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, response));
       })
-      
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith("lumen-play-") && key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith("lumen-play-shell-") && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
-
 
 self.addEventListener("push", event => {
   let payload = {};
@@ -66,37 +116,40 @@ self.addEventListener("notificationclick", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
-
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (BLOCKED_PATHS.some(path => url.pathname.includes(path))) return;
-
-  if (request.mode === "navigate") {
+  if (request.mode === "navigate" && url.origin === self.location.origin && url.pathname.startsWith(APP_ROOT)) {
     event.respondWith(
       fetch(request, { cache: "no-store" })
-        .then(response => {
+        .then(async response => {
           if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, copy));
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(APP_ROOT, response.clone());
           }
           return response;
         })
-        .catch(() => caches.match(APP_ROOT))
+        .catch(async () => (await caches.match(APP_ROOT)) || Response.error())
     );
     return;
   }
-
-  if (url.pathname.startsWith(APP_ROOT) && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
-    event.respondWith(
-      fetch(request, { cache: "no-store" })
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request))
-    );
+  if (url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/rest/v1/")) {
+    event.respondWith(networkFirst(request, DATA_CACHE, partitionedCacheRequest(request), 300));
+    return;
+  }
+  if (request.destination === "image") {
+    event.respondWith(networkFirst(request, MEDIA_CACHE, request, 400, true));
+    return;
+  }
+  if (request.destination === "font" || request.destination === "style") {
+    event.respondWith(networkFirst(request, EXTERNAL_CACHE, request, 80, true));
+    return;
+  }
+  const isYouTubeData = url.hostname === "www.googleapis.com" && url.pathname.startsWith("/youtube/v3/");
+  const isRadioDirectory = url.hostname.endsWith("radio-browser.info") && url.pathname.startsWith("/json/");
+  if (isYouTubeData || isRadioDirectory) {
+    event.respondWith(networkFirst(request, EXTERNAL_CACHE, request, 120));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith(APP_ROOT) && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
+    event.respondWith(networkFirst(request, CACHE_NAME, request, 180, true));
   }
 });

@@ -527,7 +527,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
     if (!navigator.onLine) {
       const cached = await readGroupChatCache<GroupMessage[]>(cacheKey);
       if (cached) {
-        setMessages(cached.map(message => ({ ...message, attachment_url: "" })));
+        setMessages(cached);
         setNotice("Offline mode: showing group messages saved on this device. Sending requires internet.");
       } else {
         setMessages([]);
@@ -560,7 +560,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
       return { ...row, sender: byId.get(row.sender_id), attachment_url: signed } as GroupMessage;
     });
     setMessages(resolved);
-    void writeGroupChatCache(cacheKey, resolved.map(message => ({ ...message, attachment_url: "" })));
+    void writeGroupChatCache(cacheKey, resolved);
     const messageIds = resolved.map(row => row.id);
     if (messageIds.length) {
       const reactionResult = await supabase.from("lumen_group_reactions").select("id,message_id,group_id,user_id,emoji").in("message_id", messageIds);

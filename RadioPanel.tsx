@@ -10,6 +10,19 @@ function readFavorites(): Station[] {
   try { const value = localStorage.getItem(FAVORITES_KEY); return value ? JSON.parse(value) as Station[] : []; } catch { return []; }
 }
 
+function readRadioCache<T>(key: string): T | null {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) as T : null;
+  } catch {
+    return null;
+  }
+}
+
+function radioCacheKey(mode: RadioMode, term: string) {
+  return "lumen-play-radio-stations-v1:" + mode + ":" + encodeURIComponent(term.trim().toLowerCase());
+}
+
 async function getServers(): Promise<string[]> {
   const response = await fetch("https://all.api.radio-browser.info/json/servers", { cache: "no-store" });
   if (!response.ok) throw new Error("Radio directory servers could not be reached.");
@@ -58,11 +71,14 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
       const result = await radioRequest<Station[]>(endpoint);
       const unique = new Map<string, Station>();
       result.forEach(station => { if (station.stationuuid && (station.url_resolved || station.url)) unique.set(station.stationuuid, station); });
-      setStations(Array.from(unique.values()));
+      const nextStations = Array.from(unique.values());
+      setStations(nextStations);
+      localStorage.setItem(radioCacheKey(nextMode, term), JSON.stringify(nextStations));
       if (!unique.size) setError("No stations matched that search. Try another station name.");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Radio stations could not be loaded.");
-      setStations([]);
+    } catch {
+      const cached = readRadioCache<Station[]>(radioCacheKey(nextMode, term));
+      setStations(cached || []);
+      setError(cached?.length ? "Connect to the internet to refresh radio stations. Showing stations saved on this device." : "Connect to the internet to load radio stations.");
     } finally { setLoading(false); }
   }, []);
 
@@ -82,6 +98,7 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
     const audio = audioRef.current;
     if (!audio) return;
     setPlayError("");
+    if (!navigator.onLine) { setPlayError("Connect to the internet to play live radio."); return; }
     if (current?.stationuuid === station.stationuuid && playing) { audio.pause(); return; }
     setCurrent(station);
     audio.src = station.url_resolved || station.url;

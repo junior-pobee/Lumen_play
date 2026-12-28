@@ -754,10 +754,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     const statsResult = videoRows.length
       ? await supabase.rpc("get_video_feed_stats", { p_video_ids: videoRows.map((video: any) => video.id) })
       : { data: [], error: null };
-    if (statsResult.error) {
-      setMessage(statsResult.error.message);
-      return;
-    }
+    if (statsResult.error) setMessage("Offline mode: showing saved creator posts. Live post statistics need an internet connection.");
     const stats = new Map((statsResult.data || []).map((item: any) => [item.video_id, item]));
     const rows = videoRows.map((video: any) => {
       const item = stats.get(video.id) as { like_count?: number; liked_by_user?: boolean; comment_count?: number } | undefined;
@@ -1508,6 +1505,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     if (!/^video\/(mp4|webm|quicktime)(;|$)/i.test(file.type)) return setMessage("Choose an MP4, WebM or MOV video.");
     if (file.size > 200 * 1024 * 1024) return setMessage("This file is larger than the 200 MB upload limit.");
     if (!title.trim()) return setMessage("Add a title for your video.");
+    if (!navigator.onLine) return setMessage("Connect to the internet to publish a status.");
     setBusy(true);
     setMessage("");
     setUploadProgress(0);
@@ -1670,19 +1668,19 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   async function openStatus(creatorId: string) {
     const knownVideoIds = videos.filter(video => video.user_id === creatorId).map(video => video.id);
     void markCreatorStatusesSeen(creatorId, knownVideoIds);
-    const { data, error } = await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creatorId).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false });
-    if (error) {
-      setMessage(error.message);
+    const cachedRows = videos.filter(video => video.user_id === creatorId);
+    const statusResult = navigator.onLine
+      ? await supabase.from("videos").select("id,user_id,title,description,storage_path,thumbnail_path,mime_type,edit_settings,file_size,download_allowed,created_at,expires_at,profiles(id,username,display_name,bio,avatar_path,website,social_links)").eq("user_id", creatorId).eq("status", "published").eq("visibility", "public").order("created_at", { ascending: false })
+      : { data: cachedRows, error: null };
+    if (statusResult.error && !cachedRows.length) {
+      setMessage(statusResult.error.message);
       return;
     }
-    const rows = data || [];
+    const rows = (statusResult.data?.length ? statusResult.data : cachedRows) || [];
     if (!rows.length) return;
     void markCreatorStatusesSeen(creatorId, rows.map((video: any) => video.id));
     const statsResult = await supabase.rpc("get_video_feed_stats", { p_video_ids: rows.map((video: any) => video.id) });
-    if (statsResult.error) {
-      setMessage(statsResult.error.message);
-      return;
-    }
+    if (statsResult.error) setMessage("Offline mode: showing saved statuses. Live activity needs an internet connection.");
     const stats = new Map((statsResult.data || []).map((item: any) => [item.video_id, item]));
     const playlist = rows.map((video: any) => {
       const item = stats.get(video.id) as { like_count?: number; liked_by_user?: boolean } | undefined;
@@ -1712,6 +1710,21 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   async function playCreatorVideo(video: CreatorVideo): Promise<string> {
     if (activePlaybackId === video.id && video.playbackUrl) return video.playbackUrl;
     setLoadingPlaybackId(video.id);
+    if (!navigator.onLine) {
+      const savedVideos = await readOfflineVideos();
+      const savedVideo = savedVideos.find(item => item.id === video.id);
+      if (!savedVideo) {
+        setMessage("Connect to the internet to play this video, or save it to Offline before disconnecting.");
+        setLoadingPlaybackId(null);
+        return "";
+      }
+      const offlinePlaybackUrl = URL.createObjectURL(savedVideo.blob);
+      setVideos(current => current.map(item => item.id === video.id ? { ...item, playbackUrl: offlinePlaybackUrl } : item));
+      setStatusPlaylist(current => current.map(item => item.id === video.id ? { ...item, playbackUrl: offlinePlaybackUrl } : item));
+      setActivePlaybackId(video.id);
+      setLoadingPlaybackId(null);
+      return offlinePlaybackUrl;
+    }
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 3600);
     if (error || !data?.signedUrl) {
       setMessage(error?.message || "This video could not be opened.");
