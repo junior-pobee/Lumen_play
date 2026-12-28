@@ -15,7 +15,7 @@ async function trimAvatars(cache) {
   const entries = [];
   for (const request of keys) {
     const response = await cache.match(request);
-    const size = Number(response?.headers.get("content-length") || 0);
+    const size = response ? (await response.clone().blob()).size : 0;
     entries.push({ request, size });
     total += size;
   }
@@ -111,7 +111,7 @@ self.addEventListener("fetch", event => {
       try {
         const response = await fetch(request, { cache: "no-store" });
         if (response.ok) {
-          const size = Number(response.headers.get("content-length") || 0);
+          const size = (await response.clone().blob()).size;
           if (!size || size <= 1024 * 1024) {
             await cache.put(request, response.clone());
             await trimAvatars(cache);
