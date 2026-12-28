@@ -8,6 +8,7 @@ import InstallGuide from "./InstallGuide";
 import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import NewsPanel from "./NewsPanel";
 import RadioPanel from "./RadioPanel";
+import OfflineNotice from "./OfflineNotice";
 import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
@@ -119,8 +120,9 @@ function App() {
   const [section, setSection] = useState<Section>(() => new URLSearchParams(window.location.search).has("post") || new URLSearchParams(window.location.search).has("creator") ? "Creators" : "Home");
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-  const [videos, setVideos] = useState<Video[]>(() => readStored(STORAGE_KEYS.videos, []));
-  const [trending, setTrending] = useState<Video[]>(() => readStored(STORAGE_KEYS.trending, []));
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [trending, setTrending] = useState<Video[]>([]);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [saved, setSaved] = useState<Video[]>(() => readStored(STORAGE_KEYS.saved, []));
   const [history, setHistory] = useState<Video[]>(() => readStored(STORAGE_KEYS.history, []));
   const [selected, setSelected] = useState<Video | null>(null);
@@ -280,12 +282,33 @@ function App() {
   }, [saved]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.videos, JSON.stringify(videos.slice(0, 60)));
-  }, [videos]);
+    localStorage.removeItem(STORAGE_KEYS.videos);
+    localStorage.removeItem(STORAGE_KEYS.trending);
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.trending, JSON.stringify(trending.slice(0, 30)));
-  }, [trending]);
+    const handleOffline = () => {
+      setIsOnline(false);
+      setVideos([]);
+      setTrending([]);
+      setSelected(null);
+      setLoading(false);
+      setError("Connect to the internet to load YouTube videos and Explore.");
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      setError("");
+      if (API_KEY && section === "Home") void loadTrending();
+      if (API_KEY && section === "Trending") void loadTrending();
+      if (API_KEY && section === "Discover" && query.trim()) void searchVideos(query);
+    };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [section, query]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(0, 60)));
@@ -366,9 +389,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (API_KEY) {
-      loadTrending();
-    }
+    if (API_KEY && navigator.onLine) void loadTrending();
   }, []);
 
   async function openProfilePopup(profileId: string) {
@@ -460,7 +481,7 @@ function App() {
   }
 
   async function loadTrending() {
-    if (!API_KEY) return;
+    if (!API_KEY || !navigator.onLine) return;
     setLoading(true);
     setError("");
     try {
@@ -483,6 +504,11 @@ function App() {
   }
 
   async function searchVideos(term = query) {
+    if (!navigator.onLine) {
+      setVideos([]);
+      setError("Connect to the internet to load YouTube videos and Explore.");
+      return;
+    }
     const clean = term.trim();
     if (!clean) return;
     setSection("Discover");
@@ -753,7 +779,7 @@ function App() {
             <CreatorPageBoundary key={section}>
               <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
-          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
+          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : !isOnline && (section === "Home" || section === "Discover" || section === "Trending") ? <OfflineNotice detail="YouTube videos and Explore are paused while your device is offline. Connect to the internet to load them." /> : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
