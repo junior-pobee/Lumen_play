@@ -11,19 +11,6 @@ function readFavorites(): Station[] {
   try { const value = localStorage.getItem(FAVORITES_KEY); return value ? JSON.parse(value) as Station[] : []; } catch { return []; }
 }
 
-function readRadioCache<T>(key: string): T | null {
-  try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) as T : null;
-  } catch {
-    return null;
-  }
-}
-
-function radioCacheKey(mode: RadioMode, term: string) {
-  return "lumen-play-radio-stations-v1:" + mode + ":" + encodeURIComponent(term.trim().toLowerCase());
-}
-
 async function getServers(): Promise<string[]> {
   const response = await fetch("https://all.api.radio-browser.info/json/servers", { cache: "no-store" });
   if (!response.ok) throw new Error("Radio directory servers could not be reached.");
