@@ -1,59 +1,29 @@
-const CACHE_NAME = "lumen-play-shell-v25";
-const DATA_CACHE = "lumen-play-data-v1";
-const MEDIA_CACHE = "lumen-play-media-v1";
-const EXTERNAL_CACHE = "lumen-play-external-v1";
+const CACHE_NAME = "lumen-play-shell-v26";
+const AVATAR_CACHE = "lumen-play-chat-avatars-v1";
 const APP_ROOT = "/Lumen_play/";
 const SUPABASE_ORIGIN = "https://rzscnbieokanffsivacd.supabase.co";
+const AVATAR_LIMIT = 80;
+const AVATAR_BUDGET = 20 * 1024 * 1024;
 
 self.addEventListener("message", event => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-async function trimCache(cache, maximum) {
+async function trimAvatars(cache) {
   const keys = await cache.keys();
-  const excess = keys.length - maximum;
-  if (excess > 0) await Promise.all(keys.slice(0, excess).map(key => cache.delete(key)));
-}
-
-function getUserPartition(request) {
-  const authorization = request.headers.get("authorization") || "";
-  const token = authorization.replace(/^Bearer\s+/i, "");
-  const parts = token.split(".");
-  if (parts.length === 3) {
-    try {
-      const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      const decoded = JSON.parse(atob(payload + "=".repeat((4 - payload.length % 4) % 4)));
-      if (typeof decoded.sub === "string" && decoded.sub) return decoded.sub;
-    } catch {
-      return request.headers.get("apikey") || "anonymous";
-    }
+  let total = 0;
+  const entries = [];
+  for (const request of keys) {
+    const response = await cache.match(request);
+    const size = Number(response?.headers.get("content-length") || 0);
+    entries.push({ request, size });
+    total += size;
   }
-  return request.headers.get("apikey") || "anonymous";
-}
-
-function partitionedCacheRequest(request) {
-  const key = new URL(request.url);
-  key.searchParams.set("__lumen_user", getUserPartition(request));
-  return new Request(key.toString(), { method: "GET" });
-}
-
-async function networkFirst(request, cacheName, cacheRequest, maximum, acceptOpaque = false) {
-  const cache = await caches.open(cacheName);
-  try {
-    const response = await fetch(request);
-    if (response.ok || (acceptOpaque && response.type === "opaque")) {
-      try {
-        await cache.put(cacheRequest || request, response.clone());
-        await trimCache(cache, maximum);
-      } catch {
-        return response;
-      }
-    }
-    return response;
-  } catch {
-    const cached = await cache.match(cacheRequest || request);
-    if (cached) return cached;
-    throw new Error("Connect to the internet to load this content.");
+  while (entries.length > AVATAR_LIMIT || total > AVATAR_BUDGET) {
+    const oldest = entries.shift();
+    if (!oldest) break;
+    await cache.delete(oldest.request);
+    total -= oldest.size;
   }
 }
 
@@ -64,6 +34,7 @@ self.addEventListener("install", event => {
         if (!response.ok) throw new Error("App shell update failed");
         return caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, response));
       })
+      .catch(() => undefined)
       .then(() => self.skipWaiting())
   );
 });
@@ -71,7 +42,9 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith("lumen-play-shell-") && key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith("lumen-play-") && key !== CACHE_NAME && key !== AVATAR_CACHE).map(key => caches.delete(key))))
+      .then(() => caches.open(AVATAR_CACHE))
+      .then(cache => trimAvatars(cache))
       .then(() => self.clients.claim())
   );
 });
@@ -131,25 +104,37 @@ self.addEventListener("fetch", event => {
     );
     return;
   }
-  if (url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/rest/v1/")) {
-    event.respondWith(networkFirst(request, DATA_CACHE, partitionedCacheRequest(request), 300));
+  const isChatAvatar = url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/storage/v1/object/public/creator-avatars/");
+  if (isChatAvatar && request.destination === "image") {
+    event.respondWith((async () => {
+      const cache = await caches.open(AVATAR_CACHE);
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok) {
+          const size = Number(response.headers.get("content-length") || 0);
+          if (!size || size <= 1024 * 1024) {
+            await cache.put(request, response.clone());
+            await trimAvatars(cache);
+          }
+        }
+        return response;
+      } catch {
+        const cached = await cache.match(request);
+        return cached || Response.error();
+      }
+    })());
     return;
   }
-  if (request.destination === "image") {
-    event.respondWith(networkFirst(request, MEDIA_CACHE, request, 400, true));
-    return;
-  }
-  if (request.destination === "font" || request.destination === "style") {
-    event.respondWith(networkFirst(request, EXTERNAL_CACHE, request, 80, true));
-    return;
-  }
-  const isYouTubeData = url.hostname === "www.googleapis.com" && url.pathname.startsWith("/youtube/v3/");
-  const isRadioDirectory = url.hostname.endsWith("radio-browser.info") && url.pathname.startsWith("/json/");
-  if (isYouTubeData || isRadioDirectory) {
-    event.respondWith(networkFirst(request, EXTERNAL_CACHE, request, 120));
-    return;
-  }
-  if (url.origin === self.location.origin && url.pathname.startsWith(APP_ROOT) && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
-    event.respondWith(networkFirst(request, CACHE_NAME, request, 180, true));
+  if (url.origin === self.location.origin && url.pathname.startsWith(APP_ROOT) && (request.destination === "script" || request.destination === "style" || request.destination === "font" || /\.(?:js|css|woff2?)$/i.test(url.pathname))) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return (await cache.match(request)) || Response.error();
+      }
+    })());
   }
 });
