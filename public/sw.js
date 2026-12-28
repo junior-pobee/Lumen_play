@@ -41,10 +41,25 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys()
+    caches.open(AVATAR_CACHE)
+      .then(async avatarCache => {
+        try {
+          const oldMediaCache = await caches.open("lumen-play-media-v1");
+          const oldRequests = await oldMediaCache.keys();
+          for (const request of oldRequests) {
+            const url = new URL(request.url);
+            if (url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/storage/v1/object/public/creator-avatars/")) {
+              const response = await oldMediaCache.match(request);
+              if (response) await avatarCache.put(request, response);
+            }
+          }
+        } catch {
+          await Promise.resolve();
+        }
+        await trimAvatars(avatarCache);
+      })
+      .then(() => caches.keys())
       .then(keys => Promise.all(keys.filter(key => key.startsWith("lumen-play-") && key !== CACHE_NAME && key !== AVATAR_CACHE).map(key => caches.delete(key))))
-      .then(() => caches.open(AVATAR_CACHE))
-      .then(cache => trimAvatars(cache))
       .then(() => self.clients.claim())
   );
 });
