@@ -34,7 +34,6 @@ self.addEventListener("install", event => {
         if (!response.ok) throw new Error("App shell update failed");
         return caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT, response));
       })
-      .catch(() => undefined)
       .then(() => self.skipWaiting())
   );
 });
