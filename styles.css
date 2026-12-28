@@ -3259,3 +3259,7 @@ body{font-size:16px}
 
 .creator-heading-actions{z-index:0!important}
 .creator-heading-actions>.outline-action{background:#e8e6e4!important;border-color:#d4d1ce!important;color:#172033!important;box-shadow:0 2px 8px rgba(23,32,51,.08)!important}
+
+.creator-result>svg{box-sizing:content-box;padding:8px;border-radius:9px;background:#000;color:#3569b8}
+.chat-platform:not(.chat-group-platform) .chat-heading-actions>.chat-groups-button,.chat-platform:not(.chat-group-platform) .chat-heading-actions>button.chat-notification-button:not(.chat-push-button):not(.chat-groups-button){background:#000!important;border-color:#000!important;color:#3569b8!important;box-shadow:0 3px 10px #0002!important}
+.chat-platform:not(.chat-group-platform) .chat-heading-actions>.chat-groups-button:hover,.chat-platform:not(.chat-group-platform) .chat-heading-actions>button.chat-notification-button:not(.chat-push-button):not(.chat-groups-button):hover{background:#000!important;border-color:#3569b8!important;color:#3569b8!important}
