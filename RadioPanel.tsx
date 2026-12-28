@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Headphones, Search, Play, Pause, Radio, Globe2, Heart, RefreshCw, Volume2, Signal, AlertCircle, Youtube } from "lucide-react";
 import "./RadioPanel.css";
+import OfflineNotice from "./OfflineNotice";
 
 type Station = { stationuuid: string; name: string; url: string; url_resolved?: string; homepage?: string; favicon?: string; country?: string; countrycode?: string; language?: string; tags?: string; codec?: string; bitrate?: number };
 type RadioMode = "popular" | "ghana" | "world" | "favorites";
@@ -58,8 +59,10 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
   const [error, setError] = useState("");
   const [playError, setPlayError] = useState("");
   const [volume, setVolume] = useState(0.85);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   const loadStations = useCallback(async (nextMode: RadioMode, term = "") => {
+    if (!navigator.onLine) { setStations([]); setLoading(false); setError("Connect to the internet to load radio stations."); return; }
     if (nextMode === "favorites") { setMode("favorites"); return; }
     setLoading(true);
     setError("");
@@ -73,16 +76,21 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
       result.forEach(station => { if (station.stationuuid && (station.url_resolved || station.url)) unique.set(station.stationuuid, station); });
       const nextStations = Array.from(unique.values());
       setStations(nextStations);
-      localStorage.setItem(radioCacheKey(nextMode, term), JSON.stringify(nextStations));
       if (!unique.size) setError("No stations matched that search. Try another station name.");
     } catch {
-      const cached = readRadioCache<Station[]>(radioCacheKey(nextMode, term));
-      setStations(cached || []);
-      setError(cached?.length ? "Connect to the internet to refresh radio stations. Showing stations saved on this device." : "Connect to the internet to load radio stations.");
+      setStations([]);
+      setError("Connect to the internet to load radio stations.");
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { if (active && !stations.length && !loading) void loadStations(mode); }, [active, stations.length, loading, mode, loadStations]);
+  useEffect(() => {
+    const offline = () => { setIsOnline(false); setStations([]); setLoading(false); setPlaying(false); setPlayError("Connect to the internet to play live radio."); audioRef.current?.pause(); };
+    const online = () => { setIsOnline(true); setError(""); if (active && mode !== "favorites") void loadStations(mode, search); };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    if (active && navigator.onLine && mode !== "favorites" && !stations.length && !loading) void loadStations(mode, search);
+    return () => { window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
+  }, [active, stations.length, loading, mode, search, loadStations]);
   useEffect(() => { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
 
@@ -122,6 +130,7 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
         <div className="radio-hero-copy"><div className="radio-eyebrow"><span /> LIVE AUDIO · WORLDWIDE</div><h1>Radio, <span>without borders.</span></h1><p>Explore stations from Ghana and around the world, all in one listening space.</p></div><button type="button" className="radio-back-youtube" onClick={onSwitchYouTube}><Youtube size={16} /> Back to YouTube</button>
         <div className="radio-hero-mark"><Radio size={43} strokeWidth={1.35} /><span>LIVE</span></div>
       </div>
+      {!isOnline ? <OfflineNotice detail="Radio stations and live audio are not loaded or stored while offline." /> : <>
       <div className="radio-toolbar">
         <form className="radio-search" onSubmit={event => { event.preventDefault(); void loadStations(mode, search); }}><Search size={18} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search radio stations..." /><button type="submit" aria-label="Search stations"><Search size={17} /></button></form>
         <button className="radio-refresh" onClick={() => void loadStations(mode, search)} disabled={loading} aria-label="Refresh stations"><RefreshCw size={17} /></button>
@@ -137,6 +146,7 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
       <div className="radio-list-heading"><div><span>THE DIRECTORY</span><h2>{mode === "ghana" ? "Stations from Ghana" : mode === "favorites" ? "Your favorites" : mode === "world" ? "Worldwide stations" : "Popular stations"}</h2></div><small>{visibleStations.length} stations loaded</small></div>
       {loading ? <div className="radio-empty"><span className="radio-loader" /><p>Finding stations...</p></div> : error && mode !== "favorites" ? <div className="radio-empty radio-empty-error"><AlertCircle size={22} /><p>{error}</p><button onClick={() => void loadStations(mode, search)}>Try again</button></div> : visibleStations.length ? <div className="radio-station-grid">{visibleStations.map(station => <article className={"radio-station-card " + (current?.stationuuid === station.stationuuid ? "is-current" : "")} key={station.stationuuid}><div className="radio-station-art">{station.favicon ? <img src={station.favicon} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = "none"; }} /> : <Radio size={25} />}</div><div className="radio-station-info"><strong title={station.name}>{station.name}</strong><span>{station.country || "Worldwide"}{station.language ? " · " + station.language.split(",")[0] : ""}</span><small>{station.tags?.split(",").slice(0, 2).join(" · ") || station.codec || "Live station"}</small></div><button className="radio-favorite" onClick={() => toggleFavorite(station)} aria-label={favorites.some(item => item.stationuuid === station.stationuuid) ? "Remove favorite" : "Add favorite"}><Heart size={17} fill={favorites.includes(station.stationuuid) ? "currentColor" : "none"} /></button><button className="radio-station-play" onClick={() => void playStation(station)} aria-label={(current?.stationuuid === station.stationuuid && playing ? "Pause " : "Play ") + station.name}>{current?.stationuuid === station.stationuuid && playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button></article>)}</div> : <div className="radio-empty"><Headphones size={25} /><p>{mode === "favorites" ? "Your favorite stations will appear here." : "No stations to display."}</p></div>}
       <div className="radio-footnote">Station listings are provided by the Radio Browser community directory.</div>
+      </>}
     </section>
   );
 }
