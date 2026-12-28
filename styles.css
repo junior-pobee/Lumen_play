@@ -3283,3 +3283,6 @@ body{font-size:16px}
 .chat-group-platform .chat-heading-actions>.chat-notification-button svg path{fill:#fff!important}
 .chat-group-platform .chat-heading-actions>.outline-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:38px!important;padding:0 12px!important;border:1px solid #000!important;border-radius:12px!important;background:#000!important;color:#fff!important;box-shadow:0 3px 10px #0002!important}
 .chat-group-platform .chat-heading-actions>.outline-action svg{color:#fff!important;stroke:#fff!important}
+
+.creator-message{transition:opacity .4s ease,transform .4s ease}
+.creator-message.creator-message-fading{opacity:0;transform:translateY(-6px);pointer-events:none}
