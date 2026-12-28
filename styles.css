@@ -2972,3 +2972,41 @@ body{font-size:16px}
     flex:1 1 0!important;
   }
 }
+
+
+@media(max-width:760px){
+  .chat-platform-fullscreen{
+    position:fixed!important;
+    inset:0!important;
+    height:100vh!important;
+    height:100dvh!important;
+    min-height:0!important;
+    max-height:100dvh!important;
+    overflow:hidden!important;
+  }
+  .chat-platform-fullscreen .chat-layout,
+  .chat-platform-fullscreen .chat-panel-active{
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    overflow:hidden!important;
+  }
+  .chat-platform-fullscreen .chat-thread-header,
+  .chat-group-platform.chat-platform-fullscreen .chat-thread-header{
+    flex:0 0 auto!important;
+  }
+  .chat-platform-fullscreen .chat-messages,
+  .chat-group-platform.chat-platform-fullscreen .chat-group-messages{
+    flex:1 1 0!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-y:auto!important;
+  }
+  .chat-platform-fullscreen .chat-composer,
+  .chat-group-platform.chat-platform-fullscreen .chat-group-composer{
+    position:relative!important;
+    flex:0 0 auto!important;
+    flex-shrink:0!important;
+    margin-bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;
+  }
+}
