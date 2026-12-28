@@ -277,6 +277,31 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
 }
 
 export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened, onlineUserIds = [] }: Props) {
+  useEffect(() => {
+    const syncChatViewport = () => {
+      const viewport = window.visualViewport;
+      const height = viewport?.height || window.innerHeight;
+      const top = viewport?.offsetTop || 0;
+      document.querySelectorAll<HTMLElement>(".chat-platform-fullscreen").forEach(element => {
+        element.style.setProperty("--chat-visual-height", height + "px");
+        element.style.setProperty("--chat-visual-top", top + "px");
+      });
+    };
+    syncChatViewport();
+    window.addEventListener("resize", syncChatViewport);
+    window.addEventListener("orientationchange", syncChatViewport);
+    window.visualViewport?.addEventListener("resize", syncChatViewport);
+    window.visualViewport?.addEventListener("scroll", syncChatViewport);
+    const observer = new MutationObserver(syncChatViewport);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    return () => {
+      window.removeEventListener("resize", syncChatViewport);
+      window.removeEventListener("orientationchange", syncChatViewport);
+      window.visualViewport?.removeEventListener("resize", syncChatViewport);
+      window.visualViewport?.removeEventListener("scroll", syncChatViewport);
+      observer.disconnect();
+    };
+  }, []);
   const [user, setUser] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
   const [settingsPreferences, setSettingsPreferences] = useState<any>({});
