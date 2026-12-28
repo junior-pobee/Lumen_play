@@ -46,19 +46,6 @@ function formatPublished(value: string) {
   return date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 }
 
-function readNewsCache<T>(key: string): T | null {
-  try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) as T : null;
-  } catch {
-    return null;
-  }
-}
-
-function newsCacheKey(category: NewsCategory, days: 7 | 30, search: string) {
-  return "lumen-play-news-v1:" + category + ":" + days + ":" + encodeURIComponent(search);
-}
-
 function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
   const [category, setCategory] = useState<NewsCategory>("latest");
   const [days, setDays] = useState<7 | 30>(30);
@@ -155,7 +142,7 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
         if (active) setVideoLoading(false);
       });
     return () => { active = false; };
-  }, [newsView]);
+  }, [newsView, isOnline]);
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
