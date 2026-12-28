@@ -829,7 +829,7 @@ function App() {
       {settingsOpen && createPortal(<SettingsPanel onClose={() => setSettingsOpen(false)} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />, document.body)}
       {installGuideOpen && <InstallGuide onClose={() => setInstallGuideOpen(false)} />}
       {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
-      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="/Lumen_play/lumen-play.jpg" alt="Lumen Play" /></div>}
+      {startupVisible && <div className="lumen-startup-screen" role="status" aria-live="polite"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/lumen-play.jpg" alt="Lumen Play" /></div>}
     </div>
   );
 }
