@@ -3010,3 +3010,8 @@ body{font-size:16px}
     margin-bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;
   }
 }
+.chat-platform-fullscreen{
+  top:var(--chat-visual-top,0px)!important;
+  bottom:auto!important;
+  height:var(--chat-visual-height,100dvh)!important;
+}
