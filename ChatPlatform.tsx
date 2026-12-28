@@ -95,7 +95,10 @@ type Props = {
 };
 
 function avatarUrl(path?: string | null) {
-  return path ? supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl : "";
+  if (!path) return "";
+  const url = new URL(supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl);
+  url.searchParams.set("lumen_chat_avatar", "1");
+  return url.toString();
 }
 
 function timeLabel(value: string) {
