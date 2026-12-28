@@ -3268,3 +3268,6 @@ body{font-size:16px}
 .chat-platform:not(.chat-group-platform) .chat-heading-actions>.chat-groups-button svg,.chat-platform:not(.chat-group-platform) .chat-heading-actions>button.chat-notification-button:not(.chat-push-button):not(.chat-groups-button) svg{color:#fff!important;stroke:#fff!important}
 .creator-platform .creator-tabs button{background:#000!important;border-color:#000!important;color:#fff!important}
 .creator-platform .creator-tabs button.selected{background:#292929!important;border-color:#292929!important;color:#fff!important;box-shadow:inset 0 0 0 1px #3b3b3b!important}
+
+.chat-platform:not(.chat-group-platform) .chat-heading-actions>button.chat-notification-button:not(.chat-push-button):not(.chat-groups-button) svg path{fill:#fff!important}
+.chat-platform:not(.chat-group-platform) .chat-heading-actions>.chat-groups-button svg circle{fill:#fff!important}
