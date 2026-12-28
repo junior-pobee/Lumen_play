@@ -3184,3 +3184,68 @@ body{font-size:16px}
     min-height:28px!important;
   }
 }
+
+@media(max-width:760px){
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-layout{
+    display:flex!important;
+    flex:1 1 auto!important;
+    flex-direction:column!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    overflow:hidden!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active{
+    display:flex!important;
+    flex:1 1 auto!important;
+    flex-direction:column!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    overflow:hidden!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header{
+    flex:0 0 auto!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-messages{
+    flex:1 1 0!important;
+    min-height:0!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow-y:auto!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{
+    order:10!important;
+    position:relative!important;
+    inset:auto!important;
+    z-index:5!important;
+    flex:0 0 auto!important;
+    flex-shrink:0!important;
+    width:auto!important;
+    max-width:none!important;
+    margin:6px 8px calc(4px + env(safe-area-inset-bottom,0px))!important;
+    box-sizing:border-box!important;
+  }
+}
+@media(max-width:760px) and (max-height:520px){
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{
+    gap:5px!important;
+    padding:5px!important;
+    min-height:0!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer textarea{
+    min-height:24px!important;
+    max-height:32px!important;
+    padding:3px 4px!important;
+    font-size:12px!important;
+    line-height:1.2!important;
+  }
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer button,
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer .chat-attachment-button{
+    flex:0 0 28px!important;
+    width:28px!important;
+    min-width:28px!important;
+    height:28px!important;
+    min-height:28px!important;
+  }
+}
