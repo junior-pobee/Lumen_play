@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Briefcase, Cpu, ExternalLink, Globe2, Newspaper, Play, RefreshCw, Search, X, Youtube } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import "./NewsPanel.css";
+import OfflineNotice from "./OfflineNotice";
 
 type NewsCategory = "latest" | "technology" | "business" | "general";
 type NewsArticle = {
@@ -74,8 +75,10 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
   const [selectedVideo, setSelectedVideo] = useState<NewsVideo | null>(null);
   const [videoLoading, setVideoLoading] = useState(false);
   const [videoError, setVideoError] = useState("");
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   const loadNews = useCallback(async (force = false) => {
+    if (!navigator.onLine) { setArticles([]); setLoading(false); setRefreshing(false); setError("Connect to the internet to load Lumen News."); return; }
     setError("");
     if (force) setRefreshing(true);
     else setLoading(true);
@@ -86,20 +89,11 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
       if (functionError) throw functionError;
       if (!data || !Array.isArray(data.news)) throw new Error(data?.error || "The news service returned an unexpected response.");
       setArticles(data.news);
-      localStorage.setItem(newsCacheKey(category, days, submittedSearch), JSON.stringify(data.news));
       setLastUpdated(new Date());
     } catch (err) {
       const message = err instanceof Error ? err.message : "News could not be loaded.";
-      const cached = readNewsCache<NewsArticle[]>(newsCacheKey(category, days, submittedSearch));
-      if (message.toLowerCase().includes("jwt") || message.includes("401")) {
-        setError("Sign in to your Lumen Play account to access Lumen News.");
-      } else if (cached?.length) {
-        setArticles(cached);
-        setError("Connect to the internet to refresh Lumen News. Showing articles saved on this device.");
-      } else {
-        setArticles([]);
-        setError("Connect to the internet to load Lumen News.");
-      }
+      setArticles([]);
+      setError(message.toLowerCase().includes("jwt") || message.includes("401") ? "Sign in to your Lumen Play account to access Lumen News." : "Connect to the internet to load Lumen News.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -107,11 +101,16 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
   }, [category, days, submittedSearch]);
 
   useEffect(() => {
-    void loadNews();
+    const offline = () => { setIsOnline(false); setArticles([]); setVideos([]); setSelectedArticle(null); setSelectedVideo(null); setLoading(false); setVideoLoading(false); };
+    const online = () => { setIsOnline(true); void loadNews(); };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    if (navigator.onLine) void loadNews();
+    return () => { window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
   }, [loadNews]);
 
   useEffect(() => {
-    if (newsView !== "videos") return;
+    if (newsView !== "videos" || !navigator.onLine) { if (!navigator.onLine) { setVideos([]); setVideoError("Connect to the internet to load Video News."); setVideoLoading(false); } return; }
     if (!YOUTUBE_API_KEY) {
       setVideoError("Video News needs the existing YouTube Data API key in the deployment settings.");
       setVideos([]);
@@ -145,17 +144,11 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
           description: item.snippet.description || ""
         }));
         setVideos(nextVideos);
-        localStorage.setItem("lumen-play-news-videos-v1", JSON.stringify(nextVideos));
       })
       .catch(() => {
         if (active) {
-          const cached = readNewsCache<NewsVideo[]>("lumen-play-news-videos-v1");
-          if (cached?.length) {
-            setVideos(cached);
-            setVideoError("Connect to the internet to refresh Video News. Showing videos saved on this device.");
-          } else {
-            setVideoError("Connect to the internet to load Video News.");
-          }
+          setVideos([]);
+          setVideoError("Connect to the internet to load Video News.");
         }
       })
       .finally(() => {
@@ -201,7 +194,7 @@ function NewsPanel({ onSwitchYouTube }: { onSwitchYouTube: () => void }) {
         </div>
       </div>
 
-      {selectedArticle ? (
+      {!isOnline ? <OfflineNotice detail="Lumen News and Video News need an internet connection. No news content is stored for offline browsing." /> : selectedArticle ? (
         <article className="lumen-article-reader">
           <button className="lumen-article-back" type="button" onClick={() => setSelectedArticle(null)}><ArrowLeft size={16} /> Back to articles</button>
           {selectedArticle.image && <img className="lumen-article-hero" src={selectedArticle.image} alt="" />}
