@@ -71,13 +71,13 @@ export default function RadioPanel({ active, onSwitchYouTube }: { active: boolea
   }, []);
 
   useEffect(() => {
-    const offline = () => { setIsOnline(false); setStations([]); setLoading(false); setPlaying(false); setPlayError("Connect to the internet to play live radio."); audioRef.current?.pause(); };
-    const online = () => { setIsOnline(true); setError(""); if (active && mode !== "favorites") void loadStations(mode, search); };
+    const offline = () => { setIsOnline(false); setStations([]); setLoading(false); setPlaying(false); setCurrent(null); setPlayError("Connect to the internet to play live radio."); audioRef.current?.pause(); };
+    const online = () => { setIsOnline(true); setError(""); if (active && mode !== "favorites") void loadStations(mode); };
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
-    if (active && navigator.onLine && mode !== "favorites" && !stations.length && !loading) void loadStations(mode, search);
+    if (active && navigator.onLine && mode !== "favorites" && !stations.length && !loading) void loadStations(mode);
     return () => { window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
-  }, [active, stations.length, loading, mode, search, loadStations]);
+  }, [active, stations.length, loading, mode, loadStations]);
   useEffect(() => { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
 
