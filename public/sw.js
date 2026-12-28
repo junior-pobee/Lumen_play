@@ -119,7 +119,7 @@ self.addEventListener("fetch", event => {
     );
     return;
   }
-  const isChatAvatar = url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/storage/v1/object/public/creator-avatars/");
+  const isChatAvatar = url.origin === SUPABASE_ORIGIN && url.pathname.startsWith("/storage/v1/object/public/creator-avatars/") && url.searchParams.get("lumen_chat_avatar") === "1";
   if (isChatAvatar && request.destination === "image") {
     event.respondWith((async () => {
       const cache = await caches.open(AVATAR_CACHE);
