@@ -258,6 +258,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [publishStage, setPublishStage] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageFading, setMessageFading] = useState(false);
+  const messageDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const messageFadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoDismissMessageRef = useRef("");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, any[]>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
@@ -308,6 +312,35 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [phoneLock, setPhoneLock] = useState("");
   const [phoneLockError, setPhoneLockError] = useState("");
   const [phoneLockBusy, setPhoneLockBusy] = useState(false);
+  
+  function showAutoDismissMessage(value: string) {
+    if (messageDismissTimerRef.current) clearTimeout(messageDismissTimerRef.current);
+    if (messageFadeTimerRef.current) clearTimeout(messageFadeTimerRef.current);
+    autoDismissMessageRef.current = value;
+    setMessageFading(false);
+    setMessage(value);
+    messageDismissTimerRef.current = setTimeout(() => {
+      setMessageFading(true);
+      messageFadeTimerRef.current = setTimeout(() => {
+        setMessage(current => current === value ? "" : current);
+        setMessageFading(false);
+        autoDismissMessageRef.current = "";
+      }, 400);
+    }, 1200);
+  }
+
+  useEffect(() => {
+    if (message && autoDismissMessageRef.current && message !== autoDismissMessageRef.current) {
+      if (messageDismissTimerRef.current) clearTimeout(messageDismissTimerRef.current);
+      if (messageFadeTimerRef.current) clearTimeout(messageFadeTimerRef.current);
+      autoDismissMessageRef.current = "";
+    }
+  }, [message]);
+
+  useEffect(() => () => {
+    if (messageDismissTimerRef.current) clearTimeout(messageDismissTimerRef.current);
+    if (messageFadeTimerRef.current) clearTimeout(messageFadeTimerRef.current);
+  }, []);
   const [deactivationOpen, setDeactivationOpen] = useState(false);
   const [deactivationPassword, setDeactivationPassword] = useState("");
   const [deactivationError, setDeactivationError] = useState("");
@@ -807,11 +840,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         return;
       }
       if (authMode === "signup" && !result.data.session) {
-        setMessage("Your account request was accepted. Follow the email instructions if confirmation is required.");
+        showAutoDismissMessage("Your account request was accepted. Follow the email instructions if confirmation is required.");
       } else {
         const { data: accountState, error: accountStateError } = await supabase.from("profiles").select("is_deactivated").eq("id", result.data.user.id).maybeSingle();
         if (accountStateError) throw accountStateError;
-        setMessage(accountState?.is_deactivated ? "You're signed in. Your creator account is deactivated and hidden until you reactivate it from My profile." : "You're signed in.");
+        showAutoDismissMessage(accountState?.is_deactivated ? "You're signed in. Your creator account is deactivated and hidden until you reactivate it from My profile." : "You're signed in.");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "We could not complete this request. Check your connection and try again.");
@@ -824,7 +857,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     await removeCurrentDevicePushSubscription();
     if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
     await supabase.auth.signOut();
-    setMessage("You have signed out.");
+    showAutoDismissMessage("You have signed out.");
   }
 
   async function loadCreators(term = "") {
@@ -1256,7 +1289,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       }
       setProfile(data as Creator);
       setActiveCreator(current => current?.id === user.id ? { ...current, ...data } as Creator : current);
-      setMessage("Your profile photo has been updated on your account.");
+      showAutoDismissMessage("Your profile photo has been updated on your account.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Profile photo upload failed.");
     } finally {
@@ -1738,7 +1771,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       </div>
       </>}
       {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(person); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{person.avatar_path ? <img draggable={false} src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small className="lumen-username">@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
-      {message && <div className="creator-message"><span>{message}</span><button onClick={() => setMessage("")} aria-label="Dismiss"><X size={15} /></button></div>}
+      {message && <div className={messageFading ? "creator-message creator-message-fading" : "creator-message"}><span>{message}</span><button onClick={() => { setMessage(""); setMessageFading(false); }} aria-label="Dismiss"><X size={15} /></button></div>}
       {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
         <div className="creator-admin-heading"><span className="lumen-verified-badge"><span>LP</span><BadgeCheck size={14} /> VERIFIED</span><span className="eyebrow">LUMEN PLAY ADMINISTRATOR</span><h2>Official announcements</h2><p>Publish an update that appears for signed-in Lumen Play users.</p></div>
         <form onSubmit={requestAnnouncementVerification}>
