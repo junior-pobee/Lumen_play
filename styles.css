@@ -3254,3 +3254,5 @@ body{font-size:16px}
     min-height:28px!important;
   }
 }
+.creator-platform .creator-tabs button,.creator-platform .creator-tabs button.selected{background:#000!important;border-color:#000!important;color:#fff!important}
+@media(max-width:760px){.chat-platform-fullscreen .chat-panel-active>.chat-messages,.chat-group-platform.chat-platform-fullscreen .chat-group-messages{padding-bottom:clamp(96px,14vh,132px)!important;scroll-padding-bottom:clamp(96px,14vh,132px)!important}}
