@@ -3256,3 +3256,6 @@ body{font-size:16px}
 }
 .creator-platform .creator-tabs button,.creator-platform .creator-tabs button.selected{background:#000!important;border-color:#000!important;color:#fff!important}
 @media(max-width:760px){.chat-platform-fullscreen .chat-panel-active>.chat-messages,.chat-group-platform.chat-platform-fullscreen .chat-group-messages{padding-bottom:clamp(96px,14vh,132px)!important;scroll-padding-bottom:clamp(96px,14vh,132px)!important}}
+
+.creator-heading-actions{z-index:0!important}
+.creator-heading-actions>.outline-action{background:#e8e6e4!important;border-color:#d4d1ce!important;color:#172033!important;box-shadow:0 2px 8px rgba(23,32,51,.08)!important}
