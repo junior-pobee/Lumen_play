@@ -282,6 +282,12 @@ function App() {
   }, [saved]);
 
   useEffect(() => {
+    const obsoleteKeys = ["lumen-play-news-videos-v1"];
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && (key.startsWith("lumen-play-news-v1:") || key.startsWith("lumen-play-radio-stations-v1:"))) obsoleteKeys.push(key);
+    }
+    obsoleteKeys.forEach(key => localStorage.removeItem(key));
     localStorage.removeItem(STORAGE_KEYS.videos);
     localStorage.removeItem(STORAGE_KEYS.trending);
   }, []);
