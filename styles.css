@@ -3188,23 +3188,25 @@ body{font-size:16px}
 @media(max-width:760px){
   .chat-platform-fullscreen:not(.chat-group-platform) .chat-layout{
     display:flex!important;
-    flex:1 1 auto!important;
+    flex:1 1 0!important;
     flex-direction:column!important;
-    height:100%!important;
+    height:0!important;
     min-height:0!important;
-    max-height:100%!important;
+    max-height:none!important;
     overflow:hidden!important;
   }
   .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active{
+    position:relative!important;
     display:flex!important;
-    flex:1 1 auto!important;
+    flex:1 1 0!important;
     flex-direction:column!important;
-    height:100%!important;
+    height:0!important;
     min-height:0!important;
-    max-height:100%!important;
+    max-height:none!important;
     overflow:hidden!important;
   }
-  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header{
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header,
+  .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-options{
     flex:0 0 auto!important;
   }
   .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-messages{
@@ -3215,15 +3217,18 @@ body{font-size:16px}
     overflow-y:auto!important;
   }
   .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{
-    order:10!important;
-    position:relative!important;
-    inset:auto!important;
-    z-index:5!important;
-    flex:0 0 auto!important;
+    order:0!important;
+    position:absolute!important;
+    left:8px!important;
+    right:8px!important;
+    top:auto!important;
+    bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;
+    z-index:50!important;
+    flex:none!important;
     flex-shrink:0!important;
     width:auto!important;
     max-width:none!important;
-    margin:6px 8px calc(4px + env(safe-area-inset-bottom,0px))!important;
+    margin:0!important;
     box-sizing:border-box!important;
   }
 }
