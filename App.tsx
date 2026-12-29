@@ -209,20 +209,18 @@ function App() {
       if (!active) return;
       currentUserId = data.session?.user?.id || null;
       setPresenceUserId(currentUserId);
-      if (currentUserId) void supabase.from("profiles").update({ is_signed_in: true }).eq("id", currentUserId);
+    }).catch(() => {
+      if (active && navigator.onLine) setPresenceUserId(null);
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUserId = session?.user?.id || null;
       if (event === "SIGNED_IN" && nextUserId) {
         currentUserId = nextUserId;
         setPresenceUserId(nextUserId);
-        window.setTimeout(() => { void supabase.from("profiles").update({ is_signed_in: true }).eq("id", nextUserId); }, 0);
       }
       if (event === "SIGNED_OUT") {
-        const previousUserId = currentUserId;
         currentUserId = null;
         setPresenceUserId(null);
-        if (previousUserId) window.setTimeout(() => { void supabase.from("profiles").update({ is_signed_in: false }).eq("id", previousUserId); }, 0);
       }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
@@ -705,7 +703,7 @@ function App() {
   async function switchCreatorAccount() {
     setSettingsBusy(true);
     try {
-      const { error: signOutError } = await supabase.auth.signOut();
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
       if (signOutError) throw signOutError;
       setSettingsOpen(false);
       setSection("Creators");
