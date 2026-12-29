@@ -3323,3 +3323,14 @@ body{font-size:16px}
 .app-footer-copyright-symbol{display:inline-grid;place-items:center;width:17px;height:17px;font-family:Arial,sans-serif;font-size:15px;font-weight:800;line-height:1;letter-spacing:0}
 .app-footer-motto{font-weight:800}
 @media(max-width:760px){.app-footer{gap:11px}.app-footer-copyright-symbol{width:18px;height:18px;font-size:16px}.app-footer-motto{position:relative;padding-left:11px}.app-footer-motto:before{content:"";position:absolute;left:0;top:50%;width:1px;height:13px;transform:translateY(-50%);background:currentColor;opacity:.55}}
+
+.lumen-alert-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:20px;background:rgba(8,12,17,.58);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:lumen-alert-fade-in .16s ease-out}
+.lumen-alert-card{position:relative;width:min(100%,330px);padding:25px 23px 20px;border:1px solid rgba(255,255,255,.13);border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(77,112,139,.22),transparent 58%),linear-gradient(145deg,#202831,#12181e);color:#f6f8fa;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.38);animation:lumen-alert-card-in .2s ease-out}
+.lumen-alert-close{position:absolute;top:11px;right:11px;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(255,255,255,.07);color:#dce4ea}
+.lumen-alert-icon{width:46px;height:46px;margin:0 auto 13px;display:grid;place-items:center;border:1px solid rgba(167,193,211,.22);border-radius:15px;background:rgba(119,153,177,.13);color:#d8e7f1}
+.lumen-alert-card h2{margin:0 24px 7px;color:#fff;font-size:17px;font-weight:800;letter-spacing:-.25px}
+.lumen-alert-card p{margin:0 auto;color:#c3cbd2;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.lumen-alert-dismiss{width:100%;min-height:39px;margin-top:19px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:#f2f5f7;color:#17212a;font-size:12px;font-weight:800}
+@keyframes lumen-alert-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes lumen-alert-card-in{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){.lumen-alert-card{width:min(100%,310px);padding:23px 19px 18px;border-radius:18px}.lumen-alert-card h2{font-size:16px}}
