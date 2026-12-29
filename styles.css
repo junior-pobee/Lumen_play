@@ -3309,4 +3309,4 @@ body{font-size:16px}
 @media(max-width:760px){.home-media-tabs-lower{width:calc(100% + 34px)!important;margin-top:30px!important}.home-media-tabs-lower .home-news-tab,.home-media-tabs-lower .home-radio-tab{height:36px!important;min-width:80px!important;font-size:9px!important}.app-footer{font-size:10px}}
 .page-heading-row>button.outline-action{background:#000!important;border-color:#000!important;color:#fff!important}
 .page-heading-row>button.outline-action svg{color:#fff!important;stroke:#fff!important}
-.creator-platform .creator-tabs button:nth-child(1) svg,.creator-platform .creator-tabs button:nth-child(3) svg,.creator-platform .creator-tabs button:nth-child(4) svg{color:#fff!important;stroke:#fff!important;fill:#fff!important}
+.creator-platform .creator-tabs button:nth-child(1) svg,.creator-platform .creator-tabs button:nth-child(2) svg,.creator-platform .creator-tabs button:nth-child(3) svg,.creator-platform .creator-tabs button:nth-child(4) svg{color:#fff!important;stroke:#fff!important;fill:#fff!important}
