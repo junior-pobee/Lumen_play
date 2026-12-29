@@ -3306,7 +3306,7 @@ body{font-size:16px}
 .home-media-tabs-lower .home-radio-tab:after{right:-1px!important;left:auto!important;border-radius:0 0 0 3px!important}
 .feature-strip .feature-symbol{display:grid;place-items:center}
 .app-footer{font-size:11px;font-weight:800}
-@media(max-width:760px){.home-media-tabs-lower{width:calc(100% + 34px)!important;margin-top:30px!important}.home-media-tabs-lower .home-news-tab,.home-media-tabs-lower .home-radio-tab{height:36px!important;min-width:80px!important;font-size:9px!important}.app-footer{flex-wrap:nowrap;align-items:center;gap:6px;font-size:clamp(6px,2vw,8px);letter-spacing:.04em;white-space:nowrap}.app-footer>span{flex:0 0 auto;white-space:nowrap}}
+@media(max-width:760px){.home-media-tabs-lower{width:calc(100% + 34px)!important;margin-top:30px!important}.home-media-tabs-lower .home-news-tab,.home-media-tabs-lower .home-radio-tab{height:36px!important;min-width:80px!important;font-size:9px!important}.app-footer{flex-wrap:nowrap;align-items:center;justify-content:center;gap:8px;font-size:clamp(9px,2.9vw,11px);letter-spacing:.02em;white-space:nowrap}.app-footer>span{flex:0 0 auto;white-space:nowrap}}
 .page-heading-row>button.outline-action{background:#000!important;border-color:#000!important;color:#fff!important}
 .page-heading-row>button.outline-action svg{color:#fff!important;stroke:#fff!important}
 .creator-platform .creator-tabs button:nth-child(1) svg,.creator-platform .creator-tabs button:nth-child(2) svg,.creator-platform .creator-tabs button:nth-child(3) svg,.creator-platform .creator-tabs button:nth-child(4) svg{color:#fff!important;stroke:#fff!important;fill:#fff!important}
