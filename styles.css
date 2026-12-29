@@ -3401,3 +3401,6 @@ body{font-size:16px}
 .lumen-profile-popup-stats>button+button{border-left:1px solid #444;border-radius:0}
 .lumen-profile-popup-stats>button b{color:#fff;font-size:21px;font-weight:850;line-height:1.1}
 @media(max-width:480px){.lumen-profile-popup-stats>button b{font-size:19px}}
+
+
+@media(max-width:760px){.sidebar .side-nav .nav-item.active{box-shadow:none!important}}
