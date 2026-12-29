@@ -294,9 +294,6 @@ function App() {
     let reconnectTimer: number | undefined;
     const handleOffline = () => {
       setIsOnline(false);
-      setVideos([]);
-      setTrending([]);
-      setSelected(null);
       setLoading(false);
       setError("");
     };
@@ -527,7 +524,6 @@ function App() {
 
   async function searchVideos(term = query) {
     if (!navigator.onLine) {
-      setVideos([]);
       setError("Connect to the internet to load YouTube videos and Explore.");
       return;
     }
@@ -818,7 +814,7 @@ function App() {
                 <button className="text-action" onClick={() => selectSection("Trending")}>Explore trending <ArrowRight size={15} /></button>
               </div>
               {isOnline && error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
-              {isOnline ? <VideoGrid items={trending.slice(0, 6)} /> : <OfflineNotice detail="Connect to the internet to bring your videos back." />}
+              {trending.length ? <VideoGrid items={trending.slice(0, 6)} /> : !isOnline ? <OfflineNotice detail="Connect to the internet to load trending videos." /> : <VideoGrid items={trending.slice(0, 6)} />}
               <div className="home-media-tabs home-media-tabs-lower"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>
               <div className="feature-strip">
                 <div className="feature-symbol"><Camera size={20} /></div>
@@ -837,12 +833,12 @@ function App() {
                 {section === "Discover" && <div className="category-row">{categories.map(category => <button className={activeCategory === category ? "selected" : ""} key={category} onClick={() => { setActiveCategory(category); if (category !== "All") { setQuery(category); searchVideos(category); } }}>{category}</button>)}</div>}
               </section>
               {isOnline && error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
-              {!isOnline && (section === "Discover" || section === "Trending") ? <OfflineNotice detail="Connect to the internet to bring your videos back." /> : <VideoGrid items={visibleVideos} />}
+              {!isOnline && (section === "Discover" || section === "Trending") && !visibleVideos.length ? <OfflineNotice detail="Connect to the internet to load videos in this section." /> : <VideoGrid items={visibleVideos} />}
             </>
           )}
           <div className={"radio-persistent-player " + (section === "Radio" ? "active" : "")} aria-hidden={section !== "Radio"}><RadioPanel active={section === "Radio"} onSwitchYouTube={() => selectSection("Home")} /></div>
           <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} onlineUserIds={onlineUserIds} />
-          {section !== "Chat" && <footer className="app-footer"><span>© {new Date().getFullYear()} LUMEN PLAY</span><span>DISCOVER · WATCH · REPEAT</span></footer>}
+          {section !== "Chat" && <footer className="app-footer"><span className="app-footer-copyright"><span className="app-footer-copyright-symbol">©</span> {new Date().getFullYear()} LUMEN PLAY</span><span className="app-footer-motto">DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
       {profilePopupLoading && <div className="lumen-profile-popup-overlay" role="status"><div className="lumen-profile-popup-card"><span className="loader-ring" /><p>Opening profile…</p></div></div>}
