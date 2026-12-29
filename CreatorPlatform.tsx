@@ -370,18 +370,39 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   useEffect(() => {
     let alive = true;
+    const restoreSession = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!alive) return;
+        if (sessionData.session?.user) {
+          setUser(sessionData.session.user);
+          setAuthReady(true);
+        } else if (navigator.onLine) {
+          setUser(null);
+          setAuthReady(true);
+        }
+      } catch {
+        if (alive && navigator.onLine) setAuthReady(true);
+      }
+    };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      if (session?.user) setUser(session.user);
-      else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") setUser(null);
-      if (event === "INITIAL_SESSION") setAuthReady(true);
+      if (session?.user) {
+        setUser(session.user);
+        setAuthReady(true);
+      } else if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && navigator.onLine)) {
+        setUser(null);
+        setAuthReady(true);
+      }
     });
-    void supabase.auth.getSession().then(({ data: sessionData }) => {
-      if (!alive) return;
-      setUser(sessionData.session?.user ?? null);
-      setAuthReady(true);
-    }).catch(() => { if (alive) setAuthReady(true); });
-    return () => { alive = false; data.subscription.unsubscribe(); };
+    const handleOnline = () => { void restoreSession(); };
+    window.addEventListener("online", handleOnline);
+    void restoreSession();
+    return () => {
+      alive = false;
+      window.removeEventListener("online", handleOnline);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -854,8 +875,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
   async function signOut() {
     await removeCurrentDevicePushSubscription();
-    if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     showAutoDismissMessage("You have signed out.");
   }
 
