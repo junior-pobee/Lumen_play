@@ -7,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
 import { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import LumenPlayGroups from "./src/LumenPlayGroups";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
@@ -75,7 +75,7 @@ type CreatorVideo = {
   thumbnail_path?: string | null;
   thumbnailUrl?: string;
   mime_type: string;
-  edit_settings?: { caption?: string; text?: string; sticker?: string; filter?: string } | null;
+  edit_settings?: { caption?: string; text?: string; sticker?: string; filter?: string; post_type?: "text" | "image" | "file"; file_name?: string } | null;
   file_size: number;
   download_allowed: boolean;
   created_at: string;
@@ -176,15 +176,26 @@ function downloadBlobWithProgress(url: string, onProgress: (value: number) => vo
   });
 }
 
+function renderPostText(value: string) {
+  const parts = value.split(/((?:https?:\/\/|www\.)[^\s<]+)/gi);
+  return parts.map((part, index) => {
+    if (/^(?:https?:\/\/|www\.)/i.test(part)) {
+      const href = /^https?:\/\//i.test(part) ? part : "https://" + part;
+      return <a key={index} href={href} target="_blank" rel="noopener noreferrer">{part}</a>;
+    }
+    return part;
+  });
+}
+
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-function uploadWithProgress(file: File, path: string, token: string, onProgress: (value: number) => void) {
+function uploadWithProgress(file: File, path: string, token: string, onProgress: (value: number) => void, storageBucket = bucket) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", SUPABASE_URL + "/storage/v1/object/" + bucket + "/" + path.split("/").map(encodeURIComponent).join("/"));
+    xhr.open("POST", SUPABASE_URL + "/storage/v1/object/" + storageBucket + "/" + path.split("/").map(encodeURIComponent).join("/"));
     xhr.setRequestHeader("Authorization", "Bearer " + token);
     xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
     xhr.setRequestHeader("Content-Type", (file.type || "application/octet-stream").split(";")[0].trim().toLowerCase());
@@ -237,6 +248,11 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [description, setDescription] = useState("");
   const [downloadAllowed, setDownloadAllowed] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [postComposerMode, setPostComposerMode] = useState<"video" | "image" | "file" | "text">("video");
+  const [postAssetFile, setPostAssetFile] = useState<File | null>(null);
+  const [postAssetPreviewUrl, setPostAssetPreviewUrl] = useState("");
+  const [postText, setPostText] = useState("");
+  const [postCaption, setPostCaption] = useState("");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -256,6 +272,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
 
 
   const editorUrlRef = useRef("");
+  const postAssetsBucket = "creator-post-assets";
   const [uploadProgress, setUploadProgress] = useState(0);
   const [publishStage, setPublishStage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1396,7 +1413,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setComments(current => { const next = { ...current }; delete next[video.id]; return next; });
       setCommentCounts(current => { const next = { ...current }; delete next[video.id]; return next; });
       setOpenComments(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(video.id + ":"))));
-      const { error: storageError } = await supabase.storage.from(bucket).remove([video.storage_path]);
+      const storageBucket = video.mime_type.startsWith("video/") ? bucket : postAssetsBucket;
+      const { error: storageError } = await supabase.storage.from(storageBucket).remove([video.storage_path]);
       setMessage(storageError ? "The post was deleted for everyone. Its video file could not be removed from storage." : "Your post has been deleted for everyone.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The post could not be deleted.");
@@ -1512,6 +1530,16 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }, [cameraStream]);
 
   useEffect(() => {
+    if (!postAssetFile || !postAssetFile.type.startsWith("image/")) {
+      setPostAssetPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(postAssetFile);
+    setPostAssetPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [postAssetFile]);
+
+  useEffect(() => {
     if (!file) {
       setStudioPreviewUrl("");
       return;
@@ -1584,6 +1612,73 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setMode("feed");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The upload could not be completed.");
+    } finally {
+      setBusy(false);
+      setPublishStage("");
+    }
+  }
+
+  async function publishOtherPost(event: FormEvent) {
+    event.preventDefault();
+    if (!user) return setMessage("Sign in before publishing.");
+    if (!navigator.onLine) return setMessage("Connect to the internet to publish a post.");
+    const postType = postComposerMode;
+    if (postType === "text" && !postText.trim()) return setMessage("Write something before publishing.");
+    if ((postType === "image" || postType === "file") && !postAssetFile) return setMessage("Choose a file first.");
+    if (postAssetFile && postAssetFile.size > 50 * 1024 * 1024) return setMessage("This file is larger than the 50 MB limit.");
+    const allowedFileTypes = new Set([
+      "application/pdf", "text/plain", "text/csv", "application/rtf", "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+      "application/vnd.oasis.opendocument.presentation", "application/zip"
+    ]);
+    if (postType === "image" && postAssetFile && !postAssetFile.type.startsWith("image/")) return setMessage("Choose an image file.");
+    if (postType === "file" && postAssetFile && !allowedFileTypes.has(postAssetFile.type.split(";")[0].toLowerCase())) return setMessage("Choose a supported document, text, spreadsheet, presentation or ZIP file.");
+    setBusy(true);
+    setMessage("");
+    setUploadProgress(0);
+    setPublishStage("Preparing your post…");
+    let uploadedPath = "";
+    try {
+      const uploadFile = postType === "text"
+        ? new File([postText.trim()], "lumen-play-text-post.txt", { type: "text/plain" })
+        : postAssetFile as File;
+      const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      uploadedPath = user.id + "/" + crypto.randomUUID() + "-" + safeName;
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error("Your session expired. Sign in again.");
+      setPublishStage("Uploading your post…");
+      await uploadWithProgress(uploadFile, uploadedPath, sessionData.session.access_token, setUploadProgress, postAssetsBucket);
+      setPublishStage("Publishing your post…");
+      const descriptionValue = postType === "text" ? postText.trim() : postCaption.trim();
+      const titleValue = postType === "text" ? "Text post" : postCaption.trim().slice(0, 140) || uploadFile.name.slice(0, 140);
+      const { error } = await supabase.from("videos").insert({
+        user_id: user.id,
+        title: titleValue,
+        description: descriptionValue,
+        storage_path: uploadedPath,
+        mime_type: uploadFile.type.split(";")[0].trim().toLowerCase() || "application/octet-stream",
+        file_size: uploadFile.size,
+        edit_settings: { post_type: postType, file_name: uploadFile.name },
+        download_allowed: downloadAllowed,
+        visibility: "public",
+        status: "published"
+      });
+      if (error) throw error;
+      setPostAssetFile(null);
+      setPostText("");
+      setPostCaption("");
+      setDownloadAllowed(false);
+      setUploadProgress(100);
+      setMessage("Your post is now published.");
+      await loadFeed();
+      setMode("feed");
+      setPostComposerMode("video");
+    } catch (error) {
+      if (uploadedPath) await supabase.storage.from(postAssetsBucket).remove([uploadedPath]);
+      setMessage(error instanceof Error ? error.message : "Your post could not be published.");
     } finally {
       setBusy(false);
       setPublishStage("");
@@ -1740,7 +1835,16 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   async function playCreatorVideo(video: CreatorVideo): Promise<string> {
     if (activePlaybackId === video.id && video.playbackUrl) return video.playbackUrl;
     setLoadingPlaybackId(video.id);
+    if (video.edit_settings?.post_type === "text") {
+      setLoadingPlaybackId(null);
+      return "";
+    }
     if (!navigator.onLine) {
+      if (!video.mime_type.startsWith("video/")) {
+        setMessage("Connect to the internet to open this attachment.");
+        setLoadingPlaybackId(null);
+        return "";
+      }
       const savedVideos = await readOfflineVideos();
       const savedVideo = savedVideos.find(item => item.id === video.id);
       if (!savedVideo) {
@@ -1755,7 +1859,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setLoadingPlaybackId(null);
       return offlinePlaybackUrl;
     }
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(video.storage_path, 3600);
+    const storageBucket = video.mime_type.startsWith("video/") ? bucket : postAssetsBucket;
+    const { data, error } = await supabase.storage.from(storageBucket).createSignedUrl(video.storage_path, 3600);
     if (error || !data?.signedUrl) {
       setMessage(error?.message || "This video could not be opened.");
       setLoadingPlaybackId(null);
@@ -1885,7 +1990,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         </div>
       ) : (
         <>
-          {mode === "upload" && <section className="creator-upload-card lumen-video-studio">
+          {mode === "upload" && <section className="creator-upload-card">
+            <div className="creator-post-composer-tabs"><button type="button" className={postComposerMode === "video" ? "selected" : ""} onClick={() => setPostComposerMode("video")}><Camera size={16} /> Video</button><button type="button" className={postComposerMode === "image" ? "selected" : ""} onClick={() => { setPostComposerMode("image"); setPostAssetFile(null); }}><ImageIcon size={16} /> Image</button><button type="button" className={postComposerMode === "file" ? "selected" : ""} onClick={() => { setPostComposerMode("file"); setPostAssetFile(null); }}><Paperclip size={16} /> File</button><button type="button" className={postComposerMode === "text" ? "selected" : ""} onClick={() => { setPostComposerMode("text"); setPostAssetFile(null); }}><Pencil size={16} /> Write a post</button></div>
+            {postComposerMode === "video" && <div className="lumen-video-studio">
             <div className="upload-card-title"><Camera size={22} /><div><h2>Create a video</h2><p>Record with your camera or select a video, then edit it before publishing.</p></div></div>
             {!file && <div className="lumen-studio-source">
               {!cameraStream ? <><button type="button" className="lumen-studio-record" onClick={() => void openCamera()}><Camera size={20} /><b>Record a live video</b><span>Use your phone or computer camera</span></button><label className="file-drop"><UploadCloud size={24} /><b>Choose an existing video</b><span>MP4, WebM or MOV · maximum 200 MB</span><input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" onChange={event => setFile(event.target.files?.[0] || null)} /></label></> : <div className="lumen-camera-stage"><video ref={cameraVideoRef} autoPlay muted playsInline /><div className="lumen-camera-controls"><span>{recording ? "● Recording · " + Math.floor(recordingSeconds / 60) + ":" + String(recordingSeconds % 60).padStart(2,"0") : "Camera ready"}</span>{recording ? <button type="button" className="lumen-record-stop" onClick={stopRecording}>Stop recording</button> : <button type="button" className="lumen-record-start" onClick={startRecording}>Start recording</button>}<button type="button" className="lumen-camera-cancel" onClick={stopCamera}>Close camera</button></div><small>Maximum recording length: 3 minutes</small></div>}
@@ -1909,6 +2016,23 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
               <button className="primary-action" disabled={busy || !file || studioRendering}>{busy ? "Publishing..." : "Publish video"}</button>
             </form>
             {studioError && !file && <small className="lumen-studio-error">{studioError}</small>}
+            </div>}
+            {(postComposerMode === "image" || postComposerMode === "file") && <form className="creator-post-asset-composer" onSubmit={publishOtherPost}>
+              <div className="upload-card-title">{postComposerMode === "image" ? <ImageIcon size={22} /> : <FileText size={22} />}<div><h2>{postComposerMode === "image" ? "Share an image" : "Share a file"}</h2><p>{postComposerMode === "image" ? "Choose a picture from your device and add a caption." : "Attach a document, spreadsheet, presentation or other supported file."}</p></div></div>
+              <label className="file-drop"><UploadCloud size={24} /><b>{postComposerMode === "image" ? "Choose an image" : "Choose a file"}</b><span>{postComposerMode === "image" ? "JPG, PNG, GIF, WebP and other image formats · maximum 50 MB" : "PDF, Word, Excel, PowerPoint, text, CSV, ODT, ODS, ODP or ZIP · maximum 50 MB"}</span><input type="file" accept={postComposerMode === "image" ? "image/*" : ".pdf,.txt,.csv,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip"} onChange={event => setPostAssetFile(event.target.files?.[0] || null)} /></label>
+              {postAssetFile && <div className="creator-post-selected-file">{postAssetPreviewUrl && <img src={postAssetPreviewUrl} alt="Selected image preview" />}<span><b>{postAssetFile.name}</b><small>{formatSize(postAssetFile.size)}</small></span><button type="button" onClick={() => setPostAssetFile(null)}>Remove</button></div>}
+              <label>Caption<textarea rows={3} maxLength={5000} value={postCaption} onChange={event => setPostCaption(event.target.value)} placeholder="Write something about this post…"></textarea></label>
+              <label className="download-consent"><input type="checkbox" checked={downloadAllowed} onChange={event => setDownloadAllowed(event.target.checked)} /> Allow viewers to download this post</label>
+              {busy && <div className="creator-publish-status" role="status" aria-live="polite"><span className="creator-publish-spinner" /><div className="creator-publish-copy"><b>{publishStage || "Publishing your post…"}</b><small>{publishStage.includes("Uploading") ? uploadProgress + "% uploaded" : "Please keep this page open while Lumen Play finishes."}</small>{publishStage.includes("Uploading") && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /></div>}</div></div>}
+              <button className="primary-action" disabled={busy || !postAssetFile}>{busy ? "Publishing…" : "Publish post"}</button>
+            </form>}
+            {postComposerMode === "text" && <form className="creator-post-text-composer" onSubmit={publishOtherPost}>
+              <div className="upload-card-title"><Pencil size={22} /><div><h2>Write a post</h2><p>Share an update with text and clickable links.</p></div></div>
+              <textarea rows={8} maxLength={5000} value={postText} onChange={event => setPostText(event.target.value)} placeholder="What's on your mind?" required />
+              <div className="creator-post-link-hint">Links beginning with https:// or www. will be clickable after publishing.</div>
+              {busy && <div className="creator-publish-status" role="status" aria-live="polite"><span className="creator-publish-spinner" /><div className="creator-publish-copy"><b>{publishStage || "Publishing your post…"}</b><small>{publishStage.includes("Uploading") ? uploadProgress + "% uploaded" : "Please keep this page open while Lumen Play finishes."}</small>{publishStage.includes("Uploading") && <div className="upload-progress"><span style={{ width: uploadProgress + "%" }} /></div>}</div></div>}
+              <button className="primary-action" disabled={busy || !postText.trim()}>{busy ? "Publishing…" : "Publish post"}</button>
+            </form>}
           </section>}
           {mode === "profile" && profile && <div className="creator-profile-card"><button type="button" className="creator-avatar-large" onClick={() => onOpenProfile?.(profile)}>{profile.avatar_path ? <img src={getAvatarUrl(profile.avatar_path)} alt="Your profile" /> : (profile.display_name || profile.username).slice(0, 1).toUpperCase()}</button><h2>{profile.display_name || profile.username}</h2><p className="lumen-username">@{profile.username}</p><div className="creator-follow-stats creator-own-stats"><button onClick={() => openFollowList("followers", profile.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", profile.id)}><b>{followingCount}</b> Following</button></div><div className={"creator-account-status " + (profile.is_deactivated ? "deactivated" : "active")}><b>{profile.is_deactivated ? "Account deactivated" : "Account active"}</b><span>{profile.is_deactivated ? "Your account is hidden from Explore and creator searches. Your videos, messages, followers and profile data are safely preserved." : "Your creator account is visible in Explore and creator searches, even when you sign out."}</span>{profile.is_deactivated ? <button type="button" className="primary-action" onClick={() => void reactivateAccount()} disabled={deactivationBusy}>{deactivationBusy ? "Reactivating…" : "Reactivate account"}</button> : <button type="button" className="outline-action" onClick={openDeactivationDialog}>Deactivate account</button>}</div><form className="creator-profile-edit" onSubmit={saveProfile}><label className="avatar-upload-label"><Camera size={16} /> Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { const selected = event.target.files?.[0]; if (selected) uploadAvatar(selected); event.currentTarget.value = ""; }} /></label><label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value.toLowerCase())} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /><small className="auth-field-hint">Your username is unique. Use 3–24 letters, numbers or underscores. Changes update your public profile across devices.</small></label><label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} /></label><label>Creator bio<textarea rows={4} value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={500} placeholder="Tell people what you create" /></label><label>Website<input type="text" value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://yourwebsite.com" /></label><label>Instagram<input type="text" value={editInstagram} onChange={event => setEditInstagram(event.target.value)} placeholder="https://instagram.com/username" /></label><label>TikTok<input type="text" value={editTikTok} onChange={event => setEditTikTok(event.target.value)} placeholder="https://tiktok.com/@username" /></label><label>YouTube<input type="text" value={editYouTube} onChange={event => setEditYouTube(event.target.value)} placeholder="https://youtube.com/@channel" /></label><label>LinkedIn<input type="text" value={editLinkedIn} onChange={event => setEditLinkedIn(event.target.value)} placeholder="https://linkedin.com/in/username" /></label><button className="primary-action" disabled={busy}>Save profile</button><button type="button" className="primary-action creator-install-action" onClick={() => void installApp()} disabled={appInstalled}>{appInstalled ? <><Download size={16} /> App installed</> : <><Download size={16} /> {installPrompt ? "Install Lumen Play" : "Install App"}</>}</button></form><button className="outline-action" onClick={() => copyProfileLink(profile)}><Copy size={15} /> Copy public profile link</button><button type="button" className="creator-explore-visibility-trigger" onClick={profile?.is_explore_visible === false ? () => void enableExploreVisibility() : openExploreVisibilityDialog} disabled={exploreVisibilityBusy}>{profile?.is_explore_visible === false ? <><Eye size={15} /> {exploreVisibilityBusy ? "Enabling Explore…" : "Show me in Explore"}</> : <><EyeOff size={15} /> Hide me from Explore</>}</button><button type="button" className="creator-delete-account-trigger" onClick={openDeleteAccountDialog}><Trash2 size={15} /> Delete account permanently</button></div>}
           {mode === "creators" && !isOnline && !creators.length && <OfflineNotice detail="Creator Explore is unavailable offline. Connect to the internet to discover people." />}
@@ -1925,11 +2049,15 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
                 <div className="creator-status-progress">{statusPlaylist.map((item,index) => <span key={item.id} className={index <= statusIndex ? "complete" : ""}><i /></span>)}</div>
                 <header className="creator-status-viewer-head"><button type="button" className="creator-status-viewer-profile" onClick={() => { const creator=statusPlaylist[statusIndex].profiles; if(creator) openCreator(creator); }}><span className="creator-status-avatar">{statusPlaylist[statusIndex].profiles?.avatar_path ? <img src={getAvatarUrl(statusPlaylist[statusIndex].profiles?.avatar_path)} alt="" /> : (statusPlaylist[statusIndex].profiles?.display_name || statusPlaylist[statusIndex].profiles?.username || "C").slice(0,1).toUpperCase()}</span><span><b>{statusPlaylist[statusIndex].profiles?.display_name || statusPlaylist[statusIndex].profiles?.username || "Creator"}</b><small>{new Date(statusPlaylist[statusIndex].created_at).toLocaleString()}</small></span></button><button type="button" className="creator-status-viewer-close" onClick={() => setStatusViewerOpen(false)} aria-label="Close status"><X size={21} /></button></header>
                 <button type="button" className="creator-status-nav creator-status-prev" onClick={() => setStatusIndex(index => Math.max(0,index-1))} disabled={statusIndex===0} aria-label="Previous status">‹</button>
-                <div className="creator-status-media">{statusPlaylist[statusIndex].playbackUrl && activePlaybackId===statusPlaylist[statusIndex].id ? <video src={statusPlaylist[statusIndex].playbackUrl} controls autoPlay playsInline onPlay={event => { document.querySelectorAll("video").forEach(other => { if(other!==event.currentTarget) other.pause(); }); }} style={{filter:getCreatorVideoFilter(statusPlaylist[statusIndex].edit_settings?.filter)}} /> : <button type="button" className="creator-status-play" onClick={() => void playCreatorVideo(statusPlaylist[statusIndex])}><Play size={34} /> Play status</button>}
+                <div className="creator-status-media">
+                  {statusPlaylist[statusIndex].edit_settings?.post_type === "text" ? <div className="creator-status-text-post">{renderPostText(statusPlaylist[statusIndex].description)}</div> :
+                    statusPlaylist[statusIndex].mime_type.startsWith("image/") ? (statusPlaylist[statusIndex].playbackUrl && activePlaybackId === statusPlaylist[statusIndex].id ? <img src={statusPlaylist[statusIndex].playbackUrl} alt={statusPlaylist[statusIndex].title} /> : <button type="button" className="creator-status-play" onClick={() => void playCreatorVideo(statusPlaylist[statusIndex])}><ImageIcon size={30} /> View image</button>) :
+                    statusPlaylist[statusIndex].mime_type.startsWith("video/") ? (statusPlaylist[statusIndex].playbackUrl && activePlaybackId===statusPlaylist[statusIndex].id ? <video src={statusPlaylist[statusIndex].playbackUrl} controls autoPlay playsInline onPlay={event => { document.querySelectorAll("video").forEach(other => { if(other!==event.currentTarget) other.pause(); }); }} style={{filter:getCreatorVideoFilter(statusPlaylist[statusIndex].edit_settings?.filter)}} /> : <button type="button" className="creator-status-play" onClick={() => void playCreatorVideo(statusPlaylist[statusIndex])}><Play size={34} /> Play status</button>) :
+                    statusPlaylist[statusIndex].playbackUrl && activePlaybackId === statusPlaylist[statusIndex].id ? <a className="creator-status-file-link" href={statusPlaylist[statusIndex].playbackUrl} target="_blank" rel="noopener noreferrer" download={statusPlaylist[statusIndex].edit_settings?.file_name || statusPlaylist[statusIndex].title}><FileText size={28} /><b>{statusPlaylist[statusIndex].edit_settings?.file_name || statusPlaylist[statusIndex].title}</b><span>Open or download file</span></a> : <button type="button" className="creator-status-play" onClick={() => void playCreatorVideo(statusPlaylist[statusIndex])}><FileText size={30} /> Open file</button>}
                   <div className="creator-video-edit-overlay">{statusPlaylist[statusIndex].edit_settings?.sticker && <span>{statusPlaylist[statusIndex].edit_settings.sticker}</span>}{statusPlaylist[statusIndex].edit_settings?.text && <b>{statusPlaylist[statusIndex].edit_settings.text}</b>}{statusPlaylist[statusIndex].edit_settings?.caption && <small>{statusPlaylist[statusIndex].edit_settings.caption}</small>}</div>
                 </div>
                 <button type="button" className="creator-status-nav creator-status-next" onClick={() => { const next=statusIndex+1; if(next<statusPlaylist.length){setStatusIndex(next); void recordStatusView(statusPlaylist[next]); void playCreatorVideo(statusPlaylist[next]);} else setStatusViewerOpen(false); }} aria-label="Next status">›</button>
-                <div className="creator-status-viewer-bottom"><div className="creator-status-caption"><b>{statusPlaylist[statusIndex].title}</b><p>{statusPlaylist[statusIndex].description}</p></div><div className="creator-status-actions"><button type="button" onClick={() => void toggleLike(statusPlaylist[statusIndex])} className={statusPlaylist[statusIndex].liked ? "liked" : ""}><Heart size={18} fill={statusPlaylist[statusIndex].liked ? "currentColor" : "none"} /> {statusPlaylist[statusIndex].likes || 0}</button><button type="button" onClick={() => toggleComments(statusPlaylist[statusIndex].id)}><MessageCircle size={18} /> Reply</button><button type="button" onClick={() => void shareVideo(statusPlaylist[statusIndex])}><Share2 size={18} /> Share</button>{statusPlaylist[statusIndex].download_allowed && <button type="button" onClick={() => void downloadVideo(statusPlaylist[statusIndex])}><Download size={18} /> Save</button>}{user?.id===statusPlaylist[statusIndex].user_id && <button type="button" onClick={() => void loadStatusActivity(statusPlaylist[statusIndex])}><Eye size={18} /> {statusViewCounts[statusPlaylist[statusIndex].id] ?? "Views"}</button>}</div>
+                <div className="creator-status-viewer-bottom"><div className="creator-status-caption"><b>{statusPlaylist[statusIndex].title}</b>{statusPlaylist[statusIndex].edit_settings?.post_type !== "text" && <p>{renderPostText(statusPlaylist[statusIndex].description)}</p>}</div><div className="creator-status-actions"><button type="button" onClick={() => void toggleLike(statusPlaylist[statusIndex])} className={statusPlaylist[statusIndex].liked ? "liked" : ""}><Heart size={18} fill={statusPlaylist[statusIndex].liked ? "currentColor" : "none"} /> {statusPlaylist[statusIndex].likes || 0}</button><button type="button" onClick={() => toggleComments(statusPlaylist[statusIndex].id)}><MessageCircle size={18} /> Reply</button><button type="button" onClick={() => void shareVideo(statusPlaylist[statusIndex])}><Share2 size={18} /> Share</button>{statusPlaylist[statusIndex].download_allowed && statusPlaylist[statusIndex].mime_type.startsWith("video/") && <button type="button" onClick={() => void downloadVideo(statusPlaylist[statusIndex])}><Download size={18} /> Save offline</button>}{user?.id===statusPlaylist[statusIndex].user_id && <button type="button" onClick={() => void loadStatusActivity(statusPlaylist[statusIndex])}><Eye size={18} /> {statusViewCounts[statusPlaylist[statusIndex].id] ?? "Views"}</button>}</div>
                   {openComments[statusPlaylist[statusIndex].id] && <div className="creator-status-replies">{(comments[statusPlaylist[statusIndex].id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> {comment.body}</p>)}<form onSubmit={event => {event.preventDefault();void addComment(statusPlaylist[statusIndex].id);}}><input value={commentDrafts[statusPlaylist[statusIndex].id] || ""} onChange={event => setCommentDrafts(current => ({...current,[statusPlaylist[statusIndex].id]:event.target.value}))} placeholder="Reply to status..." /><button><MessageCircle size={15} /></button></form></div>}
                 </div>
                 {statusActivityVideo && <div className="creator-status-activity-backdrop" onClick={() => setStatusActivityVideo(null)}><section className="creator-status-activity" onClick={event => event.stopPropagation()}><header><div><b>Status activity</b><small>{statusViewCounts[statusActivityVideo.id] ?? statusActivity.viewers.length} views · {statusActivity.likers.length} likes</small></div><button type="button" onClick={() => setStatusActivityVideo(null)}><X size={18} /></button></header>{statusActivityLoading ? <p>Loading activity…</p> : <><div className="creator-status-activity-tabs"><b>Viewed by ({statusActivity.viewers.length})</b><b>Liked ({statusActivity.likers.length})</b></div><div className="creator-status-activity-list">{statusActivity.viewers.map(row => <div key={"v"+row.id}><span className="creator-status-avatar">{row.viewer?.avatar_path ? <img src={getAvatarUrl(row.viewer.avatar_path)} alt="" /> : (row.viewer?.display_name || row.viewer?.username || "U").slice(0,1).toUpperCase()}</span><span><b>{row.viewer?.display_name || row.viewer?.username || "Lumen Play member"}</b><small className="lumen-username">@{row.viewer?.username || "member"}</small></span><time>{new Date(row.viewed_at).toLocaleString()}</time></div>)}</div><div className="creator-status-activity-list">{statusActivity.likers.map(row => <div key={"l"+row.id}><span className="creator-status-avatar">{row.liker?.avatar_path ? <img src={getAvatarUrl(row.liker.avatar_path)} alt="" /> : (row.liker?.display_name || row.liker?.username || "U").slice(0,1).toUpperCase()}</span><span><b>{row.liker?.display_name || row.liker?.username || "Lumen Play member"}</b><small className="lumen-username">@{row.liker?.username || "member"}</small></span><time>Liked {new Date(row.created_at).toLocaleString()}</time></div>)}</div></>}</section></div>}
@@ -1941,8 +2069,8 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           {profilePreview && createPortal(<div className="creator-profile-preview" role="dialog" aria-modal="true" aria-label="Creator profile preview" onClick={() => setProfilePreview(null)} style={profileImageFullView ? { display: "none" } : undefined}><div className="creator-profile-preview-card" onClick={event => event.stopPropagation()}><button type="button" className="creator-profile-preview-avatar" onClick={() => { const imageUrl = getAvatarUrl(profilePreview.avatar_path); if (imageUrl) setProfileImageFullView(imageUrl); }} disabled={!profilePreview.avatar_path} aria-label="View full profile picture" style={{ padding: 0, border: 0, cursor: profilePreview.avatar_path ? "zoom-in" : "default", font: "inherit" }}>{profilePreview.avatar_path ? <img draggable={false} onContextMenu={event => event.preventDefault()} src={getAvatarUrl(profilePreview.avatar_path)} alt="" /> : (profilePreview.display_name || profilePreview.username).slice(0, 1).toUpperCase()}</button><h2>{profilePreview.display_name || profilePreview.username}</h2><p className="lumen-username">@{profilePreview.username}</p><p className="creator-bio">{profilePreview.bio || "Lumen Play creator"}</p><div className="creator-profile-preview-links">{profilePreview.website && <a href={getSocialUrl(profilePreview.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}{profilePreview.social_links?.instagram && <a href={getSocialHref(profilePreview.social_links.instagram, "instagram")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Instagram size={14} /> Instagram</a>}{profilePreview.social_links?.tiktok && <a href={getSocialHref(profilePreview.social_links.tiktok, "tiktok")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer">TikTok</a>}{profilePreview.social_links?.youtube && <a href={getSocialHref(profilePreview.social_links.youtube, "youtube")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Youtube size={14} /> YouTube</a>}{profilePreview.social_links?.linkedin && <a href={getSocialHref(profilePreview.social_links.linkedin, "linkedin")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Linkedin size={14} /> LinkedIn</a>}</div><span className="creator-profile-preview-hint">Tap outside to close</span></div></div>, document.body)}
           {expandedVideo && createPortal(<div className="creator-expanded-overlay" role="dialog" aria-modal="true" aria-label="Expanded video"><button className="creator-expanded-close" onClick={() => setExpandedVideo(null)} aria-label="Close expanded video"><X size={23} /></button><div className="creator-expanded-panel"><div className="creator-expanded-header"><div><b>{expandedVideo.title}</b><small className="lumen-username">@{expandedVideo.profiles?.username || "creator"}</small></div>{user?.id === expandedVideo.user_id && <button type="button" className="creator-expanded-delete" onClick={() => deletePost(expandedVideo)} disabled={busy}><Trash2 size={15} /> Delete post</button>}</div><div className="creator-video-media creator-expanded-media"><video controls autoPlay playsInline preload="auto" onPlay={event => { document.querySelectorAll("video").forEach(other => { if (other !== event.currentTarget) other.pause(); }); }} src={expandedVideo.playbackUrl} style={{ filter: getCreatorVideoFilter(expandedVideo.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{expandedVideo.edit_settings?.sticker && <span>{expandedVideo.edit_settings.sticker}</span>}{expandedVideo.edit_settings?.text && <b>{expandedVideo.edit_settings.text}</b>}{expandedVideo.edit_settings?.caption && <small>{expandedVideo.edit_settings.caption}</small>}</div></div><p>{expandedVideo.description}</p></div></div>, document.body)}
           {mode === "profile" && <div className="creator-video-grid">{videos.filter(video => video.user_id === user?.id).map(video => <article className="creator-video-card" key={video.id}>
-            <div className="creator-video-player">{video.playbackUrl ? <div className="creator-video-media"><video controls preload="metadata" onPlay={event => { document.querySelectorAll("video").forEach(other => { if (other !== event.currentTarget) other.pause(); }); }} src={video.playbackUrl} style={{ filter: getCreatorVideoFilter(video.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{video.edit_settings?.sticker && <span>{video.edit_settings.sticker}</span>}{video.edit_settings?.text && <b>{video.edit_settings.text}</b>}{video.edit_settings?.caption && <small>{video.edit_settings.caption}</small>}</div></div> : <span>Video unavailable</span>}</div>
-            <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · <span className="lumen-username">@{video.profiles?.username || "creator"}</span> · {formatSize(video.file_size)}</button><p>{video.description}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
+            <div className="creator-video-player">{video.edit_settings?.post_type === "text" ? <div className="creator-status-text-post">{renderPostText(video.description)}</div> : video.mime_type.startsWith("image/") ? (video.playbackUrl ? <img className="creator-profile-post-image" src={video.playbackUrl} alt={video.title} /> : <button type="button" className="creator-post-open-media" onClick={() => void playCreatorVideo(video)}><ImageIcon size={18} /> View image</button>) : video.mime_type.startsWith("video/") ? (video.playbackUrl ? <div className="creator-video-media"><video controls preload="metadata" onPlay={event => { document.querySelectorAll("video").forEach(other => { if (other !== event.currentTarget) other.pause(); }); }} src={video.playbackUrl} style={{ filter: getCreatorVideoFilter(video.edit_settings?.filter) }} /><div className="creator-video-edit-overlay">{video.edit_settings?.sticker && <span>{video.edit_settings.sticker}</span>}{video.edit_settings?.text && <b>{video.edit_settings.text}</b>}{video.edit_settings?.caption && <small>{video.edit_settings.caption}</small>}</div></div> : <span>Video unavailable</span>) : video.playbackUrl ? <a className="creator-post-open-media" href={video.playbackUrl} target="_blank" rel="noopener noreferrer" download={video.edit_settings?.file_name || video.title}><FileText size={18} /> {video.edit_settings?.file_name || video.title}</a> : <button type="button" className="creator-post-open-media" onClick={() => void playCreatorVideo(video)}><FileText size={18} /> Open file</button>}</div>
+            <div className="creator-video-body"><b>{video.title}</b><button className="creator-video-author" onClick={() => video.profiles && openCreator(video.profiles)}>{video.profiles?.display_name || video.profiles?.username || "Creator"} · <span className="lumen-username">@{video.profiles?.username || "creator"}</span> · {formatSize(video.file_size)}</button><p>{renderPostText(video.description)}</p><div className="creator-video-actions"><button onClick={() => toggleLike(video)} className={video.liked ? "liked" : ""}><Heart size={15} fill={video.liked ? "currentColor" : "none"} /> {video.likes || 0}</button><button className="creator-comment-trigger" onClick={() => toggleComments(video.id)} aria-expanded={!!openComments[video.id]}><MessageCircle size={15} /> Comments <span className="creator-comment-count">{commentCounts[video.id] ?? 0}</span></button><button onClick={() => shareVideo(video)}><Share2 size={15} /> Share</button>{user?.id === video.user_id && <button onClick={() => deletePost(video)} disabled={busy}><Trash2 size={15} /> Delete</button>}{video.download_allowed && video.mime_type.startsWith("video/") && <button onClick={() => downloadVideo(video)} disabled={busy}><Download size={15} /> Save offline</button>}</div>
               {openComments[video.id] && <div className="creator-comments">{(comments[video.id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> <small className="lumen-username">@{comment.profiles?.username || "creator"}</small> {comment.body}</p>)}
                 <form onSubmit={event => { event.preventDefault(); addComment(video.id); }}><input value={commentDrafts[video.id] || ""} onChange={event => setCommentDrafts(current => ({ ...current, [video.id]: event.target.value }))} placeholder="Write a comment..." /><button><MessageCircle size={14} /></button></form>
               </div>}
