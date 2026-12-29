@@ -293,24 +293,29 @@ function App() {
   }, []);
 
   useEffect(() => {
+    let reconnectTimer: number | undefined;
     const handleOffline = () => {
       setIsOnline(false);
       setVideos([]);
       setTrending([]);
       setSelected(null);
       setLoading(false);
-      setError("Connect to the internet to load YouTube videos and Explore.");
+      setError("");
     };
     const handleOnline = () => {
       setIsOnline(true);
       setError("");
-      if (API_KEY && section === "Home") void loadTrending();
-      if (API_KEY && section === "Trending") void loadTrending();
-      if (API_KEY && section === "Discover" && query.trim()) void searchVideos(query);
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(() => {
+        if (!navigator.onLine || !API_KEY) return;
+        if (section === "Home" || section === "Trending") void loadTrending();
+        if (section === "Discover" && query.trim()) void searchVideos(query);
+      }, 1200);
     };
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
     return () => {
+      window.clearTimeout(reconnectTimer);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
@@ -478,7 +483,20 @@ function App() {
   }
 
   async function requestYouTube(url: string) {
-    const response = await fetch(url);
+    let response: Response | undefined;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (!navigator.onLine) throw new Error("Connect to the internet to load videos.");
+      try {
+        response = await fetch(url);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (!navigator.onLine || attempt === 3) throw error;
+        await new Promise(resolve => window.setTimeout(resolve, 1000 * (attempt + 1)));
+      }
+    }
+    if (!response) throw lastError instanceof Error ? lastError : new Error("YouTube could not complete this request.");
     const data = await response.json();
     if (!response.ok || data.error) {
       throw new Error(data.error?.message || "YouTube could not complete this request.");
@@ -784,7 +802,7 @@ function App() {
             <CreatorPageBoundary key={section}>
               <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
-          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : !isOnline && (section === "Home" || section === "Discover" || section === "Trending") ? <OfflineNotice detail="YouTube videos and Explore are paused while your device is offline. Connect to the internet to load them." /> : section === "Home" ? (
+          ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
             <>
               <section className="hero-block">
                 <div className="eyebrow"><span className="eyebrow-mark" /> YOUR VIDEO UNIVERSE</div>
@@ -801,8 +819,8 @@ function App() {
                 <div><div className="eyebrow"><Flame size={13} /> POPULAR RIGHT NOW</div><h2>Trending videos</h2></div>
                 <button className="text-action" onClick={() => selectSection("Trending")}>Explore trending <ArrowRight size={15} /></button>
               </div>
-              {error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
-              <VideoGrid items={trending.slice(0, 6)} />
+              {isOnline && error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
+              {isOnline ? <VideoGrid items={trending.slice(0, 6)} /> : <OfflineNotice detail="Connect to the internet to bring your videos back." />}
               <div className="home-media-tabs home-media-tabs-lower"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>
               <div className="feature-strip">
                 <div className="feature-symbol"><Camera size={20} /></div>
@@ -820,8 +838,8 @@ function App() {
                 {section === "Discover" && <form className="search-panel" onSubmit={event => { event.preventDefault(); searchVideos(); }}><Search size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search videos, channels or topics..." /><button type="submit">Search <ArrowRight size={15} /></button></form>}
                 {section === "Discover" && <div className="category-row">{categories.map(category => <button className={activeCategory === category ? "selected" : ""} key={category} onClick={() => { setActiveCategory(category); if (category !== "All") { setQuery(category); searchVideos(category); } }}>{category}</button>)}</div>}
               </section>
-              {error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
-              <VideoGrid items={visibleVideos} />
+              {isOnline && error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
+              {isOnline ? <VideoGrid items={visibleVideos} /> : <OfflineNotice detail="Connect to the internet to bring your videos back." />}
             </>
           )}
           <div className={"radio-persistent-player " + (section === "Radio" ? "active" : "")} aria-hidden={section !== "Radio"}><RadioPanel active={section === "Radio"} onSwitchYouTube={() => selectSection("Home")} /></div>
