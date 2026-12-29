@@ -3594,3 +3594,10 @@ body{font-size:16px}
     border:2.5px dashed #000!important;
   }
 }
+
+
+@media(max-width:760px){
+  .sidebar .side-nav .nav-item.active:after{
+    border-color:#245b9e!important;
+  }
+}
