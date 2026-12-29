@@ -3297,3 +3297,13 @@ body{font-size:16px}
 .lp-offline-status{display:flex;align-items:center;gap:8px;margin-top:22px;padding:8px 13px;border:1px solid rgba(217,93,102,.28);border-radius:999px;background:rgba(217,93,102,.1);color:#e8b6ba;font-size:11px;font-weight:700}
 .lp-offline-status i{width:7px;height:7px;border-radius:50%;background:#e06a73;box-shadow:0 0 0 4px rgba(224,106,115,.12)}
 @media(max-width:600px){.lp-offline-notice{min-height:265px;margin:22px auto;padding:28px 18px;border-radius:20px}.lp-offline-camera{width:82px;height:82px}}
+
+.home-media-tabs-lower{position:relative!important;top:auto!important;right:auto!important;left:50%!important;transform:translateX(-50%)!important;width:calc(100% + 34px)!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:0!important;margin:38px 0 0!important;pointer-events:none!important}
+.home-media-tabs-lower .home-news-tab,.home-media-tabs-lower .home-radio-tab{position:relative!important;top:auto!important;right:auto!important;pointer-events:auto!important;flex:0 0 auto!important}
+.home-media-tabs-lower .home-news-tab{border:1px solid #9bb9df!important;border-left:0!important;border-right:1px solid #9bb9df!important;border-radius:0 12px 12px 0!important;padding:0 12px 0 10px!important}
+.home-media-tabs-lower .home-news-tab:after{right:auto!important;left:-1px!important;border-radius:0 0 3px 0!important}
+.home-media-tabs-lower .home-radio-tab{border-right:0!important;border-radius:12px 0 0 12px!important}
+.home-media-tabs-lower .home-radio-tab:after{right:-1px!important;left:auto!important;border-radius:0 0 0 3px!important}
+.feature-strip .feature-symbol{display:grid;place-items:center}
+.app-footer{min-height:48px;align-items:center;margin-top:50px;padding:14px 16px 12px;border:1px solid #000;border-radius:10px;background:#050505;color:#fff;font-family:Manrope,Arial,sans-serif;font-size:11px;font-weight:850;letter-spacing:.12em;line-height:1.5}
+@media(max-width:760px){.home-media-tabs-lower{width:calc(100% + 34px)!important;margin-top:30px!important}.home-media-tabs-lower .home-news-tab,.home-media-tabs-lower .home-radio-tab{height:36px!important;min-width:80px!important;font-size:9px!important}.app-footer{font-size:10px;padding:13px 11px;letter-spacing:.09em}}
