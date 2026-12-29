@@ -14,7 +14,7 @@ import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
   History, Home, Library, Menu, Play, Search, ShieldCheck, Sparkles, Users, MessageCircle,
-  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, Settings, LockKeyhole, LogOut, Newspaper, Radio
+  TrendingUp, Youtube, X, Globe, Instagram, Linkedin, UserPlus, UserCheck, UserRound, Settings, LockKeyhole, LogOut, Newspaper, Radio
 } from "lucide-react";
 
 type Video = {
