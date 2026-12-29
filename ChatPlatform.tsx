@@ -496,18 +496,39 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
 
   useEffect(() => {
     let alive = true;
+    const restoreSession = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!alive) return;
+        if (sessionData.session?.user) {
+          setUser(sessionData.session.user);
+          setAuthReady(true);
+        } else if (navigator.onLine) {
+          setUser(null);
+          setAuthReady(true);
+        }
+      } catch {
+        if (alive && navigator.onLine) setAuthReady(true);
+      }
+    };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return;
-      if (session?.user) setUser(session.user);
-      else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") setUser(null);
-      if (event === "INITIAL_SESSION") setAuthReady(true);
+      if (session?.user) {
+        setUser(session.user);
+        setAuthReady(true);
+      } else if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && navigator.onLine)) {
+        setUser(null);
+        setAuthReady(true);
+      }
     });
-    void supabase.auth.getSession().then(({ data: sessionData }) => {
-      if (!alive) return;
-      setUser(sessionData.session?.user ?? null);
-      setAuthReady(true);
-    }).catch(() => { if (alive) setAuthReady(true); });
-    return () => { alive = false; data.subscription.unsubscribe(); };
+    const handleOnline = () => { void restoreSession(); };
+    window.addEventListener("online", handleOnline);
+    void restoreSession();
+    return () => {
+      alive = false;
+      window.removeEventListener("online", handleOnline);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -1900,8 +1921,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   async function signOut() {
     await removeCurrentDevicePushSubscription();
     await cleanupCall();
-    if (user?.id) await supabase.from("profiles").update({ is_signed_in: false }).eq("id", user.id);
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
   }
 
   if (!active && callState === "idle") return popupQueue.length ? <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small className="lumen-username">@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div> : null;
