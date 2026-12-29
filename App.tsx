@@ -149,6 +149,9 @@ function App() {
   const [profilePopupFollowing, setProfilePopupFollowing] = useState(false);
   const [profilePopupFollowers, setProfilePopupFollowers] = useState(0);
   const [profilePopupFollowingCount, setProfilePopupFollowingCount] = useState(0);
+  const [profilePopupFollowListType, setProfilePopupFollowListType] = useState<"followers" | "following" | null>(null);
+  const [profilePopupFollowList, setProfilePopupFollowList] = useState<PublicProfile[]>([]);
+  const [profilePopupFollowListLoading, setProfilePopupFollowListLoading] = useState(false);
   const [profilePopupBusy, setProfilePopupBusy] = useState(false);
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [lumenAlert, setLumenAlert] = useState<{ title: string; message: string } | null>(null);
@@ -430,6 +433,38 @@ function App() {
       setLumenAlert({ title: "Profile unavailable", message: !navigator.onLine ? "You're currently offline. Connect to the internet to view this creator's profile." : error instanceof Error ? error.message : "This profile could not be opened." });
     } finally {
       setProfilePopupLoading(false);
+    }
+  }
+
+  async function openProfilePopupFollowList(kind: "followers" | "following") {
+    if (!profilePopup) return;
+    setProfilePopupFollowListType(kind);
+    setProfilePopupFollowList([]);
+    setProfilePopupFollowListLoading(true);
+    try {
+      const { data: relations, error: relationError } = await supabase
+        .from("creator_follows")
+        .select("follower_id,creator_id,created_at")
+        .eq(kind === "followers" ? "creator_id" : "follower_id", profilePopup.id)
+        .order("created_at", { ascending: false });
+      if (relationError) throw relationError;
+      const profileIds = Array.from(new Set((relations || []).map(row => kind === "followers" ? row.follower_id : row.creator_id).filter(Boolean)));
+      if (!profileIds.length) {
+        setProfilePopupFollowList([]);
+        return;
+      }
+      const { data: profiles, error: profileError } = await supabase
+        .from("profiles")
+        .select("id,username,display_name,bio,avatar_path,website,social_links,is_online,is_profile_private")
+        .in("id", profileIds);
+      if (profileError) throw profileError;
+      const profileById = new Map((profiles || []).map(person => [person.id, person as PublicProfile]));
+      setProfilePopupFollowList(profileIds.map(id => profileById.get(id)).filter((person): person is PublicProfile => !!person));
+    } catch (error) {
+      setProfilePopupFollowListType(null);
+      setLumenAlert({ title: "List unavailable", message: error instanceof Error ? error.message : "This list could not be loaded." });
+    } finally {
+      setProfilePopupFollowListLoading(false);
     }
   }
 
@@ -852,8 +887,8 @@ function App() {
           <h2>{profilePopup.display_name || profilePopup.username}</h2>
           <span className="lumen-profile-popup-username">@{profilePopup.username}</span>
           <div className="lumen-profile-popup-stats">
-            <span><b>{profilePopupFollowingCount}</b> Following</span>
-            <span><b>{profilePopupFollowers}</b> Followers</span>
+            <button type="button" onClick={() => void openProfilePopupFollowList("following")}><b>{profilePopupFollowingCount}</b> Following</button>
+            <button type="button" onClick={() => void openProfilePopupFollowList("followers")}><b>{profilePopupFollowers}</b> Followers</button>
             <span className={"lumen-profile-popup-status " + (profilePopup.is_online ? "online" : "")}><i />{profilePopup.is_online ? "Online" : "Offline"}</span>
           </div>
           <p className="lumen-profile-popup-bio">{profilePopup.bio || "Lumen Play creator"}</p>
@@ -867,6 +902,18 @@ function App() {
             {profilePopup.social_links?.tiktok && <a href={getProfileSocialUrl(profilePopup.social_links.tiktok, "tiktok")} target="_blank" rel="noopener noreferrer">TikTok</a>}
             {profilePopup.social_links?.youtube && <a href={getProfileSocialUrl(profilePopup.social_links.youtube, "youtube")} target="_blank" rel="noopener noreferrer"><Youtube size={15} /> YouTube</a>}
             {profilePopup.social_links?.linkedin && <a href={getProfileSocialUrl(profilePopup.social_links.linkedin, "linkedin")} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
+          </div>
+        </div>
+      </div>}
+      {profilePopupFollowListType && <div className="lumen-profile-follow-overlay" role="dialog" aria-modal="true" aria-label={profilePopupFollowListType === "followers" ? "Followers" : "Following"} onClick={() => setProfilePopupFollowListType(null)}>
+        <div className="lumen-profile-follow-card" onClick={event => event.stopPropagation()}>
+          <header><b>{profilePopupFollowListType === "followers" ? "Followers" : "Following"}</b><button type="button" onClick={() => setProfilePopupFollowListType(null)} aria-label="Close list"><X size={18} /></button></header>
+          <div className="lumen-profile-follow-list">
+            {profilePopupFollowListLoading ? <p className="lumen-profile-follow-empty">Loading {profilePopupFollowListType}…</p> : profilePopupFollowList.length ? profilePopupFollowList.map(person => <button type="button" className="lumen-profile-follow-person" key={person.id} onClick={() => { setProfilePopupFollowListType(null); void openProfilePopup(person.id); }}>
+              <span>{person.avatar_path ? <img src={supabase.storage.from("creator-avatars").getPublicUrl(person.avatar_path).data.publicUrl} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span>
+              <span><b>{person.display_name || person.username}</b><small>@{person.username}</small></span>
+              <UserRound size={16} />
+            </button>) : <p className="lumen-profile-follow-empty">No {profilePopupFollowListType} yet.</p>}
           </div>
         </div>
       </div>}
