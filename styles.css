@@ -3366,3 +3366,31 @@ body{font-size:16px}
 .hero-block h1,.app-footer,.app-footer-copyright,.app-footer-motto{font-family:Inter,Arial,sans-serif!important;font-weight:900!important;letter-spacing:-.045em!important}
 .hero-block h1{font-weight:900!important;letter-spacing:-.055em!important}
 .app-footer{font-weight:900!important}
+
+.creator-follow-dialog{border:1px solid #ffffff24!important;background:#080b12!important;box-shadow:0 24px 80px #0009!important;color:#f5f7fb!important}
+.creator-follow-dialog-head{border-bottom:1px solid #ffffff18!important;background:#080b12!important;color:#f5f7fb!important}
+.creator-follow-dialog-head button{background:#1b2230!important;color:#f5f7fb!important}
+.creator-follow-person{background:#080b12!important;color:#f5f7fb!important}
+.creator-follow-person:hover{background:#151d2b!important}
+.creator-follow-person b{color:#f5f7fb!important}
+.creator-follow-person small{color:#aab5c5!important}
+.creator-follow-person>svg{color:#72aaff!important}
+.creator-follow-empty{color:#aab5c5!important}
+.creator-follow-person .creator-avatar-large{background:#172337!important;color:#dceaff!important}
+.lumen-profile-popup-stats>button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.lumen-profile-popup-stats>button b{font-size:inherit}
+.lumen-profile-popup-stats>button:hover{color:#6ea8ff}
+.lumen-profile-follow-overlay{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:18px;background:#02050bd9;backdrop-filter:blur(10px)}
+.lumen-profile-follow-card{width:min(420px,100%);max-height:min(600px,80vh);overflow:hidden;border:1px solid #ffffff24;border-radius:18px;background:#080b12;color:#f5f7fb;box-shadow:0 24px 80px #000b}
+.lumen-profile-follow-card>header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #ffffff18;font-size:14px}
+.lumen-profile-follow-card>header button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:#1b2230;color:#f5f7fb}
+.lumen-profile-follow-list{max-height:calc(min(600px,80vh) - 65px);overflow:auto;padding:8px}
+.lumen-profile-follow-person{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border:0;border-radius:10px;background:#080b12;color:#f5f7fb;text-align:left;cursor:pointer}
+.lumen-profile-follow-person:hover{background:#151d2b}
+.lumen-profile-follow-person>span:first-child{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;overflow:hidden;border-radius:50%;background:#172337;color:#dceaff;font-weight:800}
+.lumen-profile-follow-person>span:first-child img{width:100%;height:100%;object-fit:cover}
+.lumen-profile-follow-person>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}
+.lumen-profile-follow-person b{color:#f5f7fb;font-size:12px}
+.lumen-profile-follow-person small{color:#aab5c5;font-size:10px}
+.lumen-profile-follow-person>svg{color:#72aaff}
+.lumen-profile-follow-empty{padding:24px;color:#aab5c5;font-size:12px;text-align:center}
