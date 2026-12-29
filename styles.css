@@ -3312,3 +3312,6 @@ body{font-size:16px}
 .creator-platform .creator-tabs button:nth-child(1) svg,.creator-platform .creator-tabs button:nth-child(2) svg,.creator-platform .creator-tabs button:nth-child(3) svg,.creator-platform .creator-tabs button:nth-child(4) svg{color:#fff!important;stroke:#fff!important;fill:#fff!important}
 
 @media(max-width:760px){.hero-block .hero-description-continuation{display:none}}
+
+.creator-platform .creator-tabs button:nth-child(2) svg,.creator-platform .creator-tabs button:nth-child(3) svg{fill:none!important}
+.creator-platform .creator-result>svg{fill:#3569b8!important;stroke:#3569b8!important}
