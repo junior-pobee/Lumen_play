@@ -3404,3 +3404,7 @@ body{font-size:16px}
 
 
 @media(max-width:760px){.sidebar .side-nav .nav-item.active{box-shadow:none!important}}
+
+
+.topbar{background:#000!important;border-bottom-color:#242424!important;color:#fff!important}
+.topbar .breadcrumb,.topbar .topbar-left,.topbar .topbar-actions{color:#fff!important}
