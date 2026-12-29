@@ -3317,3 +3317,9 @@ body{font-size:16px}
 .creator-platform .creator-result>svg{fill:#3569b8!important;stroke:#3569b8!important}
 
 .app-footer{color:#000!important}
+
+.app-footer{font-weight:800}
+.app-footer-copyright{display:inline-flex;align-items:center;gap:4px;font-weight:800}
+.app-footer-copyright-symbol{display:inline-grid;place-items:center;width:17px;height:17px;font-family:Arial,sans-serif;font-size:15px;font-weight:800;line-height:1;letter-spacing:0}
+.app-footer-motto{font-weight:800}
+@media(max-width:760px){.app-footer{gap:11px}.app-footer-copyright-symbol{width:18px;height:18px;font-size:16px}.app-footer-motto{position:relative;padding-left:11px}.app-footer-motto:before{content:"";position:absolute;left:0;top:50%;width:1px;height:13px;transform:translateY(-50%);background:currentColor;opacity:.55}}
