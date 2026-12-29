@@ -839,7 +839,7 @@ function App() {
                 {section === "Discover" && <div className="category-row">{categories.map(category => <button className={activeCategory === category ? "selected" : ""} key={category} onClick={() => { setActiveCategory(category); if (category !== "All") { setQuery(category); searchVideos(category); } }}>{category}</button>)}</div>}
               </section>
               {isOnline && error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
-              {isOnline ? <VideoGrid items={visibleVideos} /> : <OfflineNotice detail="Connect to the internet to bring your videos back." />}
+              {!isOnline && (section === "Discover" || section === "Trending") ? <OfflineNotice detail="Connect to the internet to bring your videos back." /> : <VideoGrid items={visibleVideos} />}
             </>
           )}
           <div className={"radio-persistent-player " + (section === "Radio" ? "active" : "")} aria-hidden={section !== "Radio"}><RadioPanel active={section === "Radio"} onSwitchYouTube={() => selectSection("Home")} /></div>
