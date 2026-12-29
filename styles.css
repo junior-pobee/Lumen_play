@@ -3468,3 +3468,30 @@ body{font-size:16px}
   from{opacity:.45;transform:scale(.88)}
   to{opacity:1;transform:scale(1)}
 }
+
+.topbar .breadcrumb,.topbar .breadcrumb b,.topbar .breadcrumb span{
+  color:#fff!important;
+  opacity:1!important;
+  text-shadow:0 1px 2px #000!important;
+}
+.topbar .breadcrumb{
+  font-size:12px!important;
+  letter-spacing:.1em!important;
+}
+.topbar .creator-notification-trigger{
+  color:#fff!important;
+  border-color:#ffffff70!important;
+  background:#ffffff12!important;
+}
+.topbar .creator-notification-trigger svg{
+  width:22px!important;
+  height:22px!important;
+  color:#fff!important;
+  fill:#fff!important;
+  stroke:#fff!important;
+  stroke-width:2.4!important;
+}
+.topbar .creator-notification-trigger svg path{
+  fill:#fff!important;
+  stroke:#fff!important;
+}
