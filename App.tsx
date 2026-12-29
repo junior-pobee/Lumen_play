@@ -761,7 +761,6 @@ function App() {
           {installBannerMessage && <p className="lp-install-reminder-message">{installBannerMessage}</p>}
         </div>}
         <div className={"content-wrap " + (section === "Home" && !selected ? "home-content-wrap" : "")}>
-          {section === "Home" && !selected && <div className="home-media-tabs"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>}
           {selected ? (
             <section className="watch-view">
               <button className="back-link" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to {section.toLowerCase()}</button>
@@ -804,8 +803,9 @@ function App() {
               </div>
               {error && <div className="notice"><ShieldCheck size={16} /><span>{error}</span></div>}
               <VideoGrid items={trending.slice(0, 6)} />
+              <div className="home-media-tabs home-media-tabs-lower"><button type="button" className="home-news-tab" onClick={() => selectSection("News")} aria-label="Open Lumen News" title="Lumen News"><Newspaper size={15} strokeWidth={2.2} /><span>NEWS</span></button><button type="button" className="home-radio-tab" onClick={() => selectSection("Radio")} aria-label="Open Lumen Radio" title="Lumen Radio"><Radio size={15} strokeWidth={2.2} /><span>RADIO</span></button></div>
               <div className="feature-strip">
-                <div className="feature-symbol"><Sparkles size={20} /></div>
+                <div className="feature-symbol"><Camera size={20} /></div>
                 <div><b>A more focused way to watch.</b><p>Build your own library, revisit what matters and discover something new every day.</p></div>
                 <button onClick={() => selectSection("Library")}>Open library <ArrowRight size={15} /></button>
               </div>
