@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bell, Check, UserRound, UserPlus } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import LumenAlertModal from "./LumenAlertModal";
 
 type OfficialAnnouncementNotice = { id: string; title: string; body: string; image_path: string | null; created_at: string };
 
@@ -36,6 +37,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
   const [announcementReadIds, setAnnouncementReadIds] = useState<string[]>([]);
   const [clearedAt, setClearedAt] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [lumenAlert, setLumenAlert] = useState<{ title: string; message: string } | null>(null);
   const unreadCount = useMemo(() => items.filter(item => !item.read_at).length + officialAnnouncements.filter(item => !announcementReadIds.includes(item.id)).length, [items, officialAnnouncements, announcementReadIds]);
 
   async function loadNotifications(id: string, cutoff: string) {
@@ -137,7 +139,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setClearing(true);
     const { data, error } = await supabase.from("creator_notification_clears").upsert({ user_id: userId, cleared_at: new Date().toISOString() }, { onConflict: "user_id" }).select("cleared_at").single();
     if (error) {
-      window.alert(error.message);
+      setLumenAlert({ title: "Could not clear notifications", message: error.message });
     } else {
       setClearedAt(data.cleared_at);
       setItems([]);
@@ -162,7 +164,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
     setReportLoading(true);
     const { data, error } = await supabase.from("lumen_play_reports").select("id,report_type,subject,details,reported_user_id,status,created_at,reporter_id").eq("id", item.support_report_id).maybeSingle();
     if (error || !data) {
-      window.alert(error?.message || "This report is unavailable.");
+      setLumenAlert({ title: "Report unavailable", message: error?.message || "This report is unavailable." });
     } else {
       setSelectedReport(data);
     }
@@ -172,7 +174,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
   async function updateReportStatus(status: "reviewing" | "resolved") {
     if (!selectedReport) return;
     const { error } = await supabase.from("lumen_play_reports").update({ status }).eq("id", selectedReport.id);
-    if (error) window.alert(error.message);
+    if (error) setLumenAlert({ title: "Could not update report", message: error.message });
     else setSelectedReport((current: any) => current ? { ...current, status } : current);
   }
 
@@ -194,6 +196,7 @@ export default function CreatorNotificationCenter({ onOpenCreators }: { onOpenCr
 
   return (
     <div className="creator-notification-center">
+      {lumenAlert && <LumenAlertModal title={lumenAlert.title} message={lumenAlert.message} onClose={() => setLumenAlert(null)} />}
       <button className="creator-notification-trigger" onClick={openPanel} aria-label="Creator notifications">
         <Bell size={18} />
         {unreadCount > 0 && <small>{unreadCount > 99 ? "99+" : unreadCount}</small>}
