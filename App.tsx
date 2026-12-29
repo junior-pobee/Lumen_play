@@ -9,6 +9,7 @@ import CreatorNotificationCenter from "./CreatorNotificationCenter";
 import NewsPanel from "./NewsPanel";
 import RadioPanel from "./RadioPanel";
 import OfflineNotice from "./OfflineNotice";
+import LumenAlertModal from "./LumenAlertModal";
 import { supabase } from "./supabaseClient";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Camera, Check, Compass, Film, Flame,
@@ -150,6 +151,7 @@ function App() {
   const [profilePopupFollowingCount, setProfilePopupFollowingCount] = useState(0);
   const [profilePopupBusy, setProfilePopupBusy] = useState(false);
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
+  const [lumenAlert, setLumenAlert] = useState<{ title: string; message: string } | null>(null);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [appInstalled, setAppInstalled] = useState(() => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
@@ -425,7 +427,7 @@ function App() {
       setProfilePopupFollowing(!!relation.data);
     } catch (error) {
       setProfilePopup(null);
-      window.alert(error instanceof Error ? error.message : "This profile could not be opened.");
+      setLumenAlert({ title: "Profile unavailable", message: !navigator.onLine ? "You're currently offline. Connect to the internet to view this creator's profile." : error instanceof Error ? error.message : "This profile could not be opened." });
     } finally {
       setProfilePopupLoading(false);
     }
@@ -435,7 +437,7 @@ function App() {
     if (!profilePopup || profilePopupBusy) return;
     const { data: auth } = await supabase.auth.getUser();
     const currentUserId = auth.user?.id;
-    if (!currentUserId) { window.alert("Sign in to follow creators."); return; }
+    if (!currentUserId) { setLumenAlert({ title: "Sign in required", message: "Sign in to follow creators." }); return; }
     if (currentUserId === profilePopup.id) return;
     setProfilePopupBusy(true);
     try {
@@ -454,7 +456,7 @@ function App() {
         }
       }
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Your follow action could not be completed.");
+      setLumenAlert({ title: "Follow action unavailable", message: error instanceof Error ? error.message : "Your follow action could not be completed." });
     } finally {
       setProfilePopupBusy(false);
     }
@@ -841,6 +843,7 @@ function App() {
           {section !== "Chat" && <footer className="app-footer"><span className="app-footer-copyright"><span className="app-footer-copyright-symbol">©</span> {new Date().getFullYear()} LUMEN PLAY</span><span className="app-footer-motto">DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
+      {lumenAlert && <LumenAlertModal title={lumenAlert.title} message={lumenAlert.message} onClose={() => setLumenAlert(null)} />}
       {profilePopupLoading && <div className="lumen-profile-popup-overlay" role="status"><div className="lumen-profile-popup-card"><span className="loader-ring" /><p>Opening profile…</p></div></div>}
       {profilePopup && <div className="lumen-profile-popup-overlay" role="dialog" aria-modal="true" aria-label="Creator profile" onClick={() => setProfilePopup(null)} style={profilePopupImageOpen ? { display: "none" } : undefined}>
         <div className="lumen-profile-popup-card" onClick={event => event.stopPropagation()}>
