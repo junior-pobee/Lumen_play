@@ -268,7 +268,7 @@ function App() {
       }
       localStorage.setItem(storageKey, lastSeenAt);
       if (section === "Updates") {
-        await markUpdatesRead();
+        setUpdatesUnread(false);
         return;
       }
       const { data, error } = await supabase.from("videos")
