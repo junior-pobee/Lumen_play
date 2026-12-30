@@ -142,6 +142,7 @@ function App() {
   const [settingsBlockLoading, setSettingsBlockLoading] = useState(false);
   const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [updatesUnread, setUpdatesUnread] = useState(false);
   const [downloadCount, setDownloadCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
   const [profilePopupImageOpen, setProfilePopupImageOpen] = useState(false);
@@ -231,6 +232,59 @@ function App() {
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (!presenceUserId) {
+      setUpdatesUnread(false);
+      return;
+    }
+    const storageKey = "lumen-play-updates-last-seen:" + presenceUserId;
+    const unreadKey = "lumen-play-updates-unread:" + presenceUserId;
+    let active = true;
+    let lastSeen = localStorage.getItem(storageKey);
+    if (!lastSeen) {
+      lastSeen = new Date().toISOString();
+      localStorage.setItem(storageKey, lastSeen);
+    }
+    setUpdatesUnread(localStorage.getItem(unreadKey) === "true");
+    const checkForUnreadUpdates = async () => {
+      const { data, error } = await supabase.from("videos")
+        .select("id,created_at")
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .neq("user_id", presenceUserId)
+        .gt("created_at", lastSeen as string)
+        .or("expires_at.is.null,expires_at.gt." + new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (!active || error || !data?.length) return;
+      if (section !== "Updates") {
+        localStorage.setItem(unreadKey, "true");
+        setUpdatesUnread(true);
+      }
+    };
+    void checkForUnreadUpdates();
+    const channel = supabase.channel("lumen-play-updates-unread:" + presenceUserId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "videos" }, payload => {
+        const row = payload.new as { id?: string; user_id?: string; status?: string; visibility?: string; created_at?: string; expires_at?: string | null };
+        if (!active || !row?.id || row.user_id === presenceUserId || row.status !== "published" || row.visibility !== "public") return;
+        if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) return;
+        if (section === "Updates") {
+          lastSeen = new Date().toISOString();
+          localStorage.setItem(storageKey, lastSeen);
+          localStorage.removeItem(unreadKey);
+          setUpdatesUnread(false);
+          return;
+        }
+        localStorage.setItem(unreadKey, "true");
+        setUpdatesUnread(true);
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [presenceUserId, section]);
 
   useEffect(() => {
     if (!presenceUserId) {
@@ -626,6 +680,11 @@ function App() {
   ];
 
   function selectSection(next: Section) {
+    if (next === "Updates" && presenceUserId) {
+      localStorage.setItem("lumen-play-updates-last-seen:" + presenceUserId, new Date().toISOString());
+      localStorage.removeItem("lumen-play-updates-unread:" + presenceUserId);
+      setUpdatesUnread(false);
+    }
     setSection(next);
     setSelected(null);
     setMobileMenu(false);
@@ -763,7 +822,7 @@ function App() {
         <nav className="side-nav">
           {navItems.map(item => {
             const Icon = item.icon;
-            return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "")} onClick={() => selectSection(item.label)}>
+            return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "") + (item.label === "Updates" && updatesUnread ? " updates-unread" : "")} onClick={() => selectSection(item.label)}>
               <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} />
                 {item.label === "Library" && saved.length > 0 && <span className="nav-count-badge">{saved.length > 99 ? "99+" : saved.length}</span>}
                 
