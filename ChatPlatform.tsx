@@ -38,7 +38,7 @@ type ChatMessage = {
   attachment_size?: number | null;
   attachment_batch_id?: string | null;
   attachment_url?: string | null;
-  reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null } | null;
+  reply_to?: { message_id: string; sender_id: string; sender_name: string; body: string; attachment_name?: string | null; attachment_mime_type?: string | null; status_id?: string; status_title?: string; status_preview?: string } | null;
 };
 
 type ConversationItem = {
@@ -90,6 +90,7 @@ type Props = {
   onNavigateChat?: () => void;
   onOpenProfile?: (profile: ChatUser) => void;
   targetProfileId?: string | null;
+  targetStatusReply?: { ownerId: string; ownerName: string; statusId: string; title: string; preview: string } | null;
   onTargetProfileOpened?: () => void;
   onlineUserIds?: string[];
 };
@@ -277,7 +278,7 @@ async function resolveMessageAttachments(rows: ChatMessage[]) {
   });
 }
 
-export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, onTargetProfileOpened, onlineUserIds = [] }: Props) {
+export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCount, onNavigateChat, onOpenProfile, targetProfileId, targetStatusReply, onTargetProfileOpened, onlineUserIds = [] }: Props) {
   useEffect(() => {
     const syncChatViewport = () => {
       const viewport = window.visualViewport;
@@ -912,13 +913,19 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   useEffect(() => {
     if (!active || !targetProfileId || !user?.id) return;
     let cancelled = false;
-    supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", targetProfileId).maybeSingle().then(({ data }) => {
+    supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").eq("id", targetProfileId).maybeSingle().then(async ({ data }) => {
       if (cancelled) return;
-      if (data) void openWithUser(data as ChatUser);
+      if (data) {
+        await openWithUser(data as ChatUser);
+        if (targetStatusReply?.ownerId === targetProfileId) {
+          setDraft("");
+          setReplyTo({ message_id: "", sender_id: targetProfileId, sender_name: targetStatusReply.ownerName, body: targetStatusReply.preview, status_id: targetStatusReply.statusId, status_title: targetStatusReply.title, status_preview: targetStatusReply.preview });
+        }
+      }
       onTargetProfileOpened?.();
     });
     return () => { cancelled = true; };
-  }, [active, targetProfileId, user?.id]);
+  }, [active, targetProfileId, targetStatusReply, user?.id]);
 
   async function searchUsers(event: FormEvent) {
     event.preventDefault();
@@ -2019,7 +2026,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                   const own = message.sender_id === user.id;
                   const batchItems = message.attachment_batch_id ? messages.filter(item => item.attachment_batch_id === message.attachment_batch_id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [message];
                   return <article id={"chat-message-" + message.id} key={message.id} onContextMenu={event => { event.preventDefault(); if (message.attachment_name?.startsWith("sticker:")) setStickerMessageMenu(message.id); else { setReactionMenuMessageId(message.id); setEmojiPickerMessageId(null); } }} onTouchStart={event => { replyTouchStartRef.current = { x: event.changedTouches[0]?.clientX || 0, y: event.changedTouches[0]?.clientY || 0 }; if (message.attachment_name?.startsWith("sticker:")) beginStickerLongPress(message); else beginMessageLongPress(message); }} onTouchEnd={event => { cancelStickerLongPress(); const start = replyTouchStartRef.current; replyTouchStartRef.current = null; const touch = event.changedTouches[0]; if (start && touch && touch.clientX - start.x > 58 && Math.abs(touch.clientY - start.y) < 55) { setReplyTo({ message_id: message.id, sender_id: message.sender_id, sender_name: message.sender_id === user.id ? "You" : activePartner?.display_name || "Contact", body: message.body || "", attachment_name: message.attachment_name, attachment_mime_type: message.attachment_mime_type }); setStickerMessageMenu(null); setReactionMenuMessageId(null); setEmojiPickerMessageId(null); } }} onTouchCancel={cancelStickerLongPress} onTouchMove={cancelStickerLongPress} onMouseLeave={cancelStickerLongPress} onClick={() => { if (reactionMenuMessageId && reactionMenuMessageId !== message.id) setReactionMenuMessageId(null); }} className={"chat-message " + (own ? "mine" : "theirs") + (messageIndex === 0 ? " first-chat-message" : "") + (message.body && !message.attachment_url && !message.attachment_name && isEmojiOnlyMessage(message.body) ? " chat-emoji-only-message" : "")}>
-                    <div className={"chat-message-bubble" + (isMissedCallMessage(message) ? " chat-call-event-bubble" : "")}>{message.reply_to && <button type="button" className="chat-reply-quote" onClick={() => document.getElementById("chat-message-" + message.reply_to?.message_id)?.scrollIntoView({ behavior: "smooth", block: "center" })}><b>{message.reply_to.sender_name}</b><span>{message.reply_to.body || (message.reply_to.attachment_name?.startsWith("sticker:") ? "Sticker" : message.reply_to.attachment_mime_type?.startsWith("audio/") ? "Voice message" : message.reply_to.attachment_mime_type?.startsWith("image/") ? "Photo" : message.reply_to.attachment_mime_type?.startsWith("video/") ? "Video" : message.reply_to.attachment_name || "Attachment")}</span></button>}{isMissedCallMessage(message) ? <div className="chat-call-event-content"><span className="chat-call-event-icon">{message.attachment_name === "call:missed:video" || message.body === "Missed video call" ? <Video size={19} /> : <Phone size={19} />}</span><b>{message.body}</b></div> : message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderMessageBody(message.body)}</p>}{message.attachment_batch_id && batchItems.length > 1 ? (
+                    <div className={"chat-message-bubble" + (isMissedCallMessage(message) ? " chat-call-event-bubble" : "")}>{message.reply_to && <button type="button" className={"chat-reply-quote"+(message.reply_to.status_id?" chat-status-reply-quote":"")} onClick={() => { if(message.reply_to?.status_id) return; document.getElementById("chat-message-" + message.reply_to?.message_id)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><b>{message.reply_to.status_id ? "Status · "+message.reply_to.sender_name : message.reply_to.sender_name}</b><span>{message.reply_to.status_title || message.reply_to.body || (message.reply_to.attachment_name?.startsWith("sticker:") ? "Sticker" : message.reply_to.attachment_mime_type?.startsWith("audio/") ? "Voice message" : message.reply_to.attachment_mime_type?.startsWith("image/") ? "Photo" : message.reply_to.attachment_mime_type?.startsWith("video/") ? "Video" : message.reply_to.attachment_name || "Attachment")}</span>{message.reply_to.status_id && <small>{message.reply_to.status_preview}</small>}</button>}{isMissedCallMessage(message) ? <div className="chat-call-event-content"><span className="chat-call-event-icon">{message.attachment_name === "call:missed:video" || message.body === "Missed video call" ? <Video size={19} /> : <Phone size={19} />}</span><b>{message.body}</b></div> : message.body && !message.attachment_name?.startsWith("sticker:") && <p>{renderMessageBody(message.body)}</p>}{message.attachment_batch_id && batchItems.length > 1 ? (
                       <button
                         type="button"
                         className="chat-media-bundle"
@@ -2071,7 +2078,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
                 <div ref={latestMessageRef} className="chat-latest-message-anchor" />
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
-                {replyTo && <div className="chat-reply-composer"><div><b>Replying to {replyTo.sender_name}</b><span>{replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
+                {replyTo && <div className={"chat-reply-composer"+(replyTo.status_id?" chat-status-reply-composer":"")}><div><b>{replyTo.status_id ? "Replying to "+replyTo.sender_name+"'s status" : "Replying to "+replyTo.sender_name}</b><span>{replyTo.status_title || replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span>{replyTo.status_id && <small>{replyTo.status_preview}</small>}</div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
                 <button type="button" className="chat-sticker-button" title="Stickers" aria-label="Open stickers" onClick={() => { const next = !stickerPickerOpen; setStickerPickerOpen(next); if (next) void loadStickerLibrary(); }}><SmilePlus size={18} /></button><label className="chat-attachment-button" title="Attach image, video or file"><Paperclip size={17} /><input type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" onChange={event => { const picked = Array.from(event.target.files || []); setSelectedFiles(picked); setSelectedFile(picked[0] || null); event.currentTarget.value = ""; }} /></label>
                 <textarea style={{ fontSize: settingsPreferences?.chat?.fontSize === "small" ? "13px" : settingsPreferences?.chat?.fontSize === "large" ? "17px" : "15px" }} value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={1} placeholder={isRecordingAudio ? "Recording voice message..." : "Write a message..."} disabled={isRecordingAudio} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && settingsPreferences?.chat?.enterToSend !== false) { event.preventDefault(); if (draft.trim() || selectedFile || selectedFiles.length) void sendMessage(event as any); } }} />
                 <button type="button" className={"chat-record-button" + (isRecordingAudio ? " recording" : "")} onClick={isRecordingAudio ? stopAudioRecording : startAudioRecording} disabled={sending || (!isRecordingAudio && !!selectedFile)} aria-label={isRecordingAudio ? "Stop recording" : "Record voice message"} title={isRecordingAudio ? "Stop recording" : "Record voice message"}>{isRecordingAudio ? <Square size={15} /> : <Mic size={17} />}</button>
