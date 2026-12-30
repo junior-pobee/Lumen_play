@@ -3714,3 +3714,15 @@ body{font-size:16px}
   stroke:currentColor!important;
   fill:none!important;
 }
+
+
+.creator-platform .creator-tabs button svg{
+  color:#000!important;
+  stroke:#000!important;
+}
+.creator-platform .creator-tabs button:nth-child(-n+4) svg{
+  fill:#000!important;
+}
+.creator-platform .creator-tabs button:nth-child(-n+4) svg path{
+  stroke:#000!important;
+}
