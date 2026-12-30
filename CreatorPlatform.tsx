@@ -295,6 +295,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [statusViewerOpen, setStatusViewerOpen] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [statusReplyDraft, setStatusReplyDraft] = useState("");
+  const [statusReplySending, setStatusReplySending] = useState(false);
   const [statusIndex, setStatusIndex] = useState(0);
   const [statusPlaylist, setStatusPlaylist] = useState<CreatorVideo[]>([]);
   const [statusActivityVideo, setStatusActivityVideo] = useState<CreatorVideo | null>(null);
@@ -335,6 +336,61 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [phoneLockError, setPhoneLockError] = useState("");
   const [phoneLockBusy, setPhoneLockBusy] = useState(false);
   
+  async function sendStatusReply(event: FormEvent, status: CreatorVideo) {
+    event.preventDefault();
+    const body = statusReplyDraft.trim();
+    if (!body || !user?.id || statusReplySending || !navigator.onLine) {
+      if (!navigator.onLine) showAutoDismissMessage("Connect to the internet to send your reply.");
+      return;
+    }
+    setStatusReplySending(true);
+    try {
+      const { data: privacyProfile, error: privacyError } = await supabase.from("profiles").select("is_profile_private").eq("id", status.user_id).maybeSingle();
+      if (privacyError) throw privacyError;
+      if (privacyProfile?.is_profile_private) {
+        const { data: followed, error: followError } = await supabase.from("creator_follows").select("creator_id").eq("follower_id", user.id).eq("creator_id", status.user_id).maybeSingle();
+        if (followError) throw followError;
+        if (!followed) throw new Error("You must follow this creator before sending a private message.");
+      }
+      const [first, second] = [user.id, status.user_id].sort();
+      let { data: conversation, error: conversationError } = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("user_one", first).eq("user_two", second).maybeSingle();
+      if (conversationError) throw conversationError;
+      if (!conversation) {
+        const created = await supabase.from("direct_conversations").insert({ user_one: first, user_two: second }).select("id,user_one,user_two,created_at").single();
+        if (created.error && created.error.code !== "23505") throw created.error;
+        conversation = created.data;
+        if (!conversation) {
+          const retry = await supabase.from("direct_conversations").select("id,user_one,user_two,created_at").eq("user_one", first).eq("user_two", second).single();
+          if (retry.error) throw retry.error;
+          conversation = retry.data;
+        }
+      }
+      if (!conversation) throw new Error("Could not open the private conversation. Please try again.");
+      const replyContext = {
+        message_id: "",
+        sender_id: status.user_id,
+        sender_name: status.profiles?.display_name || status.profiles?.username || "Creator",
+        body: status.description || status.title || "Status update",
+        status_id: status.id,
+        status_title: status.title || "Status",
+        status_preview: status.description || status.title || "Status update"
+      };
+      const { error: messageError } = await supabase.from("direct_messages").insert({
+        conversation_id: conversation.id,
+        sender_id: user.id,
+        body,
+        reply_to: replyContext
+      });
+      if (messageError) throw messageError;
+      setStatusReplyDraft("");
+      showAutoDismissMessage("Reply sent privately.");
+    } catch (error) {
+      showAutoDismissMessage(error instanceof Error ? error.message : "Could not send your status reply.");
+    } finally {
+      setStatusReplySending(false);
+    }
+  }
+
   function showAutoDismissMessage(value: string) {
     if (messageDismissTimerRef.current) clearTimeout(messageDismissTimerRef.current);
     if (messageFadeTimerRef.current) clearTimeout(messageFadeTimerRef.current);
@@ -2061,7 +2117,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
                   <div className="creator-video-edit-overlay">{statusPlaylist[statusIndex].edit_settings?.sticker && <span>{statusPlaylist[statusIndex].edit_settings.sticker}</span>}{statusPlaylist[statusIndex].edit_settings?.text && <b>{statusPlaylist[statusIndex].edit_settings.text}</b>}{statusPlaylist[statusIndex].edit_settings?.caption && <small>{statusPlaylist[statusIndex].edit_settings.caption}</small>}</div>
                 </div>
                 <button type="button" className="creator-status-nav creator-status-next" onClick={() => { const next=statusIndex+1; if(next<statusPlaylist.length){setStatusIndex(next); void recordStatusView(statusPlaylist[next]); void playCreatorVideo(statusPlaylist[next]);} else setStatusViewerOpen(false); }} aria-label="Next status">›</button>
-                <div className="creator-status-viewer-bottom"><div className="creator-status-caption"><b>{statusPlaylist[statusIndex].title}</b>{statusPlaylist[statusIndex].edit_settings?.post_type !== "text" && <p>{renderPostText(statusPlaylist[statusIndex].description)}</p>}</div><div className="creator-status-reply-row"><form className="creator-status-reply-bar" onSubmit={event => { event.preventDefault(); const body=statusReplyDraft.trim(); if(!body || !onStatusReply) return; const current=statusPlaylist[statusIndex]; onStatusReply({ ownerId: current.user_id, ownerName: current.profiles?.display_name || current.profiles?.username || "Creator", statusId: current.id, title: current.title || "Status", preview: current.description || current.title || "Status update" }); setStatusReplyDraft(""); setStatusViewerOpen(false); }}><input value={statusReplyDraft} onChange={event => setStatusReplyDraft(event.target.value)} placeholder="Reply" aria-label="Reply privately to status" /><button type="submit" disabled={!statusReplyDraft.trim()} aria-label="Send private reply"><Send size={18}/></button></form><button type="button" className={"creator-status-like-button"+(statusPlaylist[statusIndex].liked?" liked":"")} onClick={() => void toggleLike(statusPlaylist[statusIndex])} aria-label="Like status"><Heart size={23} fill={statusPlaylist[statusIndex].liked ? "currentColor" : "none"} /></button></div><div className="creator-status-meta-row">{user?.id===statusPlaylist[statusIndex].user_id && <button type="button" onClick={() => void loadStatusActivity(statusPlaylist[statusIndex])}><Eye size={16}/>{statusViewCounts[statusPlaylist[statusIndex].id] ?? "Views"}</button>}<span>{statusPlaylist[statusIndex].likes || 0} likes</span></div>
+                <div className="creator-status-viewer-bottom"><div className="creator-status-caption"><b>{statusPlaylist[statusIndex].title}</b>{statusPlaylist[statusIndex].edit_settings?.post_type !== "text" && <p>{renderPostText(statusPlaylist[statusIndex].description)}</p>}</div><div className="creator-status-reply-row"><form className="creator-status-reply-bar" onSubmit={event => void sendStatusReply(event, statusPlaylist[statusIndex])}><input value={statusReplyDraft} onChange={event => setStatusReplyDraft(event.target.value)} placeholder="Reply" aria-label="Reply privately to status" disabled={statusReplySending} /><button type="submit" disabled={!statusReplyDraft.trim() || statusReplySending} aria-label="Send private reply"><Send size={18}/></button></form><button type="button" className={"creator-status-like-button"+(statusPlaylist[statusIndex].liked?" liked":"")} onClick={() => void toggleLike(statusPlaylist[statusIndex])} aria-label="Like status"><Heart size={23} fill={statusPlaylist[statusIndex].liked ? "currentColor" : "none"} /></button></div><div className="creator-status-meta-row">{user?.id===statusPlaylist[statusIndex].user_id && <button type="button" onClick={() => void loadStatusActivity(statusPlaylist[statusIndex])}><Eye size={16}/>{statusViewCounts[statusPlaylist[statusIndex].id] ?? "Views"}</button>}<span>{statusPlaylist[statusIndex].likes || 0} likes</span></div>
                   {openComments[statusPlaylist[statusIndex].id] && <div className="creator-status-replies">{(comments[statusPlaylist[statusIndex].id] || []).map(comment => <p key={comment.id}><b>{comment.profiles?.display_name || comment.profiles?.username || "Creator"}</b> {comment.body}</p>)}<form onSubmit={event => {event.preventDefault();void addComment(statusPlaylist[statusIndex].id);}}><input value={commentDrafts[statusPlaylist[statusIndex].id] || ""} onChange={event => setCommentDrafts(current => ({...current,[statusPlaylist[statusIndex].id]:event.target.value}))} placeholder="Reply to status..." /><button><MessageCircle size={15} /></button></form></div>}
                 </div>
                 {statusActivityVideo && <div className="creator-status-activity-backdrop" onClick={() => setStatusActivityVideo(null)}><section className="creator-status-activity" onClick={event => event.stopPropagation()}><header><div><b>Status activity</b><small>{statusViewCounts[statusActivityVideo.id] ?? statusActivity.viewers.length} views · {statusActivity.likers.length} likes</small></div><button type="button" onClick={() => setStatusActivityVideo(null)}><X size={18} /></button></header>{statusActivityLoading ? <p>Loading activity…</p> : <><div className="creator-status-activity-tabs"><b>Viewed by ({statusActivity.viewers.length})</b><b>Liked ({statusActivity.likers.length})</b></div><div className="creator-status-activity-list">{statusActivity.viewers.map(row => <div key={"v"+row.id}><span className="creator-status-avatar">{row.viewer?.avatar_path ? <img src={getAvatarUrl(row.viewer.avatar_path)} alt="" /> : (row.viewer?.display_name || row.viewer?.username || "U").slice(0,1).toUpperCase()}</span><span><b>{row.viewer?.display_name || row.viewer?.username || "Lumen Play member"}</b><small className="lumen-username">@{row.viewer?.username || "member"}</small></span><time>{new Date(row.viewed_at).toLocaleString()}</time></div>)}</div><div className="creator-status-activity-list">{statusActivity.likers.map(row => <div key={"l"+row.id}><span className="creator-status-avatar">{row.liker?.avatar_path ? <img src={getAvatarUrl(row.liker.avatar_path)} alt="" /> : (row.liker?.display_name || row.liker?.username || "U").slice(0,1).toUpperCase()}</span><span><b>{row.liker?.display_name || row.liker?.username || "Lumen Play member"}</b><small className="lumen-username">@{row.liker?.username || "member"}</small></span><time>Liked {new Date(row.created_at).toLocaleString()}</time></div>)}</div></>}</section></div>}
