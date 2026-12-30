@@ -3726,3 +3726,21 @@ body{font-size:16px}
 .creator-platform .creator-tabs button:nth-child(-n+4) svg path{
   stroke:#000!important;
 }
+
+
+.creator-platform .creator-tabs button:nth-child(1) svg,
+.creator-platform .creator-tabs button:nth-child(2) svg,
+.creator-platform .creator-tabs button:nth-child(4) svg{
+  fill:#000!important;
+  stroke:#000!important;
+}
+.creator-platform .creator-tabs button:nth-child(1) svg * ,
+.creator-platform .creator-tabs button:nth-child(2) svg * ,
+.creator-platform .creator-tabs button:nth-child(4) svg *{
+  stroke:#000!important;
+}
+.creator-platform .creator-tabs button:nth-child(3) svg,
+.creator-platform .creator-tabs button:nth-child(3) svg *{
+  fill:none!important;
+  stroke:#000!important;
+}
