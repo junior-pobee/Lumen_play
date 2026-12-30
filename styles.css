@@ -4190,3 +4190,77 @@ body{font-size:16px}
 .creator-platform .creator-tabs button:nth-child(6).selected {
   color: var(--accent) !important;
 }
+
+@media(max-width:700px){
+  .chat-platform.chat-platform-history-focused{
+    width:100%;
+    max-width:none;
+    margin-left:0;
+    margin-right:0;
+    padding-left:0;
+    padding-right:0;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused{
+    width:100%;
+    margin-left:0!important;
+    margin-right:0!important;
+    padding-left:0!important;
+    padding-right:0!important;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused>.chat-sidebar{
+    width:100%;
+    min-width:0;
+    padding-left:0;
+    padding-right:0;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-search-form{
+    width:auto;
+    margin:12px 14px 12px!important;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-list-heading{
+    width:100%;
+    padding:13px 14px 12px!important;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-conversation-list{
+    width:100%;
+    padding:0 0 100px!important;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-history-entry{
+    display:flex;
+    align-items:stretch;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-history-entry>.chat-conversation-row{
+    flex:1 1 auto;
+    width:100%;
+    min-width:0;
+    padding:13px 14px!important;
+    border-radius:0;
+    box-sizing:border-box;
+  }
+  .chat-platform.chat-platform-history-focused .chat-conversation-row>.chat-avatar{
+    flex:0 0 42px;
+    width:42px;
+    height:42px;
+  }
+  .chat-platform.chat-platform-history-focused .chat-conversation-copy{
+    flex:1 1 auto;
+    min-width:0;
+  }
+  .chat-platform.chat-platform-history-focused .chat-conversation-copy .chat-preview{
+    max-width:none;
+  }
+  .chat-platform.chat-platform-history-focused .chat-history-delete{
+    flex:0 0 38px;
+    align-self:center;
+    margin-right:8px;
+  }
+}
