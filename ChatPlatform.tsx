@@ -939,9 +939,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     const { data, error } = await supabase
       .from("profiles")
       .select("id,username,display_name,avatar_path,is_online,is_profile_private")
-      .ilike("username", "%" + term + "%")
+      .ilike("username", term)
       .neq("id", user.id)
-      .limit(12);
+      .limit(1);
     if (error) setNotice(error.message);
     const privateIds = (data || []).filter(person => person.is_profile_private).map(person => person.id);
     const followedResult = privateIds.length ? await supabase.from("creator_follows").select("creator_id").eq("follower_id", user.id).in("creator_id", privateIds) : { data: [] };
@@ -1969,6 +1969,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       )}</section>;
   }
 
+  const focusedSearchPerson = showChatHistory && searchResults.length === 1 ? searchResults[0] : null;
+  const focusedSearchConversation = focusedSearchPerson ? conversations.find(item => item.partner.id === focusedSearchPerson.id) || null : null;
+
   if (showGroupChats) return <section className="chat-group-inbox-shell">
     {groupChatCount > 0 && communityGroupCount > 0 && <div className="chat-group-inbox-switch"><button type="button" className={!showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(false)}>Creator Groups</button><button type="button" className={showCommunityGroups ? "active" : ""} onClick={() => setShowCommunityGroups(true)}>Community Groups{communityGroupCount > 0 ? " · " + communityGroupCount : ""}</button></div>}
     {groupChatCount > 0 && !showCommunityGroups
@@ -1987,14 +1990,14 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
         <aside className="chat-sidebar">
           <form className="chat-search-form" onSubmit={searchUsers}>
             <Search size={17} />
-            <input value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search usernames..." />
+            <input value={searchText} onChange={event => { setSearchText(event.target.value); setSearchResults([]); }} placeholder="Search usernames..." />
             <button type="submit" disabled={searching}>{searching ? <Clock3 size={15} /> : <Search size={15} />}</button>
           </form>
           <button type="button" className="chat-history-link" onClick={() => setShowChatHistory(value => !value)}>Chat history</button>
-          {searchResults.length > 0 && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small className="lumen-username">@{person.username}</small><small className={"chat-online-status " + (person.is_online ? "online" : "")}>{person.is_online ? "Online" : "Offline"}</small></span><MessageCircle size={17} /></button>)}</div>}
-          {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><span className="chat-history-heading-actions"><small>{conversations.length} chats</small><button type="button" onClick={() => setShowChatHistory(false)}>Close</button></span></div>
+          {searchResults.length > 0 && (!showChatHistory || !focusedSearchConversation) && <div className="chat-search-results"><div className="chat-list-label">SEARCH RESULTS</div>{searchResults.map(person => <button key={person.id} className="chat-person-row" onClick={() => openWithUser(person)} disabled={busy}><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(person); } }}>{person.avatar_path ? <img src={avatarUrl(person.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{person.display_name}</b><small className="lumen-username">@{person.username}</small><small className={"chat-online-status " + (person.is_online ? "online" : "")}>{person.is_online ? "Online" : "Offline"}</small></span><MessageCircle size={17} /></button>)}</div>}
+          {showChatHistory && (!focusedSearchPerson || focusedSearchConversation) && <><div className="chat-list-heading"><b>Chat history</b><span className="chat-history-heading-actions"><small>{conversations.length} chats</small><button type="button" onClick={() => setShowChatHistory(false)}>Close</button></span></div>
           <div className="chat-conversation-list">
-            {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
+            {conversations.filter(item => !focusedSearchPerson || item.partner.id === focusedSearchPerson.id).map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
               <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" loading="lazy" decoding="async" /> : <UserRound size={18} />}</span>
               <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small className="lumen-username">@{item.partner.username}</small><small className="chat-preview">{settingsPreferences?.chat?.messagePreview === false ? (item.preview ? "New message" : "Start a conversation") : item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
