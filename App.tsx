@@ -156,6 +156,7 @@ function App() {
   const [profilePopupIsOwn, setProfilePopupIsOwn] = useState(false);
   const [lumenAlert, setLumenAlert] = useState<{ title: string; message: string } | null>(null);
   const [chatTargetProfileId, setChatTargetProfileId] = useState<string | null>(null);
+  const [chatTargetStatusReply, setChatTargetStatusReply] = useState<{ ownerId: string; ownerName: string; statusId: string; title: string; preview: string } | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [appInstalled, setAppInstalled] = useState(() => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
   const [installBannerDismissed, setInstallBannerDismissed] = useState(false);
@@ -831,7 +832,7 @@ function App() {
             </section>
           ) : section === "Downloads" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
+              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onStatusReply={payload => { setChatTargetStatusReply(payload); setChatTargetProfileId(payload.ownerId); selectSection("Chat"); }} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
           ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
             <>
@@ -874,7 +875,7 @@ function App() {
             </>
           )}
           <div className={"radio-persistent-player " + (section === "Radio" ? "active" : "")} aria-hidden={section !== "Radio"}><RadioPanel active={section === "Radio"} onSwitchYouTube={() => selectSection("Home")} /></div>
-          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} onTargetProfileOpened={() => setChatTargetProfileId(null)} onlineUserIds={onlineUserIds} />
+          <ChatPlatform active={section === "Chat"} onOpenCreators={() => selectSection("Creators")} onUnreadCount={setUnreadChatCount} onNavigateChat={() => selectSection("Chat")} onOpenProfile={profile => void openProfilePopup(profile.id)} targetProfileId={chatTargetProfileId} targetStatusReply={chatTargetStatusReply} onTargetProfileOpened={() => { setChatTargetProfileId(null); setChatTargetStatusReply(null); }} onlineUserIds={onlineUserIds} />
           {section !== "Chat" && <footer className="app-footer"><span className="app-footer-copyright"><span className="app-footer-copyright-symbol">©</span> {new Date().getFullYear()} LUMEN PLAY</span><span className="app-footer-motto">DISCOVER · WATCH · REPEAT</span></footer>}
         </div>
       </main>
