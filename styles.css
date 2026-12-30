@@ -3610,3 +3610,8 @@ body{font-size:16px}
 .topbar .creator-notification-trigger svg,.topbar .mobile-menu-button svg,.topbar-actions>button.lumen-settings-trigger svg{color:#172033!important;fill:#172033!important;stroke:#172033!important}
 .topbar .creator-notification-trigger svg path,.topbar-actions>button.lumen-settings-trigger svg path{fill:#172033!important;stroke:#172033!important}
 .topbar-actions>button.lumen-settings-trigger svg circle{fill:#f2e8d5!important;stroke:#f2e8d5!important}
+
+
+.topbar{height:60px!important;min-height:60px!important;flex-basis:60px!important}
+.main-area{padding-top:60px!important}
+.chat-history-entry .chat-avatar{flex:0 0 44px!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
