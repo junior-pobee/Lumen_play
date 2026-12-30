@@ -4029,3 +4029,8 @@ body{font-size:16px}
     min-height:320px!important;
   }
 }
+
+
+.creator-tabs button{border-radius:15px!important}
+.creator-feed-video-toggle .creator-see-all-button{background:#080808!important;border-color:#080808!important;color:#fff!important;box-shadow:0 8px 22px #0003!important}
+.creator-feed-video-toggle .creator-see-all-button:hover{background:#171717!important;border-color:#171717!important;filter:none!important;box-shadow:0 13px 28px #0004!important}
