@@ -4079,3 +4079,17 @@ body{font-size:16px}
 .topbar.topbar-section .topbar-actions>button.lumen-settings-trigger{
   margin-left:2px!important;
 }
+
+.topbar.topbar-section .creator-notification-trigger svg,
+.topbar.topbar-section .creator-notification-trigger svg path{
+  fill:#000!important;
+  stroke:#000!important;
+}
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger svg path{
+  fill:#000!important;
+  stroke:#000!important;
+}
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger svg circle{
+  fill:#fff!important;
+  stroke:#000!important;
+}
