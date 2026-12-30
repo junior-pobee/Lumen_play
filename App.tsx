@@ -798,8 +798,9 @@ function App() {
           </div>
           <div className="topbar-actions">
             <CreatorNotificationCenter onOpenCreators={() => selectSection("Creators")} />
+            {section === "Home" && <button type="button" className="lumen-settings-trigger" onClick={openSettings} aria-label="Open settings" title="Settings"><Settings size={19} strokeWidth={2.2} /></button>}
             <div className="connection-state"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "CONNECTED" : "PREVIEW MODE"}</div>
-            <button type="button" className="lumen-settings-trigger" onClick={openSettings} aria-label="Open settings" title="Settings"><Settings size={19} strokeWidth={2.2} /></button>
+            {section === "Home" ? <button className="profile-button" aria-label="Profile settings"><span>LP</span></button> : <button type="button" className="lumen-settings-trigger" onClick={openSettings} aria-label="Open settings" title="Settings"><Settings size={19} strokeWidth={2.2} /></button>}
           </div>
         </header>
 
