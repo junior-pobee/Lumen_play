@@ -4266,3 +4266,10 @@ body{font-size:16px}
 }
 
 .creator-status-page-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}.creator-status-upload{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:750;cursor:pointer}.creator-status-upload:hover{filter:brightness(1.06)}@media(max-width:520px){.creator-status-page-actions{gap:7px}.creator-status-upload{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%}.creator-status-upload span{display:none}}
+
+.creator-upload-standalone{max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.creator-upload-back-row{display:flex;align-items:center;margin:0 0 18px}
+.creator-upload-back{display:inline-flex;align-items:center;gap:8px;padding:8px 0;border:0;background:transparent;color:var(--text);font-size:12px;font-weight:750;cursor:pointer}
+.creator-upload-back:hover{color:var(--accent)}
+.creator-status-page-title{margin:7px 0 4px;font-size:clamp(30px,4vw,40px);letter-spacing:-.05em;color:var(--text)}
+.creator-status-page-title span{color:var(--accent)}
