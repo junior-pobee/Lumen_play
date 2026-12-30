@@ -96,9 +96,7 @@ type Props = {
 
 function avatarUrl(path?: string | null) {
   if (!path) return "";
-  const url = new URL(supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl);
-  url.searchParams.set("lumen_chat_avatar", "1");
-  return url.toString();
+  return supabase.storage.from("creator-avatars").getPublicUrl(path).data.publicUrl;
 }
 
 function timeLabel(value: string) {
@@ -675,12 +673,11 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     }
     const ids = rows.map((row: ConversationRow) => row.id);
     const partnerIds = rows.map((row: ConversationRow) => row.user_one === user.id ? row.user_two : row.user_one);
-    const [profilesResult, statesResult, messagesResult] = await Promise.all([
-      supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").in("id", partnerIds),
+    const [statesResult, messagesResult] = await Promise.all([
       supabase.from("direct_conversation_state").select("conversation_id,cleared_at,hidden_at,last_read_at,last_opened_at,history_deleted_at").eq("user_id", user.id).in("conversation_id", ids),
       supabase.from("direct_messages").select("id,conversation_id,sender_id,body,created_at,attachment_name,attachment_mime_type,reply_to").in("conversation_id", ids).order("created_at", { ascending: false }).limit(200)
     ]);
-    const profiles = new Map((profilesResult.data || []).map((item: ChatUser) => [item.id, item]));
+    const cachedProfiles = new Map(conversationsRef.current.map(item => [item.partner.id, item.partner]));
     const states = new Map((statesResult.data || []).map((item: any) => [item.conversation_id, item]));
     const latest = new Map<string, ChatMessage>();
     const unreadByConversation = new Map<string, ChatMessage[]>();
@@ -699,7 +696,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       const latestMessage = latest.get(conversation.id);
       return {
         conversation,
-        partner: profiles.get(partnerId) || { id: partnerId, username: "creator", display_name: "Lumen Play user" },
+        partner: cachedProfiles.get(partnerId) || { id: partnerId, username: "creator", display_name: "Lumen Play user" },
         preview: latestMessage && (!state?.cleared_at || latestMessage.created_at > state.cleared_at) ? latestMessage : undefined,
         clearedAt: state?.cleared_at || null,
         hiddenAt: state?.hidden_at || null,
@@ -712,6 +709,15 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     items.sort((left, right) => new Date(right.preview?.created_at || right.conversation.created_at).getTime() - new Date(left.preview?.created_at || left.conversation.created_at).getTime());
     setConversations(items);
     void writeChatCache("conversations:" + user.id, items);
+    void supabase.from("profiles").select("id,username,display_name,avatar_path,is_online").in("id", partnerIds).then(({ data }) => {
+      if (!data?.length) return;
+      const profileMap = new Map(data.map((profile: ChatUser) => [profile.id, profile]));
+      setConversations(current => {
+        const updated = current.map(item => ({ ...item, partner: profileMap.get(item.partner.id) || item.partner }));
+        void writeChatCache("conversations:" + user.id, updated);
+        return updated;
+      });
+    });
     const nextNotifications = items.flatMap(item => {
       const unread = unreadByConversation.get(item.conversation.id) || [];
       if (!unread.length) return [];
@@ -1967,7 +1973,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
     <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
-        <div className="chat-account chat-heading-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" /> : <CircleUserRound size={20} />}</span><span><small className="lumen-username">@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div>
+        <div className="chat-account chat-heading-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" loading="eager" decoding="async" /> : <CircleUserRound size={20} />}</span><span><small className="lumen-username">@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div>
         <div className="chat-heading-actions"><ChatPushSetup /><button type="button" className="chat-notification-button chat-groups-button" onClick={() => { setShowGroupChats(true); setShowCommunityGroups(groupChatCount === 0); setGroupToast(""); setGroupUnreadCount(0); }} aria-label="Open groups"><Users size={17} /> Groups{(groupUnreadCount || 0) > 0 && <small>{groupUnreadCount}</small>}</button><button className="chat-notification-button" onClick={() => setNotificationPanelOpen(value => !value)} aria-label="Open notifications"><Bell size={17} />{notifications.length > 0 && <small>{notifications.reduce((sum, item) => sum + item.count, 0)}</small>}</button></div>
       </div>
       <div className="chat-layout">
@@ -1982,7 +1988,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           {showChatHistory && <><div className="chat-list-heading"><b>Chat history</b><small>{conversations.length} chats</small></div>
           <div className="chat-conversation-list">
             {conversations.map(item => <div key={item.conversation.id} className="chat-history-entry"><button className={"chat-conversation-row " + (activeConversation?.id === item.conversation.id ? "active" : "")} onClick={() => openConversationById(item.conversation.id, item.partner.id, item.partner)}>
-              <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span>
+              <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" loading="lazy" decoding="async" /> : <UserRound size={18} />}</span>
               <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small className="lumen-username">@{item.partner.username}</small><small className="chat-preview">{settingsPreferences?.chat?.messagePreview === false ? (item.preview ? "New message" : "Start a conversation") : item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
             </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
@@ -1996,7 +2002,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           ) : (
             <>
               <header className="chat-thread-header">
-                <div className="chat-thread-person"><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={() => onOpenProfile?.(activePartner)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenProfile?.(activePartner); } }}>{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small className="lumen-username">@{activePartner.username}</small><small className={"chat-online-status " + (activePartner.is_online ? "online" : "")}>{activePartner.is_online ? "Online" : "Offline"}</small></span></div>
+                <div className="chat-thread-person"><span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={() => onOpenProfile?.(activePartner)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenProfile?.(activePartner); } }}>{activePartner.avatar_path ? <img src={avatarUrl(activePartner.avatar_path)} alt="" loading="eager" decoding="async" /> : <UserRound size={18} />}</span><span><b>{activePartner.display_name}</b><small className="lumen-username">@{activePartner.username}</small><small className={"chat-online-status " + (activePartner.is_online ? "online" : "")}>{activePartner.is_online ? "Online" : "Offline"}</small></span></div>
                 <div className="chat-thread-actions">
                   <button onClick={closeConversation} disabled={callState !== "idle"} title="Close chat and return to your conversations"><ArrowLeft size={17} /></button>
                   <button onClick={() => startCall("audio")} disabled={callState !== "idle"} title="Audio call"><Phone size={17} /></button>
@@ -2093,7 +2099,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
           )}
         </main>
       </div>
-      {notificationPanelOpen && <div className="chat-notification-panel"><div className="chat-notification-panel-head"><b>Notifications</b><button onClick={() => setNotificationPanelOpen(false)}><X size={14} /></button></div>{notifications.length ? notifications.map(item => <button key={item.conversationId} className="chat-notification-row" onClick={() => void openNotification(item)}><span className="chat-avatar chat-profile-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" /> : <UserRound size={18} />}</span><span><b>{item.partner.display_name}</b><small className="lumen-username">@{item.partner.username}</small><small>{item.message.body}</small></span><em>{item.count}</em></button>) : <div className="chat-empty-small">You're all caught up.</div>}</div>}
+      {notificationPanelOpen && <div className="chat-notification-panel"><div className="chat-notification-panel-head"><b>Notifications</b><button onClick={() => setNotificationPanelOpen(false)}><X size={14} /></button></div>{notifications.length ? notifications.map(item => <button key={item.conversationId} className="chat-notification-row" onClick={() => void openNotification(item)}><span className="chat-avatar chat-profile-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" loading="lazy" decoding="async" /> : <UserRound size={18} />}</span><span><b>{item.partner.display_name}</b><small className="lumen-username">@{item.partner.username}</small><small>{item.message.body}</small></span><em>{item.count}</em></button>) : <div className="chat-empty-small">You're all caught up.</div>}</div>}
       {popupQueue.length > 0 && <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small className="lumen-username">@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div>}
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
       {groupToast && <div className="chat-group-toast"><span><Users size={15} /> {groupToast}</span><button type="button" onClick={() => { setShowGroupChats(true); setGroupToast(""); }}>Open group</button><button type="button" onClick={() => { setGroupToast(""); setGroupToastGroupId(null); }} aria-label="Dismiss"><X size={14} /></button></div>}
