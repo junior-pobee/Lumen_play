@@ -3619,3 +3619,11 @@ body{font-size:16px}
 
 .chat-history-entry .chat-avatar{flex:0 0 50px!important;width:50px!important;height:50px!important;min-width:50px!important;min-height:50px!important}
 .chat-history-entry .chat-avatar img{width:100%!important;height:100%!important;object-fit:cover!important}
+
+
+.topbar{background:#c0c0c0!important;border-bottom-color:#a6a6a6!important;color:#172033!important}
+.topbar .breadcrumb,.topbar .breadcrumb b,.topbar .breadcrumb span,.topbar .topbar-left,.topbar .topbar-actions{color:#172033!important;text-shadow:none!important}
+.topbar .creator-notification-trigger,.topbar .mobile-menu-button,.topbar-actions>button.lumen-settings-trigger{color:#172033!important;border-color:#17203345!important;background:#1720330d!important}
+.topbar .creator-notification-trigger svg,.topbar .mobile-menu-button svg,.topbar-actions>button.lumen-settings-trigger svg{color:#172033!important;fill:#172033!important;stroke:#172033!important}
+.topbar .creator-notification-trigger svg path,.topbar-actions>button.lumen-settings-trigger svg path{fill:#172033!important;stroke:#172033!important}
+.topbar-actions>button.lumen-settings-trigger svg circle{fill:#c0c0c0!important;stroke:#c0c0c0!important}
