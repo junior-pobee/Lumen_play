@@ -29,7 +29,7 @@ type Video = {
   source?: string;
 };
 
-type Section = "Home" | "Discover" | "Trending" | "News" | "Radio" | "Library" | "History" | "Downloads" | "Creators" | "Chat";
+type Section = "Home" | "Discover" | "Trending" | "News" | "Radio" | "Library" | "History" | "Updates" | "Creators" | "Chat";
 type PublicProfile = { id: string; username: string; display_name: string; bio: string; avatar_path?: string | null; website?: string | null; social_links?: Record<string, string> | null; is_online?: boolean; is_profile_private?: boolean };
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
@@ -620,7 +620,7 @@ function App() {
     { label: "Trending", icon: Flame },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
-    { label: "Downloads", icon: ArrowDownToLine },
+    { label: "Updates", icon: Newspaper },
     { label: "Creators", icon: Users },
     { label: "Chat", icon: MessageCircle }
   ];
@@ -766,7 +766,7 @@ function App() {
             return <button key={item.label} className={"nav-item " + (section === item.label ? "active" : "")} onClick={() => selectSection(item.label)}>
               <span className="nav-icon-wrap" aria-hidden="true"><Icon className="nav-icon-base" size={19} strokeWidth={2.8} /><Icon className="nav-icon-edge" size={19} strokeWidth={2.8} />
                 {item.label === "Library" && saved.length > 0 && <span className="nav-count-badge">{saved.length > 99 ? "99+" : saved.length}</span>}
-                {item.label === "Downloads" && downloadCount > 0 && <span className="nav-count-badge">{downloadCount > 99 ? "99+" : downloadCount}</span>}
+                
                 {item.label === "History" && history.length > 0 && <span className="nav-count-badge">{history.length > 99 ? "99+" : history.length}</span>}
                 {item.label === "Chat" && unreadChatCount > 0 && <span className="nav-count-badge nav-unread-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>}
               </span><span>{item.label}</span>
@@ -830,9 +830,9 @@ function App() {
               <div className="watch-note"><ShieldCheck size={16} /><span>Video playback is provided by YouTube's official embedded player. Creator and platform controls remain available in the player.</span></div>
               {selected.description && <div className="description-panel"><h3>About this video</h3><p>{selected.description}</p></div>}
             </section>
-          ) : section === "Downloads" || section === "Creators" ? (
+          ) : section === "Updates" || section === "Creators" ? (
             <CreatorPageBoundary key={section}>
-              <CreatorPlatform key={section} initialMode={section === "Downloads" ? "downloads" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onStatusReply={payload => { setChatTargetStatusReply(payload); setChatTargetProfileId(payload.ownerId); selectSection("Chat"); }} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
+              <CreatorPlatform key={section} initialMode={section === "Updates" ? "updates" : "feed"} onOpenProfile={profile => void openProfilePopup(profile.id)} onStatusReply={payload => { setChatTargetStatusReply(payload); setChatTargetProfileId(payload.ownerId); selectSection("Chat"); }} onlineUserIds={onlineUserIds} onDownloadsCountChange={setDownloadCount} installPrompt={installPrompt} appInstalled={appInstalled} onInstallPromptConsumed={() => setInstallPrompt(null)} />
             </CreatorPageBoundary>
           ) : section === "News" ? <NewsPanel onSwitchYouTube={() => selectSection("Home")} /> : section === "Radio" ? null : section === "Chat" ? null : section === "Home" ? (
             <>
