@@ -1977,7 +1977,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   </section>;
 
   return (
-    <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
+    <section className={"chat-platform" + (activeConversation && activePartner ? " chat-platform-fullscreen" : "") + (showChatHistory ? " chat-platform-history-focused" : "")} onPointerDownCapture={event => { if (!reactionMenuMessageId && !emojiPickerMessageId) return; const target = event.target as HTMLElement; if (target.closest(".chat-reaction-toolbar, .chat-emoji-picker")) return; setReactionMenuMessageId(null); setEmojiPickerMessageId(null); }}>
       <div className="chat-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / PRIVATE MESSAGING</div><h1>Chat <span>privately.</span></h1><p>Direct conversations with creators, built into your video space.</p></div>
         <div className="chat-account chat-heading-account"><span className="chat-avatar">{myProfile?.avatar_path ? <img src={avatarUrl(myProfile.avatar_path)} alt="" loading="eager" decoding="async" /> : <CircleUserRound size={20} />}</span><span><small className="lumen-username">@{myProfile?.username || "creator"}</small></span><button onClick={signOut} title="Sign out"><X size={15} /></button></div>
