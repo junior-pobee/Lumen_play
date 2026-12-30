@@ -240,17 +240,11 @@ function App() {
     }
     const storageKey = "lumen-play-updates-last-seen:" + presenceUserId;
     let active = true;
-    const markUpdatesRead = async () => {
-      const lastSeenAt = new Date().toISOString();
-      const { error } = await supabase.from("lumen_play_updates_reads").upsert(
-        { user_id: presenceUserId, last_seen_at: lastSeenAt, updated_at: lastSeenAt },
-        { onConflict: "user_id" }
-      );
-      if (error || !active) return;
-      localStorage.setItem(storageKey, lastSeenAt);
-      setUpdatesUnread(0);
-    };
     const refreshUnread = async () => {
+      if (section === "Updates") {
+        setUpdatesUnread(0);
+        return;
+      }
       const { data: readState, error: readError } = await supabase
         .from("lumen_play_updates_reads")
         .select("last_seen_at")
@@ -267,10 +261,6 @@ function App() {
         if (saveError || !active) return;
       }
       localStorage.setItem(storageKey, lastSeenAt);
-      if (section === "Updates") {
-        setUpdatesUnread(0);
-        return;
-      }
       const { count, error } = await supabase.from("videos")
         .select("id", { count: "exact", head: true })
         .eq("status", "published")
@@ -287,10 +277,6 @@ function App() {
         const row = payload.new as { id?: string; user_id?: string; status?: string; visibility?: string; expires_at?: string | null };
         if (!active || !row?.id || row.user_id === presenceUserId || row.status !== "published" || row.visibility !== "public") return;
         if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) return;
-        if (section === "Updates") {
-          void markUpdatesRead();
-          return;
-        }
         void refreshUnread();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "lumen_play_updates_reads", filter: "user_id=eq." + presenceUserId }, () => {
@@ -696,12 +682,12 @@ function App() {
     { label: "Chat", icon: MessageCircle }
   ];
 
-  function selectSection(next: Section) {
+  async function selectSection(next: Section) {
     if (next === "Updates" && presenceUserId) {
       const lastSeenAt = new Date().toISOString();
       localStorage.setItem("lumen-play-updates-last-seen:" + presenceUserId, lastSeenAt);
       setUpdatesUnread(0);
-      void supabase.from("lumen_play_updates_reads").upsert(
+      await supabase.from("lumen_play_updates_reads").upsert(
         { user_id: presenceUserId, last_seen_at: lastSeenAt, updated_at: lastSeenAt },
         { onConflict: "user_id" }
       );
