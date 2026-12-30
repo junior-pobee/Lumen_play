@@ -3938,3 +3938,28 @@ body{font-size:16px}
 .chat-platform.chat-platform-history-focused>.chat-heading{display:none!important}
 .chat-platform.chat-platform-history-focused>.chat-layout{margin-top:0!important;padding-top:0!important}
 .chat-platform.chat-platform-history-focused>.chat-layout .chat-sidebar{margin-top:0!important}
+
+
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused{
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused>.chat-sidebar{
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+  background:transparent!important;
+  border:0!important;
+}
+.chat-platform.chat-platform-history-focused .chat-conversation-list{
+  max-height:none!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+  padding-bottom:24px!important;
+}
