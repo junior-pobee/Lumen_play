@@ -4115,3 +4115,60 @@ body{font-size:16px}
   border-color:var(--accent)!important;
   color:var(--accent)!important;
 }
+
+
+.creator-platform .creator-tabs button:nth-child(1),
+.creator-platform .creator-tabs button:nth-child(2),
+.creator-platform .creator-tabs button:nth-child(3),
+.creator-platform .creator-tabs button:nth-child(4),
+.creator-platform .creator-tabs button:nth-child(5),
+.creator-platform .creator-tabs button:nth-child(6),
+.creator-platform .creator-tabs button:nth-child(1):hover,
+.creator-platform .creator-tabs button:nth-child(2):hover,
+.creator-platform .creator-tabs button:nth-child(3):hover,
+.creator-platform .creator-tabs button:nth-child(4):hover,
+.creator-platform .creator-tabs button:nth-child(5):hover,
+.creator-platform .creator-tabs button:nth-child(6):hover,
+.creator-platform .creator-tabs button:nth-child(1):focus,
+.creator-platform .creator-tabs button:nth-child(2):focus,
+.creator-platform .creator-tabs button:nth-child(3):focus,
+.creator-platform .creator-tabs button:nth-child(4):focus,
+.creator-platform .creator-tabs button:nth-child(5):focus,
+.creator-platform .creator-tabs button:nth-child(6):focus,
+.creator-platform .creator-tabs button:nth-child(1):active,
+.creator-platform .creator-tabs button:nth-child(2):active,
+.creator-platform .creator-tabs button:nth-child(3):active,
+.creator-platform .creator-tabs button:nth-child(4):active,
+.creator-platform .creator-tabs button:nth-child(5):active,
+.creator-platform .creator-tabs button:nth-child(6):active,
+.creator-platform .creator-tabs button:nth-child(1).selected,
+.creator-platform .creator-tabs button:nth-child(2).selected,
+.creator-platform .creator-tabs button:nth-child(3).selected,
+.creator-platform .creator-tabs button:nth-child(4).selected,
+.creator-platform .creator-tabs button:nth-child(5).selected,
+.creator-platform .creator-tabs button:nth-child(6).selected {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1):hover,
+.creator-platform .creator-tabs button:nth-child(2):hover,
+.creator-platform .creator-tabs button:nth-child(3):hover,
+.creator-platform .creator-tabs button:nth-child(4):hover,
+.creator-platform .creator-tabs button:nth-child(5):hover,
+.creator-platform .creator-tabs button:nth-child(6):hover {
+  border-color: var(--accent) !important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1).selected,
+.creator-platform .creator-tabs button:nth-child(2).selected,
+.creator-platform .creator-tabs button:nth-child(3).selected,
+.creator-platform .creator-tabs button:nth-child(4).selected,
+.creator-platform .creator-tabs button:nth-child(5).selected,
+.creator-platform .creator-tabs button:nth-child(6).selected {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
