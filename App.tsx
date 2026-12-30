@@ -142,7 +142,7 @@ function App() {
   const [settingsBlockLoading, setSettingsBlockLoading] = useState(false);
   const [settingsAccountEmail, setSettingsAccountEmail] = useState("");
   const [unreadChatCount, setUnreadChatCount] = useState(0);
-  const [updatesUnread, setUpdatesUnread] = useState(false);
+  const [updatesUnread, setUpdatesUnread] = useState(0);
   const [downloadCount, setDownloadCount] = useState(0);
   const [profilePopup, setProfilePopup] = useState<PublicProfile | null>(null);
   const [profilePopupImageOpen, setProfilePopupImageOpen] = useState(false);
@@ -235,7 +235,7 @@ function App() {
 
   useEffect(() => {
     if (!presenceUserId) {
-      setUpdatesUnread(false);
+      setUpdatesUnread(0);
       return;
     }
     const storageKey = "lumen-play-updates-last-seen:" + presenceUserId;
@@ -248,7 +248,7 @@ function App() {
       );
       if (error || !active) return;
       localStorage.setItem(storageKey, lastSeenAt);
-      setUpdatesUnread(false);
+      setUpdatesUnread(0);
     };
     const refreshUnread = async () => {
       const { data: readState, error: readError } = await supabase
@@ -268,20 +268,18 @@ function App() {
       }
       localStorage.setItem(storageKey, lastSeenAt);
       if (section === "Updates") {
-        setUpdatesUnread(false);
+        setUpdatesUnread(0);
         return;
       }
-      const { data, error } = await supabase.from("videos")
-        .select("id")
+      const { count, error } = await supabase.from("videos")
+        .select("id", { count: "exact", head: true })
         .eq("status", "published")
         .eq("visibility", "public")
         .neq("user_id", presenceUserId)
         .gt("created_at", lastSeenAt)
-        .or("expires_at.is.null,expires_at.gt." + new Date().toISOString())
-        .order("created_at", { ascending: false })
-        .limit(1);
+        .or("expires_at.is.null,expires_at.gt." + new Date().toISOString());
       if (!active || error) return;
-      setUpdatesUnread(Boolean(data?.length));
+      setUpdatesUnread(count || 0);
     };
     void refreshUnread();
     const channel = supabase.channel("lumen-play-updates-unread:" + presenceUserId)
@@ -702,7 +700,7 @@ function App() {
     if (next === "Updates" && presenceUserId) {
       const lastSeenAt = new Date().toISOString();
       localStorage.setItem("lumen-play-updates-last-seen:" + presenceUserId, lastSeenAt);
-      setUpdatesUnread(false);
+      setUpdatesUnread(0);
       void supabase.from("lumen_play_updates_reads").upsert(
         { user_id: presenceUserId, last_seen_at: lastSeenAt, updated_at: lastSeenAt },
         { onConflict: "user_id" }
@@ -851,6 +849,7 @@ function App() {
                 
                 {item.label === "History" && history.length > 0 && <span className="nav-count-badge">{history.length > 99 ? "99+" : history.length}</span>}
                 {item.label === "Chat" && unreadChatCount > 0 && <span className="nav-count-badge nav-unread-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>}
+                {item.label === "Updates" && updatesUnread > 0 && <span className="nav-count-badge nav-unread-badge">{updatesUnread > 99 ? "99+" : updatesUnread}</span>}
               </span><span>{item.label}</span>
             </button>;
           })}
