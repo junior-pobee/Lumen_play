@@ -620,7 +620,7 @@ function App() {
     { label: "Trending", icon: Flame },
     { label: "Library", icon: Library },
     { label: "History", icon: History },
-    { label: "Updates", icon: Newspaper },
+    { label: "Updates", icon: Camera },
     { label: "Creators", icon: Users },
     { label: "Chat", icon: MessageCircle }
   ];
