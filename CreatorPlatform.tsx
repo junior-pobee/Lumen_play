@@ -7,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
 import { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import LumenPlayGroups from "./src/LumenPlayGroups";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip, MoreVertical, Send } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
