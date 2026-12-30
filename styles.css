@@ -278,7 +278,7 @@ button:disabled{opacity:.55;cursor:wait}
 
 .chat-history-link{display:block;margin:0 15px 10px;padding:3px 0;border:0;background:transparent;color:#3569b8;font-size:10px;font-weight:800;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.chat-history-link:hover{color:#244f91}
 
-.nav-unread-badge{margin-left:auto!important;min-width:17px;height:17px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#e11d48!important;color:#fff!important;font:700 9px/1 system-ui!important;box-shadow:0 0 0 2px #fff}
+.nav-unread-badge{margin-left:auto!important;min-width:17px;height:17px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#16895b!important;color:#fff!important;font:700 9px/1 system-ui!important;box-shadow:0 0 0 2px #fff}
 .chat-platform{position:relative}
 .chat-heading-actions{display:flex;align-items:center;gap:10px}
 .chat-notification-button{position:relative;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#3569b8}
