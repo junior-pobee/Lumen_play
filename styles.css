@@ -4264,3 +4264,5 @@ body{font-size:16px}
     margin-right:8px;
   }
 }
+
+.creator-status-page-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}.creator-status-upload{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:750;cursor:pointer}.creator-status-upload:hover{filter:brightness(1.06)}@media(max-width:520px){.creator-status-page-actions{gap:7px}.creator-status-upload{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%}.creator-status-upload span{display:none}}
