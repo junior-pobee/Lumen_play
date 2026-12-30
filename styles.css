@@ -4093,3 +4093,25 @@ body{font-size:16px}
   fill:#fff!important;
   stroke:#000!important;
 }
+
+
+.creator-platform .creator-tabs button,
+.creator-platform .creator-tabs button:hover,
+.creator-platform .creator-tabs button:focus,
+.creator-platform .creator-tabs button:active,
+.creator-platform .creator-tabs button.selected,
+.creator-platform .creator-tabs button.selected:hover{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:1px solid var(--line)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+}
+.creator-platform .creator-tabs button:hover{
+  border-color:var(--accent)!important;
+}
+.creator-platform .creator-tabs button.selected,
+.creator-platform .creator-tabs button.selected:hover{
+  border-color:var(--accent)!important;
+  color:var(--accent)!important;
+}
