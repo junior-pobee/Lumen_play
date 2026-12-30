@@ -7,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
 import { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import LumenPlayGroups from "./src/LumenPlayGroups";
-import { Heart, MessageCircle, Search, UploadCloud, Download, Plus, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip, MoreVertical, Send } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, Plus, LogOut, UserRound, Users, Play, X, ArrowLeft, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip, MoreVertical, Send } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
@@ -2053,7 +2053,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       ) : (
         <>
           {mode === "upload" && <section className={initialMode === "updates" ? "creator-upload-card creator-upload-standalone" : "creator-upload-card"}>
-            {initialMode === "updates" && <div className="creator-upload-back-row"><button type="button" className="creator-upload-back" onClick={() => { setMode("feed"); setShowAllVideos(true); setStatusViewerOpen(false); }}><ArrowLeft size={17} /> Back to creator statuses</button></div>}
+            {initialMode === "updates" && <><div className="creator-upload-back-row"><button type="button" className="creator-upload-back" onClick={() => { setMode("feed"); setShowAllVideos(true); setStatusViewerOpen(false); }}><ArrowLeft size={17} /> Back to creator statuses</button></div><div className="creator-status-screen-head creator-upload-page-head"><div><span className="eyebrow">LUMEN PLAY / UPDATES</span><h1 className="creator-status-page-title">Creator <span>Status</span></h1><p>Share a new update with your audience.</p></div></div></>}
             <div className="creator-post-composer-tabs"><button type="button" className={postComposerMode === "video" ? "selected" : ""} onClick={() => setPostComposerMode("video")}><Camera size={16} /> Video</button><button type="button" className={postComposerMode === "image" ? "selected" : ""} onClick={() => { setPostComposerMode("image"); setPostAssetFile(null); }}><ImageIcon size={16} /> Image</button><button type="button" className={postComposerMode === "file" ? "selected" : ""} onClick={() => { setPostComposerMode("file"); setPostAssetFile(null); }}><Paperclip size={16} /> File</button><button type="button" className={postComposerMode === "text" ? "selected" : ""} onClick={() => { setPostComposerMode("text"); setPostAssetFile(null); }}><Pencil size={16} /> Write a post</button></div>
             {postComposerMode === "video" && <div className="lumen-video-studio">
             <div className="upload-card-title"><Camera size={22} /><div><h2>Create a video</h2><p>Record with your camera or select a video, then edit it before publishing.</p></div></div>
