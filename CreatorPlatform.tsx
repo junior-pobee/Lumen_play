@@ -235,6 +235,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [exploreLoading, setExploreLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "admin">(initialMode);
+  const [studioViewActive, setStudioViewActive] = useState(false);
   const [showGroupsMenu, setShowGroupsMenu] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -1897,7 +1898,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   return (
-    <section className="creator-platform">
+    <section className={studioViewActive && initialMode !== "downloads" ? "creator-platform creator-platform-focused" : "creator-platform"}>
       {initialMode === "downloads" ? (
         <div className="downloads-page-heading">
           <div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / YOUR LIBRARY</div>
@@ -1910,14 +1911,15 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         {user && <div className="creator-heading-actions"><div className="creator-groups-launcher"><button type="button" className="creator-groups-launch" onClick={() => setShowGroupsMenu(value => !value)} aria-expanded={showGroupsMenu} aria-label="Open Groups"><span><Users size={19} /></span><small>Groups</small></button>{showGroupsMenu && <div className="creator-groups-dropdown"><div className="creator-groups-dropdown-head"><b>Groups</b><button type="button" onClick={() => setShowGroupsMenu(false)} aria-label="Close groups"><X size={16} /></button></div><LumenPlayGroups /></div>}</div><button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button></div>}
       </div>
       <div className="creator-tabs">
-        <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); loadFeed(); }}><Play size={15} /> Status</button>
-        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setSearch(""); void loadCreators(); }}><Search size={15} /> Explore</button>
-        <button className={mode === "upload" ? "selected" : ""} onClick={() => setMode("upload")}><UploadCloud size={15} /> Upload</button>
-        <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); loadProfile(); }}><UserRound size={15} /> My profile</button>
-        <button className={mode === "downloads" ? "selected" : ""} onClick={() => setMode("downloads")}><Download size={15} /> Offline</button>
-        {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button className={mode === "admin" ? "selected" : ""} onClick={() => setMode("admin")}><ShieldCheck size={15} /> Admin</button>}
+        <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); setStudioViewActive(true); loadFeed(); }}><Play size={15} /> Status</button>
+        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setStudioViewActive(true); setSearch(""); void loadCreators(); }}><Search size={15} /> Explore</button>
+        <button className={mode === "upload" ? "selected" : ""} onClick={() => { setMode("upload"); setStudioViewActive(true); }}><UploadCloud size={15} /> Upload</button>
+        <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); setStudioViewActive(true); loadProfile(); }}><UserRound size={15} /> My profile</button>
+        <button className={mode === "downloads" ? "selected" : ""} onClick={() => { setMode("downloads"); setStudioViewActive(true); }}><Download size={15} /> Offline</button>
+        {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button className={mode === "admin" ? "selected" : ""} onClick={() => { setMode("admin"); setStudioViewActive(true); }}><ShieldCheck size={15} /> Admin</button>}
       </div>
       </>}
+      {initialMode !== "downloads" && studioViewActive && <button type="button" className="creator-studio-back" onClick={() => setStudioViewActive(false)}><span aria-hidden="true">←</span> Back to Creator Studio</button>}
       {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(person); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{person.avatar_path ? <img draggable={false} src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small className="lumen-username">@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className={messageFading ? "creator-message creator-message-fading" : "creator-message"}><span>{message}</span><button onClick={() => { setMessage(""); setMessageFading(false); }} aria-label="Dismiss"><X size={15} /></button></div>}
       {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
