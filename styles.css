@@ -4282,3 +4282,21 @@ body{font-size:16px}
 .creator-profile-card-expanded>.creator-profile-edit label{min-width:0}
 .creator-profile-card-expanded>.creator-profile-edit input,.creator-profile-card-expanded>.creator-profile-edit textarea{box-sizing:border-box;min-width:0}
 @media(max-width:620px){.creator-profile-card-expanded>.creator-profile-edit{grid-template-columns:minmax(0,1fr)}.creator-profile-card-expanded>.creator-profile-edit>.avatar-upload-label,.creator-profile-card-expanded>.creator-profile-edit>button{grid-column:auto}}
+
+.nav-item.updates-unread .nav-icon-wrap{
+  color:#159b63!important;
+  border:1.5px solid #20c978!important;
+  border-radius:50%!important;
+  box-shadow:0 0 7px #20c978aa,0 0 15px #20c97870,0 0 25px #20c97842!important;
+  animation:updates-unread-glow 1.8s ease-in-out infinite alternate;
+}
+.nav-item.updates-unread .nav-icon-wrap svg{
+  color:#159b63!important;
+  stroke:#159b63!important;
+  filter:drop-shadow(0 0 3px #20c978aa)!important;
+}
+@keyframes updates-unread-glow{
+  from{box-shadow:0 0 5px #20c97880,0 0 11px #20c97855}
+  to{box-shadow:0 0 10px #20c978c9,0 0 20px #20c97888,0 0 29px #20c97855}
+}
+@media(prefers-reduced-motion:reduce){.nav-item.updates-unread .nav-icon-wrap{animation:none!important}}
