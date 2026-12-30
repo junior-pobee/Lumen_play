@@ -3751,3 +3751,46 @@ body{font-size:16px}
 .topbar .creator-notification-trigger svg,.topbar .mobile-menu-button svg,.topbar-actions>button.lumen-settings-trigger svg{color:#172033!important;fill:#172033!important;stroke:#172033!important}
 .topbar .creator-notification-trigger svg path,.topbar-actions>button.lumen-settings-trigger svg path{fill:#172033!important;stroke:#172033!important}
 .topbar-actions>button.lumen-settings-trigger svg circle{fill:#D6D2C9!important;stroke:#D6D2C9!important}
+
+.creator-platform .creator-tabs button:nth-child(1),
+.creator-platform .creator-tabs button:nth-child(2),
+.creator-platform .creator-tabs button:nth-child(4),
+.creator-platform .creator-tabs button:nth-child(5),
+.creator-platform .creator-tabs button:nth-child(6){
+  background:linear-gradient(145deg,#3474B8,#245B9E)!important;
+  background-color:#245B9E!important;
+  border:1px solid #1D4D88!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 11px rgba(24,69,119,.2)!important;
+}
+.creator-platform .creator-tabs button:nth-child(1):hover,
+.creator-platform .creator-tabs button:nth-child(2):hover,
+.creator-platform .creator-tabs button:nth-child(4):hover,
+.creator-platform .creator-tabs button:nth-child(5):hover,
+.creator-platform .creator-tabs button:nth-child(6):hover{
+  background:linear-gradient(145deg,#3C80C7,#2A66AD)!important;
+  color:#fff!important;
+}
+.creator-platform .creator-tabs button:nth-child(1).selected,
+.creator-platform .creator-tabs button:nth-child(2).selected,
+.creator-platform .creator-tabs button:nth-child(4).selected,
+.creator-platform .creator-tabs button:nth-child(5).selected,
+.creator-platform .creator-tabs button:nth-child(6).selected{
+  background:linear-gradient(145deg,#1D4D88,#173F72)!important;
+  border-color:#143762!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.18),0 0 0 2px rgba(36,91,158,.2)!important;
+}
+.creator-platform .creator-tabs button:nth-child(1) svg,
+.creator-platform .creator-tabs button:nth-child(2) svg,
+.creator-platform .creator-tabs button:nth-child(4) svg,
+.creator-platform .creator-tabs button:nth-child(5) svg,
+.creator-platform .creator-tabs button:nth-child(6) svg,
+.creator-platform .creator-tabs button:nth-child(1) svg *,
+.creator-platform .creator-tabs button:nth-child(2) svg *,
+.creator-platform .creator-tabs button:nth-child(4) svg *,
+.creator-platform .creator-tabs button:nth-child(5) svg *,
+.creator-platform .creator-tabs button:nth-child(6) svg *{
+  color:#fff!important;
+  stroke:#fff!important;
+}
