@@ -4034,3 +4034,46 @@ body{font-size:16px}
 .creator-tabs button{border-radius:15px!important}
 .creator-feed-video-toggle .creator-see-all-button{background:#080808!important;border-color:#080808!important;color:#fff!important;box-shadow:0 8px 22px #0003!important}
 .creator-feed-video-toggle .creator-see-all-button:hover{background:#171717!important;border-color:#171717!important;filter:none!important;box-shadow:0 13px 28px #0004!important}
+
+
+.topbar.topbar-home{
+  background:linear-gradient(135deg,#3474B8,#245B9E)!important;
+  border-bottom-color:#1D4D88!important;
+  color:#fff!important;
+}
+.topbar.topbar-section{
+  background:var(--bg,#f8faff)!important;
+  border-bottom:1px solid rgba(20,32,51,.2)!important;
+  color:#111!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.topbar.topbar-section .breadcrumb,
+.topbar.topbar-section .breadcrumb b,
+.topbar.topbar-section .breadcrumb span,
+.topbar.topbar-section .topbar-left,
+.topbar.topbar-section .topbar-actions,
+.topbar.topbar-section .connection-state{
+  color:#111!important;
+  text-shadow:none!important;
+}
+.topbar.topbar-section .creator-notification-trigger,
+.topbar.topbar-section .mobile-menu-button,
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger{
+  color:#111!important;
+  border-color:rgba(17,17,17,.28)!important;
+  background:transparent!important;
+}
+.topbar.topbar-section .creator-notification-trigger svg,
+.topbar.topbar-section .mobile-menu-button svg,
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger svg,
+.topbar.topbar-section .creator-notification-trigger svg *,
+.topbar.topbar-section .mobile-menu-button svg *,
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger svg *{
+  color:#111!important;
+  fill:none!important;
+  stroke:#111!important;
+}
+.topbar.topbar-section .topbar-actions>button.lumen-settings-trigger{
+  margin-left:2px!important;
+}
