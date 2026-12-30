@@ -4042,8 +4042,10 @@ body{font-size:16px}
   color:#fff!important;
 }
 .topbar.topbar-section{
-  background:var(--bg,#f8faff)!important;
+  background:transparent!important;
+  background-color:transparent!important;
   border-bottom:1px solid rgba(20,32,51,.2)!important;
+  box-shadow:none!important;
   color:#111!important;
   backdrop-filter:none!important;
   -webkit-backdrop-filter:none!important;
