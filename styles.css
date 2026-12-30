@@ -3860,3 +3860,40 @@ body{font-size:16px}
 .topbar .creator-notification-trigger svg,.topbar .mobile-menu-button svg,.topbar-actions>button.lumen-settings-trigger svg{color:#fff!important;fill:#fff!important;stroke:#fff!important}
 .topbar .creator-notification-trigger svg path,.topbar-actions>button.lumen-settings-trigger svg path{fill:#fff!important;stroke:#fff!important}
 .topbar-actions>button.lumen-settings-trigger svg circle{fill:#245B9E!important;stroke:#fff!important}
+
+
+.topbar .profile-button span{
+  color:#fff!important;
+  background:rgba(255,255,255,.16)!important;
+  border:1px solid rgba(255,255,255,.42)!important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1),
+.creator-platform .creator-tabs button:nth-child(2),
+.creator-platform .creator-tabs button:nth-child(3),
+.creator-platform .creator-tabs button:nth-child(4){
+  font-size:13px!important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1) svg,
+.creator-platform .creator-tabs button:nth-child(2) svg,
+.creator-platform .creator-tabs button:nth-child(3) svg,
+.creator-platform .creator-tabs button:nth-child(4) svg,
+.creator-platform .creator-tabs button:nth-child(5) svg,
+.creator-platform .creator-tabs button:nth-child(6) svg{
+  color:#fff!important;
+  fill:#fff!important;
+  stroke:#173F72!important;
+  stroke-width:2.2px!important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1) svg *,
+.creator-platform .creator-tabs button:nth-child(2) svg *,
+.creator-platform .creator-tabs button:nth-child(3) svg *,
+.creator-platform .creator-tabs button:nth-child(4) svg *,
+.creator-platform .creator-tabs button:nth-child(5) svg *,
+.creator-platform .creator-tabs button:nth-child(6) svg *{
+  fill:#fff!important;
+  stroke:#173F72!important;
+  stroke-width:2.2px!important;
+}
