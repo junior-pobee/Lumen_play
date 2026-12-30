@@ -4172,3 +4172,21 @@ body{font-size:16px}
   border-color: var(--accent) !important;
   color: var(--accent) !important;
 }
+
+.creator-platform .creator-tabs button:nth-child(1),
+.creator-platform .creator-tabs button:nth-child(2),
+.creator-platform .creator-tabs button:nth-child(3),
+.creator-platform .creator-tabs button:nth-child(4),
+.creator-platform .creator-tabs button:nth-child(5),
+.creator-platform .creator-tabs button:nth-child(6) {
+  color: #000 !important;
+}
+
+.creator-platform .creator-tabs button:nth-child(1).selected,
+.creator-platform .creator-tabs button:nth-child(2).selected,
+.creator-platform .creator-tabs button:nth-child(3).selected,
+.creator-platform .creator-tabs button:nth-child(4).selected,
+.creator-platform .creator-tabs button:nth-child(5).selected,
+.creator-platform .creator-tabs button:nth-child(6).selected {
+  color: var(--accent) !important;
+}
