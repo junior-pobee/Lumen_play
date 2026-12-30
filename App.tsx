@@ -791,16 +791,15 @@ function App() {
       </aside>
 
       <main className="main-area">
-        <header className="topbar">
+        <header className={"topbar " + (section === "Home" ? "topbar-home" : "topbar-section")}>
           <div className="topbar-left">
             <button className="icon-button mobile-menu-button" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Open navigation"><Menu size={19} /></button>
             <div className="breadcrumb">LUMEN <span>/</span> <b>{section.toUpperCase()}</b></div>
           </div>
           <div className="topbar-actions">
             <CreatorNotificationCenter onOpenCreators={() => selectSection("Creators")} />
-            <button type="button" className="lumen-settings-trigger" onClick={openSettings} aria-label="Open settings" title="Settings"><Settings size={19} strokeWidth={2.2} /></button>
             <div className="connection-state"><span className={API_KEY ? "status-dot" : "status-dot status-wait"} />{API_KEY ? "CONNECTED" : "PREVIEW MODE"}</div>
-            <button className="profile-button" aria-label="Profile settings"><span>LP</span></button>
+            <button type="button" className="lumen-settings-trigger" onClick={openSettings} aria-label="Open settings" title="Settings"><Settings size={19} strokeWidth={2.2} /></button>
           </div>
         </header>
 
