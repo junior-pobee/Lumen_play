@@ -3897,3 +3897,8 @@ body{font-size:16px}
   stroke:#173F72!important;
   stroke-width:2.2px!important;
 }
+
+.creator-platform .creator-tabs button svg{display:none!important}
+.creator-platform .creator-tabs button{display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important}
+.creator-platform .creator-tabs button{padding:11px 16px!important}
+.creator-platform .creator-tabs button{white-space:nowrap!important}
