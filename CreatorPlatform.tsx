@@ -868,7 +868,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     } else {
       setStatusViewedIds([]);
     }
-    setShowAllVideos(false);
+    if (initialMode !== "updates") setShowAllVideos(false);
     setActivePlaybackId(null);
     setComments({});
     setCommentCounts(Object.fromEntries(videoRows.map((video: any) => {
