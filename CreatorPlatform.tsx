@@ -7,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabaseClient";
 import { removeCurrentDevicePushSubscription } from "./ChatPushSetup";
 import LumenPlayGroups from "./src/LumenPlayGroups";
-import { Heart, MessageCircle, Search, UploadCloud, Download, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip, MoreVertical, Send } from "lucide-react";
+import { Heart, MessageCircle, Search, UploadCloud, Download, Plus, LogOut, UserRound, Users, Play, X, LoaderCircle, Share2, UserPlus, UserCheck, Camera, Globe, Copy, Instagram, Linkedin, Youtube, Eye, EyeOff, Trash2, ShieldCheck, BadgeCheck, Pencil, Image as ImageIcon, FileText, Paperclip, MoreVertical, Send } from "lucide-react";
 
 const bucket = "creator-videos";
 const avatarBucket = "creator-avatars";
@@ -211,7 +211,7 @@ function uploadWithProgress(file: File, path: string, token: string, onProgress:
   });
 }
 
-export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onStatusReply, onlineUserIds = [], onDownloadsCountChange, installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads"; onOpenProfile?: (creator: Creator) => void; onStatusReply?: (payload: { ownerId: string; ownerName: string; statusId: string; title: string; preview: string }) => void; onlineUserIds?: string[]; onDownloadsCountChange?: (count: number) => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
+export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, onStatusReply, onlineUserIds = [], onDownloadsCountChange, installPrompt, appInstalled = false, onInstallPromptConsumed }: { initialMode?: "feed" | "downloads" | "updates"; onOpenProfile?: (creator: Creator) => void; onStatusReply?: (payload: { ownerId: string; ownerName: string; statusId: string; title: string; preview: string }) => void; onlineUserIds?: string[]; onDownloadsCountChange?: (count: number) => void; installPrompt?: any; appInstalled?: boolean; onInstallPromptConsumed?: () => void }) {
   const [user, setUser] = useState<User | null>(null);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -234,7 +234,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [creators, setCreators] = useState<Creator[]>([]);
   const [exploreLoading, setExploreLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
-  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "admin">(initialMode);
+  const [mode, setMode] = useState<"feed" | "creators" | "upload" | "profile" | "downloads" | "admin">(initialMode === "updates" ? "feed" : initialMode);
   const [studioViewActive, setStudioViewActive] = useState(false);
   const [showGroupsMenu, setShowGroupsMenu] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
@@ -291,7 +291,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [offlineUrl, setOfflineUrl] = useState("");
   const [offlineTitle, setOfflineTitle] = useState("");
   const [expandedVideo, setExpandedVideo] = useState<CreatorVideo | null>(null);
-  const [showAllVideos, setShowAllVideos] = useState(false);
+  const [showAllVideos, setShowAllVideos] = useState(initialMode === "updates");
   const [statusViewerOpen, setStatusViewerOpen] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [statusReplyDraft, setStatusReplyDraft] = useState("");
@@ -831,6 +831,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setShowAllVideos(false);
     setActivePlaybackId(null);
     setMode("feed");
+      if (initialMode === "updates") setShowAllVideos(true);
     setMessage("Shared Lumen Play post");
   }
 
@@ -1148,6 +1149,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setShowAllVideos(false);
     setActivePlaybackId(null);
     setMode("feed");
+      if (initialMode === "updates") setShowAllVideos(true);
   }
 
   async function toggleFollow() {
@@ -1669,6 +1671,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setMessage("Your video is now published.");
       await loadFeed();
       setMode("feed");
+      if (initialMode === "updates") setShowAllVideos(true);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The upload could not be completed.");
     } finally {
@@ -1734,6 +1737,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
       setMessage("Your post is now published.");
       await loadFeed();
       setMode("feed");
+      if (initialMode === "updates") setShowAllVideos(true);
       setPostComposerMode("video");
     } catch (error) {
       if (uploadedPath) await supabase.storage.from(postAssetsBucket).remove([uploadedPath]);
@@ -1956,28 +1960,26 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   }
 
   return (
-    <section className={studioViewActive && initialMode !== "downloads" ? "creator-platform creator-platform-focused" : "creator-platform"}>
+    <section className={studioViewActive && initialMode !== "downloads" && initialMode !== "updates" ? "creator-platform creator-platform-focused" : "creator-platform"}>
       {initialMode === "downloads" ? (
         <div className="downloads-page-heading">
           <div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / YOUR LIBRARY</div>
           <h1>Downloads <span>Library.</span></h1>
           <p>Your saved videos, stored on this device and ready for offline playback.</p>
         </div>
-      ) : <>
+      ) : initialMode === "updates" ? null : <>
       <div className="creator-heading">
         <div><div className="eyebrow"><span className="eyebrow-mark" /> LUMEN PLAY / CREATOR NETWORK</div><h1>Creator <span>Studio.</span></h1><p>Meet creators, publish your videos and build your audience.</p></div>
         {user && <div className="creator-heading-actions"><div className="creator-groups-launcher"><button type="button" className="creator-groups-launch" onClick={() => setShowGroupsMenu(value => !value)} aria-expanded={showGroupsMenu} aria-label="Open Groups"><span><Users size={19} /></span><small>Groups</small></button>{showGroupsMenu && <div className="creator-groups-dropdown"><div className="creator-groups-dropdown-head"><b>Groups</b><button type="button" onClick={() => setShowGroupsMenu(false)} aria-label="Close groups"><X size={16} /></button></div><LumenPlayGroups /></div>}</div><button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button></div>}
       </div>
       <div className="creator-tabs">
-        <button className={mode === "feed" ? "selected" : ""} onClick={() => { setActiveCreator(null); setMode("feed"); setStudioViewActive(true); loadFeed(); }}>Status</button>
         <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setStudioViewActive(true); setSearch(""); void loadCreators(); }}>Explore</button>
-        <button className={mode === "upload" ? "selected" : ""} onClick={() => { setMode("upload"); setStudioViewActive(true); }}>Upload</button>
         <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); setStudioViewActive(true); loadProfile(); }}>My profile</button>
         <button className={mode === "downloads" ? "selected" : ""} onClick={() => { setMode("downloads"); setStudioViewActive(true); }}>Offline</button>
         {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button className={mode === "admin" ? "selected" : ""} onClick={() => { setMode("admin"); setStudioViewActive(true); }}>Admin</button>}
       </div>
       </>}
-      {initialMode !== "downloads" && studioViewActive && <button type="button" className="creator-studio-back" onClick={() => setStudioViewActive(false)}><span aria-hidden="true">←</span> Back to Creator Studio</button>}
+      {initialMode !== "downloads" && initialMode !== "updates" && studioViewActive && <button type="button" className="creator-studio-back" onClick={() => setStudioViewActive(false)}><span aria-hidden="true">←</span> Back to Creator Studio</button>}
       {initialMode !== "downloads" && followListType && <div className="creator-follow-overlay" onClick={() => setFollowListType(null)}><div className="creator-follow-dialog" onClick={event => event.stopPropagation()}><div className="creator-follow-dialog-head"><b>{followListType === "followers" ? "Followers" : "Following"}</b><button onClick={() => setFollowListType(null)} aria-label="Close list"><X size={17} /></button></div>{followList.length ? <div className="creator-follow-list">{followList.map(person => <button key={person.id} className="creator-follow-person" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } setFollowListType(null); openCreator(person); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(person); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(person); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{person.avatar_path ? <img draggable={false} src={getAvatarUrl(person.avatar_path)} alt="" /> : (person.display_name || person.username).slice(0, 1).toUpperCase()}</span><span><b>{person.display_name || person.username}</b><small className="lumen-username">@{person.username}</small></span><Play size={15} /></button>)}</div> : <p className="creator-follow-empty">No {followListType} yet.</p>}</div></div>}
       {message && <div className={messageFading ? "creator-message creator-message-fading" : "creator-message"}><span>{message}</span><button onClick={() => { setMessage(""); setMessageFading(false); }} aria-label="Dismiss"><X size={15} /></button></div>}
       {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-announcements">
@@ -2099,9 +2101,9 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           {mode === "creators" && (isOnline || creators.length > 0) && <><form className="search-panel creator-search" onSubmit={searchCreators}><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} type="search" aria-label="Search creators by name or username" placeholder="Search by creator name or @username..." /><button>Search</button></form><div className="creator-results">{exploreLoading ? <div className="empty-state"><span className="loader-ring" /><p>Finding creators…</p></div> : creators.length ? creators.map(creator => <button key={creator.id} className="creator-result" onClick={event => { if (suppressProfileClick.current) { suppressProfileClick.current = false; event.preventDefault(); return; } openCreator(creator); }}><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(creator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(creator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{creator.avatar_path ? <img draggable={false} src={getAvatarUrl(creator.avatar_path)} alt="" /> : (creator.display_name || creator.username).slice(0, 1).toUpperCase()}</span><span><b>{creator.display_name || creator.username}</b><small className="lumen-username">@{creator.username}</small><small className={"creator-online-status " + (creator.is_online ? "online" : "")}>{creator.is_online ? "Online" : "Offline"}</small><small className="creator-bio">{creator.bio || "Lumen Play creator"}</small></span><Play size={16} /></button>) : <div className="empty-state"><div className="empty-icon"><Users size={24} /></div><h3>No creators found</h3><p>Try another name or username, or check back when more people join Lumen Play.</p></div>}</div></>}
           {mode === "feed" && <div className="creator-feed-heading"><div>{activeCreator ? <div className="creator-profile-heading"><span className="creator-avatar-large creator-preview-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(activeCreator); }} onPointerDown={event => { event.stopPropagation(); beginProfileHold(activeCreator); }} onPointerUp={() => endProfileHold(true)} onPointerLeave={() => endProfileHold(false)} onPointerCancel={() => endProfileHold(false)} onContextMenu={event => event.preventDefault()}>{activeCreator.avatar_path ? <img draggable={false} src={getAvatarUrl(activeCreator.avatar_path)} alt="" /> : (activeCreator.display_name || activeCreator.username).slice(0, 1).toUpperCase()}</span><div><h2>{activeCreator.display_name || activeCreator.username}</h2><small className="lumen-username">@{activeCreator.username}</small><div className="creator-follow-stats"><button onClick={() => openFollowList("followers", activeCreator.id)}><b>{followerCount}</b> Followers</button><button onClick={() => openFollowList("following", activeCreator.id)}><b>{followingCount}</b> Following</button></div></div></div> : <h2>Latest creator posts</h2>}{activeCreator && <div className="creator-profile-links">{activeCreator.website && <a href={getSocialUrl(activeCreator.website, "website")} target="_blank" rel="noopener noreferrer"><Globe size={13} /> Website</a>}{activeCreator.social_links?.instagram && <a href={getSocialHref(activeCreator.social_links.instagram, "instagram")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Instagram size={13} /> Instagram</a>}{activeCreator.social_links?.tiktok && <a href={getSocialHref(activeCreator.social_links.tiktok, "tiktok")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer">TikTok</a>}{activeCreator.social_links?.youtube && <a href={getSocialHref(activeCreator.social_links.youtube, "youtube")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Youtube size={13} /> YouTube</a>}{activeCreator.social_links?.linkedin && <a href={getSocialHref(activeCreator.social_links.linkedin, "linkedin")} target={isAndroidDevice() ? "_self" : "_blank"} rel="noopener noreferrer"><Linkedin size={13} /> LinkedIn</a>}</div>}</div>{activeCreator && <div className="creator-feed-actions">{activeCreator.id !== user?.id && <button className="outline-action" onClick={toggleFollow}>{following ? <UserCheck size={15} /> : <UserPlus size={15} />}{following ? "Following" : followsYou ? "Follow back" : "Follow"}</button>}<button className="outline-action" onClick={() => copyProfileLink(activeCreator)}><Copy size={14} /> Share profile</button><button className="text-action" onClick={() => { setActiveCreator(null); loadFeed(); }}>Back to all videos</button></div>}</div>}
           {mode === "feed" && <div className="creator-feed-video-section">
-            <div className="creator-feed-video-toggle"><button className="primary-button creator-see-all-button" onClick={() => void toggleCreatorVideoRail()}><span className="creator-see-all-label">{showAllVideos ? "Hide Posts" : "See All Posts"}</span><span className="creator-see-all-count">{visibleVideos.length}</span><span className="creator-see-all-arrow">→</span></button></div>
+            {initialMode !== "updates" && <div className="creator-feed-video-toggle"><button className="primary-button creator-see-all-button" onClick={() => void toggleCreatorVideoRail()}><span className="creator-see-all-label">{showAllVideos ? "Hide Posts" : "See All Posts"}</span><span className="creator-see-all-count">{visibleVideos.length}</span><span className="creator-see-all-arrow">→</span></button></div>}
             {(showAllVideos || statusViewerOpen) && <div className="creator-status-screen">
-              <div className="creator-status-screen-head"><div><span className="eyebrow">LUMEN PLAY / UPDATES</span><h2>Updates</h2><p>Recent posts from creators and your own status activity.</p></div><button type="button" className="creator-status-close" onClick={() => setShowAllVideos(false)}><X size={17} /> Close</button></div>
+              <div className="creator-status-screen-head"><div><span className="eyebrow">LUMEN PLAY / UPDATES</span><h2>Updates</h2><p>Recent posts from creators and your own status activity.</p></div><div className="creator-status-page-actions"><button type="button" className="creator-status-upload" onClick={() => { setMode("upload"); setStudioViewActive(true); }} aria-label="Upload a status"><Plus size={19} /><span>Upload</span></button>{initialMode !== "updates" && <button type="button" className="creator-status-close" onClick={() => setShowAllVideos(false)}><X size={17} /> Close</button>}</div></div>
               {user && <section className="creator-status-group"><div className="creator-status-group-title"><b>My Status</b><span>{videos.filter(item => item.user_id === user.id).length} updates</span></div><div className="creator-status-list">{(() => { const ownVideos = videos.filter(item => item.user_id === user.id); const latest = ownVideos[0]; return latest ? <button type="button" className="creator-status-card creator-status-own" key={user.id} onClick={() => void openStatus(user.id)}><span className="creator-status-avatar creator-status-row-avatar">{latest.profiles?.avatar_path ? <img src={getAvatarUrl(latest.profiles.avatar_path)} alt="" /> : (latest.profiles?.display_name || latest.profiles?.username || "You").slice(0,1).toUpperCase()}</span><span className="creator-status-copy"><b>{latest.profiles?.display_name || latest.profiles?.username || "My Status"}</b><small>{new Date(latest.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {new Date(latest.created_at).toLocaleDateString()}</small><small>{ownVideos.length} status {ownVideos.length === 1 ? "post" : "posts"}</small></span><span className="creator-status-arrow">›</span></button> : null; })()}</div></section>}
               <section className="creator-status-group"><div className="creator-status-group-title"><b>Recent Updates</b><span>{new Set(videos.filter(item => item.user_id !== user?.id).map(item => item.user_id)).size} creators</span></div><div className="creator-status-list">{Array.from(new Map(videos.filter(item => item.user_id !== user?.id).map(video => [video.user_id, video])).values()).map(video => <button type="button" className="creator-status-card" key={video.user_id} onClick={() => void openStatus(video.user_id)}><span className={"creator-status-avatar creator-status-row-avatar" + (hasUnseenStatus(video.user_id) ? " creator-status-unseen" : "")}>{video.profiles?.avatar_path ? <img src={getAvatarUrl(video.profiles.avatar_path)} alt="" /> : (video.profiles?.display_name || video.profiles?.username || "C").slice(0,1).toUpperCase()}</span><span className="creator-status-copy"><b>{video.profiles?.display_name || video.profiles?.username || "Creator"}</b><small className="lumen-username">@{video.profiles?.username || "creator"} · {new Date(video.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {new Date(video.created_at).toLocaleDateString()}</small><small>{videos.filter(item => item.user_id === video.user_id).length} status {videos.filter(item => item.user_id === video.user_id).length === 1 ? "post" : "posts"}</small></span><span className="creator-status-arrow">›</span></button>)}</div></section>
               {!visibleVideos.length && <div className="creator-status-empty">No updates are available yet.</div>}
