@@ -4313,3 +4313,5 @@ body{font-size:16px}
 .chat-platform-fullscreen .chat-panel-active .chat-composer .chat-record-button:not(.recording) svg path{stroke:#111!important}
 .chat-platform-fullscreen .chat-panel-active .chat-composer button[type="submit"] svg{color:#111!important;stroke:#111!important}
 .chat-platform-fullscreen .chat-panel-active .chat-composer button[type="submit"] svg path{fill:#111!important;stroke:#111!important}
+
+.chat-platform-fullscreen .chat-panel-active .chat-composer .chat-record-button:not(.recording) svg path:first-of-type{fill:#111!important;stroke:#111!important}
