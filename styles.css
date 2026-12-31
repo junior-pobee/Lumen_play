@@ -4294,3 +4294,16 @@ body{font-size:16px}
 .chat-platform-fullscreen .chat-panel-active .chat-composer:focus-within{border:0!important;border-radius:999px!important;box-shadow:0 3px 10px rgba(45,55,72,.14),inset 0 1px 2px rgba(255,255,255,.95)!important}
 .chat-platform-fullscreen .chat-panel-active .chat-composer textarea{padding:6px 2px!important;min-height:32px!important}
 .chat-platform-fullscreen .chat-panel-active .chat-composer textarea::placeholder{color:#858b94!important;text-shadow:0 1px 1px rgba(255,255,255,.8)!important;opacity:1!important}
+
+.creator-post-delete-overlay{z-index:100200!important}
+.creator-post-delete-card{width:min(100% - 32px,430px);padding:26px;border:1px solid #e5eaf1;border-radius:22px;background:linear-gradient(155deg,#fff,#f8fbff);color:#24324a;box-shadow:0 28px 90px #10182745}
+.creator-post-delete-icon{width:50px;height:50px;display:grid;place-items:center;margin-bottom:16px;border:1px solid #e7caca;border-radius:16px;background:#fff1f1;color:#c43b46}
+.creator-post-delete-card .eyebrow{color:#9a5960;font-size:9px;font-weight:900;letter-spacing:.16em}
+.creator-post-delete-card h2{margin:9px 0 10px;color:#24324a;font-size:23px;line-height:1.2}
+.creator-post-delete-card p{margin:0;color:#68758d;font-size:13px;line-height:1.65}
+.creator-post-delete-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.creator-post-delete-actions button{min-height:44px;padding:0 16px;border-radius:11px;font-size:12px;font-weight:800;cursor:pointer}
+.creator-post-delete-cancel{border:1px solid #dce4ef;background:#fff;color:#526176}
+.creator-post-delete-confirm{border:1px solid #b72d3b;background:#c43b46;color:#fff;box-shadow:0 6px 16px #c43b4628}
+.creator-post-delete-actions button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){.creator-post-delete-card{padding:22px;border-radius:19px}.creator-post-delete-actions{gap:8px}.creator-post-delete-actions button{flex:1;padding:0 10px}}
