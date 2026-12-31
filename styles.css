@@ -4375,3 +4375,5 @@ body{font-size:16px}
 @media(max-width:650px){.chat-group-platform.chat-platform-fullscreen .chat-group-composer.has-reply>.chat-composer-controls{gap:4px!important;min-height:44px!important}.chat-group-platform.chat-platform-fullscreen .chat-group-composer.has-reply>.chat-composer-controls>button,.chat-group-platform.chat-platform-fullscreen .chat-group-composer.has-reply>.chat-composer-controls>.chat-attachment-button{flex-basis:32px!important;width:32px!important;min-width:32px!important;max-width:32px!important;height:34px!important;min-height:34px!important}}
 
 .chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer,.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer.has-reply{margin-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{margin-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
