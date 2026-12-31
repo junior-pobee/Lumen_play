@@ -4289,3 +4289,6 @@ body{font-size:16px}
   to{box-shadow:0 0 10px #20c978c9,0 0 20px #20c97888,0 0 29px #20c97855}
 }
 @media(prefers-reduced-motion:reduce){.nav-item.updates-unread .nav-icon-wrap{animation:none!important}}
+
+.chat-platform-fullscreen .chat-panel-active .chat-composer{border-color:transparent!important;box-shadow:none!important}
+.chat-platform-fullscreen .chat-panel-active .chat-composer:focus-within{border-color:transparent!important;box-shadow:none!important}
