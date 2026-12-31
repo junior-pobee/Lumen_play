@@ -822,7 +822,7 @@ function App() {
       <div className="ambient ambient-three" />
       <aside className={"sidebar " + (mobileMenu ? "sidebar-open" : "")}>
         <button className="brand-lockup" onClick={() => selectSection("Home")}>
-          <span className="brand-symbol"><img className="lumen-brand-logo" src={import.meta.env.BASE_URL + "icons/grand-lumen-icon.svg"} alt="Lumen Play" /></span>
+          <span className="brand-symbol"><img className="lumen-brand-logo" src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/public/icons/grand-lumen-icon.svg" alt="Lumen Play" /></span>
           <span><strong><span style={{ color: "#3569b8" }}>LUMEN</span> <span className="brand-play">PLAY</span></strong><small>WATCH BEYOND</small></span>
         </button>
         <div className="nav-caption">YOUR SPACE</div>
