@@ -1372,7 +1372,7 @@ export default function LumenUserGroupChat({ active = true, onClose, targetGroup
               }) : <div className="chat-thread-empty">Start the conversation with your group.</div>}
               <div ref={messageEndRef} />
             </div>
-            <form className="chat-composer chat-group-composer" onSubmit={sendMessage}>
+            <form className={"chat-composer chat-group-composer" + (replyTo ? " has-reply" : "")} onSubmit={sendMessage}>
               {replyTo && <div className="chat-reply-composer"><div><b>Replying to {replyTo.sender_name}</b><span>{replyTo.body || (replyTo.attachment_name?.startsWith("sticker:") ? "Sticker" : replyTo.attachment_mime_type?.startsWith("audio/") ? "Voice message" : replyTo.attachment_mime_type?.startsWith("image/") ? "Photo" : replyTo.attachment_mime_type?.startsWith("video/") ? "Video" : replyTo.attachment_name || "Attachment")}</span></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={15}/></button></div>}
               <div className="chat-composer-controls">
                 <button type="button" className="chat-sticker-button" onClick={() => { setStickersOpen(value => !value); setEmojiOpen(false); }} title="Stickers" aria-label="Open stickers"><SmilePlus size={18} /></button>
