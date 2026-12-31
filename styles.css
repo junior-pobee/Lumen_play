@@ -4315,3 +4315,8 @@ body{font-size:16px}
 .chat-platform-fullscreen .chat-panel-active .chat-composer button[type="submit"] svg path{fill:#111!important;stroke:#111!important}
 
 .chat-platform-fullscreen .chat-panel-active .chat-composer .chat-record-button:not(.recording) svg path:first-of-type{fill:#111!important;stroke:#111!important}
+
+.chat-platform-fullscreen .chat-panel-active .chat-composer:has(.chat-reply-composer){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;padding:0!important;margin-top:8px!important;margin-bottom:4px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.chat-platform-fullscreen .chat-panel-active .chat-composer:has(.chat-reply-composer) .chat-reply-composer{width:100%!important;min-height:0!important;margin:0!important;padding:9px 11px!important;border-radius:9px!important;box-sizing:border-box!important}
+.chat-platform-fullscreen .chat-panel-active .chat-composer-controls{display:grid;grid-template-columns:34px 34px minmax(0,1fr) 34px 34px;align-items:center;gap:clamp(4px,1.2vw,9px);width:100%;min-width:0;box-sizing:border-box;padding:6px;border:0;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(45,55,72,.11),inset 0 1px 2px rgba(255,255,255,.9)}
+.chat-platform-fullscreen .chat-panel-active .chat-composer:has(.chat-reply-composer) .chat-composer-controls{border-radius:999px!important}
