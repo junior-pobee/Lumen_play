@@ -852,7 +852,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      {welcomeMessage && <div className={"lp-welcome-overlay" + (welcomeFading ? " is-fading" : "")} role="status" aria-live="polite"><div className="lp-welcome-card"><span className="lp-welcome-mark"><img src="/icons/android-launch-icon.svg" alt="" /></span><span className="lp-welcome-message">{welcomeMessage}</span><span className="lp-welcome-accent" /></div></div>}
+      {welcomeMessage && <div className={"lp-welcome-overlay" + (welcomeFading ? " is-fading" : "")} role="status" aria-live="polite"><div className="lp-welcome-card"><span className="lp-welcome-mark"><img src={import.meta.env.BASE_URL + "icons/android-launch-icon.svg"} alt="" /></span><span className="lp-welcome-message">{welcomeMessage}</span><span className="lp-welcome-accent" /></div></div>}
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <div className="ambient ambient-three" />
