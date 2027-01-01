@@ -4384,3 +4384,4 @@ body{font-size:16px}
 .creator-status-screen .creator-status-screen-head p,.creator-status-screen .creator-status-group-title span,.creator-status-screen .creator-status-copy small{color:#aab4c4!important}
 .creator-status-screen .creator-status-card{border-bottom-color:#ffffff24!important}
 .creator-status-screen .creator-status-close{border-color:#ffffff35!important;background:#ffffff10!important;color:#f4f6ff!important}
+.main-area:has(.creator-status-screen){background:#000!important}
