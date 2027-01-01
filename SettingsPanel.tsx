@@ -76,6 +76,7 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
   const [section, setSection] = useState<SectionId>("privacy");
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
+  const [wallpaperGalleryOpen, setWallpaperGalleryOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState({ username: "", display_name: "", bio: "", website: "", social_links: { instagram: "", tiktok: "", youtube: "", linkedin: "" }, avatar_path: "", is_deactivated: false, is_explore_visible: true });
   const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
@@ -747,8 +748,8 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
                 <label className="lp-settings-field">Message text size<select value={preferences.chat.fontSize} disabled={busy} onChange={event => void updatePreference("chat", "fontSize", event.target.value as Preferences["chat"]["fontSize"])}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
                 <div className="lp-chat-wallpaper-picker">
                   <div className="lp-chat-wallpaper-heading"><b>Chat wallpaper</b><span>Choose a background for your private conversations.</span></div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: "10px" }}>
-                    {([
+                  {(() => {
+                    const themes = [
                       { id: "default", name: "Lumen default", preview: "linear-gradient(135deg,#f5f0e8,#e8e1d6)" },
                       { id: "sand", name: "Warm sand", preview: "#f3eadc" },
                       { id: "blue", name: "Soft blue", preview: "#eaf2fb" },
@@ -761,11 +762,25 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
                       { id: "midnight", name: "Midnight", preview: "linear-gradient(135deg,#28334b,#151d30)" },
                       { id: "sunset", name: "Sunset", preview: "linear-gradient(135deg,#ffe0c2,#f3b6a4)" },
                       { id: "paper", name: "Soft paper", preview: "repeating-linear-gradient(0deg,#f7f4ec,#f7f4ec 13px,#eee9de 14px)" }
-                    ] as const).map(theme => <button key={theme.id} type="button" disabled={busy} onClick={() => void updatePreference("chat", "wallpaper", theme.id)} aria-pressed={preferences.chat.wallpaper === theme.id} style={{ minWidth: 0, padding: "7px", borderRadius: "13px", border: preferences.chat.wallpaper === theme.id ? "2px solid #2585d8" : "1px solid rgba(35,45,55,.14)", background: "#fff", textAlign: "left", cursor: busy ? "wait" : "pointer", opacity: busy ? .65 : 1 }}>
-                      <span style={{ display: "block", height: "58px", borderRadius: "8px", background: theme.preview, border: "1px solid rgba(30,40,50,.08)" }} />
-                      <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "4px", padding: "7px 2px 1px", color: "#202832", fontSize: "12px", fontWeight: 600 }}>{theme.name}{preferences.chat.wallpaper === theme.id && <Check size={14} color="#2585d8" />}</span>
-                    </button>)}
-                  </div>
+                    ] as const;
+                    const selected = themes.find(theme => theme.id === preferences.chat.wallpaper) || themes[0];
+                    return wallpaperGalleryOpen ? <div className="lp-chat-wallpaper-gallery">
+                      <button className="lp-chat-wallpaper-back" type="button" onClick={() => setWallpaperGalleryOpen(false)}><ArrowLeft size={15} /> Back to chat preferences</button>
+                      <div className="lp-chat-wallpaper-options">
+                        {themes.map(theme => <button key={theme.id} type="button" disabled={busy} onClick={() => void updatePreference("chat", "wallpaper", theme.id)} aria-pressed={preferences.chat.wallpaper === theme.id} className={preferences.chat.wallpaper === theme.id ? "active" : ""}>
+                          <span className="lp-chat-wallpaper-swatch" style={{ background: theme.preview }} />
+                          <span className="lp-chat-wallpaper-name">{theme.name}{preferences.chat.wallpaper === theme.id && <Check size={14} />}</span>
+                        </button>)}
+                      </div>
+                    </div> : <div className="lp-chat-wallpaper-current">
+                      <button type="button" className="lp-chat-wallpaper-current-card" disabled={busy} onClick={() => void updatePreference("chat", "wallpaper", "default")} aria-pressed={preferences.chat.wallpaper === "default"}>
+                        <span className="lp-chat-wallpaper-current-swatch" style={{ background: selected.preview }} />
+                        <span><b>{selected.name}</b><small>Current chat background</small></span>
+                        {preferences.chat.wallpaper === "default" && <Check size={16} />}
+                      </button>
+                      <button type="button" className="lp-chat-wallpaper-more" onClick={() => setWallpaperGalleryOpen(true)}><span>More backgrounds</span><ArrowRight size={16} /></button>
+                    </div>;
+                  })()}
                 </div>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
