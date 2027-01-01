@@ -168,6 +168,9 @@ function App() {
 
   const [presenceUserId, setPresenceUserId] = useState<string | null>(null);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [authResolved, setAuthResolved] = useState(false);
+  const [welcomeMessage, setWelcomeMessage] = useState<string | null>(null);
+  const [welcomeFading, setWelcomeFading] = useState(false);
 
   useEffect(() => {
     const displayMode = window.matchMedia("(display-mode: standalone)");
@@ -216,22 +219,54 @@ function App() {
       if (!active) return;
       currentUserId = data.session?.user?.id || null;
       setPresenceUserId(currentUserId);
+      setAuthResolved(true);
     }).catch(() => {
-      if (active && navigator.onLine) setPresenceUserId(null);
+      if (active && navigator.onLine) {
+        setPresenceUserId(null);
+        setAuthResolved(true);
+      }
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUserId = session?.user?.id || null;
       if (event === "SIGNED_IN" && nextUserId) {
         currentUserId = nextUserId;
         setPresenceUserId(nextUserId);
+        setAuthResolved(true);
       }
       if (event === "SIGNED_OUT") {
         currentUserId = null;
         setPresenceUserId(null);
+        setAuthResolved(true);
       }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (!authResolved || startupVisible || section !== "Home" || selected) return;
+    let active = true;
+    let fadeTimer: number | undefined;
+    let removeTimer: number | undefined;
+    const showWelcome = async () => {
+      let message = "Welcome to Lumen Play";
+      if (presenceUserId) {
+        const { data } = await supabase.from("profiles").select("username").eq("id", presenceUserId).maybeSingle();
+        if (!active) return;
+        if (data?.username) message = "Welcome back, @" + data.username;
+      }
+      if (!active) return;
+      setWelcomeMessage(message);
+      setWelcomeFading(false);
+      fadeTimer = window.setTimeout(() => setWelcomeFading(true), 1500);
+      removeTimer = window.setTimeout(() => setWelcomeMessage(null), 2050);
+    };
+    void showWelcome();
+    return () => {
+      active = false;
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(removeTimer);
+    };
+  }, [authResolved, presenceUserId, startupVisible, section, selected]);
 
   useEffect(() => {
     if (!presenceUserId) {
@@ -817,6 +852,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      {welcomeMessage && <div className={"lp-welcome-overlay" + (welcomeFading ? " is-fading" : "")} role="status" aria-live="polite"><div className="lp-welcome-card"><span className="lp-welcome-mark"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/public/icons/grand-lumen-icon.svg" alt="" /></span><span className="lp-welcome-message">{welcomeMessage}</span><span className="lp-welcome-accent" /></div></div>}
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <div className="ambient ambient-three" />
