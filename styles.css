@@ -4377,3 +4377,10 @@ body{font-size:16px}
 .chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer,.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer.has-reply{margin-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
 
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{margin-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+
+.creator-status-screen{background:#000!important;color:#f4f6ff!important}
+.creator-status-screen .creator-status-screen-head h2,.creator-status-screen .creator-status-group-title,.creator-status-screen .creator-status-copy b{color:#f4f6ff!important}
+.creator-status-screen .creator-status-screen-head .eyebrow{color:#9acbff!important}
+.creator-status-screen .creator-status-screen-head p,.creator-status-screen .creator-status-group-title span,.creator-status-screen .creator-status-copy small{color:#aab4c4!important}
+.creator-status-screen .creator-status-card{border-bottom-color:#ffffff24!important}
+.creator-status-screen .creator-status-close{border-color:#ffffff35!important;background:#ffffff10!important;color:#f4f6ff!important}
