@@ -4441,3 +4441,75 @@ body{font-size:16px}
   background:#a9ed70!important;
   background-color:#a9ed70!important;
 }
+
+html:has(.chat-platform.chat-platform-history-focused),
+body:has(.chat-platform.chat-platform-history-focused){
+  background:#a9ed70!important;
+}
+.chat-platform.chat-platform-history-focused{
+  width:100vw!important;
+  max-width:none!important;
+  margin-top:0!important;
+  margin-left:calc(50% - 50vw)!important;
+  margin-right:calc(50% - 50vw)!important;
+  padding:0!important;
+  background:#a9ed70!important;
+  box-sizing:border-box!important;
+}
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused,
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused>.chat-sidebar,
+.chat-platform.chat-platform-history-focused .chat-conversation-list,
+.chat-platform.chat-platform-history-focused .chat-list-heading{
+  width:100%!important;
+  max-width:none!important;
+  background:#a9ed70!important;
+  background-color:#a9ed70!important;
+  box-sizing:border-box!important;
+}
+.chat-platform.chat-platform-history-focused .chat-list-heading{
+  padding-left:18px!important;
+  padding-right:18px!important;
+}
+.chat-platform.chat-platform-history-focused .chat-list-heading small{
+  color:#315b27!important;
+  font-size:13px!important;
+  font-weight:700!important;
+}
+.chat-platform.chat-platform-history-focused .chat-conversation-list{
+  padding-left:0!important;
+  padding-right:0!important;
+}
+.chat-platform.chat-platform-history-focused .chat-history-entry>.chat-conversation-row{
+  width:100%!important;
+  padding-left:18px!important;
+  padding-right:18px!important;
+  box-sizing:border-box!important;
+}
+.chat-platform.chat-platform-history-focused .chat-conversation-copy .chat-preview{
+  color:#426b36!important;
+  font-size:13px!important;
+  font-weight:600!important;
+}
+.chat-platform.chat-platform-history-focused .chat-conversation-row time{
+  color:#426b36!important;
+  font-size:11px!important;
+  font-weight:700!important;
+}
+.chat-platform.chat-platform-history-focused .chat-conversation-copy b{
+  color:#173b20!important;
+}
+@media(max-width:700px){
+  .chat-platform.chat-platform-history-focused{
+    margin-top:0!important;
+    left:auto!important;
+    right:auto!important;
+  }
+  .chat-platform.chat-platform-history-focused .chat-list-heading{
+    padding-left:18px!important;
+    padding-right:18px!important;
+  }
+  .chat-platform.chat-platform-history-focused .chat-history-entry>.chat-conversation-row{
+    padding-left:18px!important;
+    padding-right:18px!important;
+  }
+}
