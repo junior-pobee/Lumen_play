@@ -4405,3 +4405,8 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active .chat-composer-controls textarea,.chat-group-platform.chat-platform-fullscreen .chat-panel-active .chat-group-composer .chat-composer-controls textarea{padding:8px 6px!important}
 
 .chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer .chat-composer-controls>textarea,.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer.has-reply>.chat-composer-controls>textarea{padding:8px 6px!important}
+
+.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer:not(:has(.chat-reply-composer)){background:#343434!important;box-shadow:0 8px 24px rgba(49,39,29,.16),0 2px 6px rgba(49,39,29,.10)!important}
+.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer:has(.chat-reply-composer)>.chat-composer-controls,.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer.has-reply>.chat-composer-controls{background:#343434!important;box-shadow:0 8px 24px rgba(49,39,29,.16),0 2px 6px rgba(49,39,29,.10)!important}
+.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer .chat-composer-controls textarea{color:#fff!important;-webkit-text-fill-color:#fff!important}
+.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer .chat-composer-controls textarea::placeholder{color:#bdbdbd!important;-webkit-text-fill-color:#bdbdbd!important;opacity:1!important}
