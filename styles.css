@@ -4433,3 +4433,11 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button svg *{color:#000!important;stroke:#000!important;fill:none!important}
 
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>.chat-avatar{width:42px!important;height:42px!important;min-width:42px!important;max-width:42px!important;flex:0 0 42px!important;transform:none!important;box-shadow:none!important}
+
+.chat-platform.chat-platform-history-focused,
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused,
+.chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused>.chat-sidebar,
+.chat-platform.chat-platform-history-focused .chat-list-heading{
+  background:#a9ed70!important;
+  background-color:#a9ed70!important;
+}
