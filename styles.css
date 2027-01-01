@@ -4571,3 +4571,48 @@ body:has(.chat-platform.chat-platform-history-focused){
   background-position:center bottom 24px,center!important;
   background-size:104px 104px,100% 100%!important;
 }
+
+
+.chat-platform.chat-platform-history-focused .chat-conversation-list{
+  overscroll-behavior-y:auto!important;
+}
+.app-shell:has(.chat-platform.chat-platform-history-focused){
+  overflow:visible!important;
+  min-height:100vh!important;
+  min-height:100dvh!important;
+}
+html:has(.chat-platform.chat-platform-history-focused),
+body:has(.chat-platform.chat-platform-history-focused){
+  height:auto!important;
+  min-height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+.main-area:has(.chat-platform.chat-platform-history-focused){
+  min-height:calc(100vh - 66px)!important;
+  min-height:calc(100dvh - 66px)!important;
+  height:auto!important;
+  overflow:visible!important;
+}
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  position:relative!important;
+  overflow:visible!important;
+  padding-bottom:78px!important;
+}
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  background-position:center bottom 48px,center!important;
+}
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap::after{
+  content:"Lumen Play Chat";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:18px;
+  color:#16895b;
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.025em;
+  line-height:1.2;
+  text-align:center;
+  pointer-events:none;
+}
