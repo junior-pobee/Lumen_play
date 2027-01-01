@@ -28,7 +28,7 @@ type Preferences = {
   storage: { dataSaver: boolean };
   chat: {
     enterToSend: boolean;
-    wallpaper: "default" | "sand" | "blue" | "plain";
+    wallpaper: "default" | "sand" | "blue" | "plain" | "lavender" | "mint" | "rose" | "ocean" | "forest" | "midnight" | "sunset" | "paper";
     messagePreview: boolean;
     fontSize: "small" | "medium" | "large";
     autoDownload: boolean;
@@ -745,7 +745,28 @@ export default function SettingsPanel({ onClose, installPrompt, appInstalled, on
                 {toggle("Show message previews", preferences.chat.messagePreview, value => void updatePreference("chat", "messagePreview", value))}
                 {toggle("Auto-download media", preferences.chat.autoDownload, value => void updatePreference("chat", "autoDownload", value), "Controls automatic media downloads where supported.")}
                 <label className="lp-settings-field">Message text size<select value={preferences.chat.fontSize} disabled={busy} onChange={event => void updatePreference("chat", "fontSize", event.target.value as Preferences["chat"]["fontSize"])}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-                <label className="lp-settings-field">Chat wallpaper<select value={preferences.chat.wallpaper} disabled={busy} onChange={event => void updatePreference("chat", "wallpaper", event.target.value as Preferences["chat"]["wallpaper"])}><option value="default">Lumen default</option><option value="sand">Warm sand</option><option value="blue">Soft blue</option><option value="plain">Plain</option></select></label>
+                <div className="lp-chat-wallpaper-picker">
+                  <div className="lp-chat-wallpaper-heading"><b>Chat wallpaper</b><span>Choose a background for your private conversations.</span></div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: "10px" }}>
+                    {([
+                      { id: "default", name: "Lumen default", preview: "linear-gradient(135deg,#f5f0e8,#e8e1d6)" },
+                      { id: "sand", name: "Warm sand", preview: "#f3eadc" },
+                      { id: "blue", name: "Soft blue", preview: "#eaf2fb" },
+                      { id: "plain", name: "Plain", preview: "#ffffff" },
+                      { id: "lavender", name: "Lavender", preview: "linear-gradient(135deg,#eee8ff,#dcd2f5)" },
+                      { id: "mint", name: "Mint", preview: "linear-gradient(135deg,#e5f5ec,#ccebdc)" },
+                      { id: "rose", name: "Rose", preview: "linear-gradient(135deg,#fff0f1,#f5d9df)" },
+                      { id: "ocean", name: "Ocean", preview: "linear-gradient(135deg,#dceff5,#b9dce8)" },
+                      { id: "forest", name: "Forest", preview: "linear-gradient(135deg,#e5eee4,#c7d9c5)" },
+                      { id: "midnight", name: "Midnight", preview: "linear-gradient(135deg,#28334b,#151d30)" },
+                      { id: "sunset", name: "Sunset", preview: "linear-gradient(135deg,#ffe0c2,#f3b6a4)" },
+                      { id: "paper", name: "Soft paper", preview: "repeating-linear-gradient(0deg,#f7f4ec,#f7f4ec 13px,#eee9de 14px)" }
+                    ] as const).map(theme => <button key={theme.id} type="button" disabled={busy} onClick={() => void updatePreference("chat", "wallpaper", theme.id)} aria-pressed={preferences.chat.wallpaper === theme.id} style={{ minWidth: 0, padding: "7px", borderRadius: "13px", border: preferences.chat.wallpaper === theme.id ? "2px solid #2585d8" : "1px solid rgba(35,45,55,.14)", background: "#fff", textAlign: "left", cursor: busy ? "wait" : "pointer", opacity: busy ? .65 : 1 }}>
+                      <span style={{ display: "block", height: "58px", borderRadius: "8px", background: theme.preview, border: "1px solid rgba(30,40,50,.08)" }} />
+                      <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "4px", padding: "7px 2px 1px", color: "#202832", fontSize: "12px", fontWeight: 600 }}>{theme.name}{preferences.chat.wallpaper === theme.id && <Check size={14} color="#2585d8" />}</span>
+                    </button>)}
+                  </div>
+                </div>
               </section>
               <section className="lumen-settings-page-card lp-settings-card">
                 <div className="lumen-settings-section-title"><span className="lumen-settings-card-icon"><Film size={19} /></span><div><b>Creator post duration</b><p>Choose how long each new status remains visible. Existing statuses keep their original expiry.</p></div></div>
