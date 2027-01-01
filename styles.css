@@ -4401,3 +4401,5 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active .chat-composer-controls .chat-record-button.recording,.chat-group-platform.chat-platform-fullscreen .chat-panel-active .chat-group-composer .chat-composer-controls .chat-record-button.recording{background:#d94b4b!important;border-color:#d94b4b!important;color:#fff!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active .chat-composer-controls textarea,.chat-group-platform.chat-platform-fullscreen .chat-panel-active .chat-group-composer .chat-composer-controls textarea{color:#fff!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active .chat-composer-controls textarea::placeholder,.chat-group-platform.chat-platform-fullscreen .chat-panel-active .chat-group-composer .chat-composer-controls textarea::placeholder{color:#d0d0d0!important;opacity:1!important}
+
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active .chat-composer-controls textarea,.chat-group-platform.chat-platform-fullscreen .chat-panel-active .chat-group-composer .chat-composer-controls textarea{padding:8px 6px!important}
