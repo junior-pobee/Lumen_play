@@ -4566,8 +4566,8 @@ body:has(.chat-platform.chat-platform-history-focused){
 
 
 .main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='24' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='110' y='158' width='292' height='226' rx='44'/%3E%3Cpath d='M166 158l34-62h112l34 62'/%3E%3Cpath d='M418 207h18'/%3E%3C/g%3E%3Ccircle cx='256' cy='271' r='72' fill='%23ffffff'/%3E%3C/svg%3E")!important;
-  background-repeat:no-repeat!important;
-  background-position:center bottom 24px!important;
-  background-size:104px 104px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='24' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='110' y='158' width='292' height='226' rx='44' fill='%23000000'/%3E%3Cpath d='M166 158l34-62h112l34 62'/%3E%3Cpath d='M418 207h18'/%3E%3C/g%3E%3Ccircle cx='256' cy='271' r='72' fill='%23ffffff'/%3E%3C/svg%3E"),linear-gradient(180deg,#a9ed70 0%,#a9ed70 34%,#c2e18b 48%,#e8d8bd 66%,#e8d8bd 100%)!important;
+  background-repeat:no-repeat,no-repeat!important;
+  background-position:center bottom 24px,center!important;
+  background-size:104px 104px,100% 100%!important;
 }
