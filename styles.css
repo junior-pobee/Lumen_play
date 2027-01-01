@@ -4639,17 +4639,17 @@ body:has(.chat-platform.chat-platform-history-focused){
 .lp-welcome-mark{
   display:grid;
   place-items:center;
-  flex:0 0 54px;
-  width:54px;
-  height:54px;
+  flex:0 0 72px;
+  width:72px;
+  height:72px;
   border-radius:17px;
   background:linear-gradient(145deg,#fff 0%,#e9e3d8 100%);
   box-shadow:0 5px 14px rgba(42,54,44,.13),inset 0 1px 0 #fff;
 }
 .lp-welcome-mark img{
   display:block;
-  width:35px;
-  height:35px;
+  width:64px;
+  height:64px;
   object-fit:contain;
 }
 .lp-welcome-message{
@@ -4676,8 +4676,8 @@ body:has(.chat-platform.chat-platform-history-focused){
 }
 @media(max-width:520px){
   .lp-welcome-card{min-height:98px;padding:19px 21px;border-radius:21px;gap:13px}
-  .lp-welcome-mark{flex-basis:48px;width:48px;height:48px;border-radius:15px}
-  .lp-welcome-mark img{width:31px;height:31px}
+  .lp-welcome-mark{flex-basis:66px;width:66px;height:66px;border-radius:17px}
+  .lp-welcome-mark img{width:60px;height:60px}
 }
 @media(prefers-reduced-motion:reduce){
   .lp-welcome-overlay{transition:none}
