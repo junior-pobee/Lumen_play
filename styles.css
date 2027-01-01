@@ -4384,3 +4384,6 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active{flex:1 1 0!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-options,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-selected-attachments,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer-hint{flex-shrink:0!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-messages{flex:1 1 0!important;min-height:0!important;height:0!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important}
+
+
+.app-footer,.app-footer-copyright,.app-footer-motto,.app-footer-copyright-symbol{color:#c8c0b3!important;font-weight:400!important}
