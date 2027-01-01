@@ -4419,3 +4419,13 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Audio call"] svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Video call"] svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Clear messages for me"] svg{color:#000!important;stroke:#000!important;fill:none!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>.chat-avatar{position:relative;width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;flex:0 0 48px!important;margin:0 6px!important;overflow:hidden!important;border-radius:50%!important;isolation:isolate!important;box-shadow:0 0 0 4px #16895b,0 0 0 6px #fff!important}
 
+
+
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header{padding:5px 10px!important;gap:6px!important;min-height:0!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person{gap:8px!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>span:nth-child(2){gap:2px!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>b{font-size:12px!important;line-height:1.15!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person .chat-online-status{font-size:9px!important;line-height:1.1!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>.chat-avatar{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important;flex:0 0 38px!important;box-shadow:0 0 0 4px #16895b,0 0 0 6px #f7f9fc!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button{background:#f7f9fc!important;border-color:#e1e7e3!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button:hover{background:#eef3ef!important;border-color:#d3ded6!important}
