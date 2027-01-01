@@ -257,8 +257,8 @@ function App() {
       if (!active) return;
       setWelcomeMessage(message);
       setWelcomeFading(false);
-      fadeTimer = window.setTimeout(() => setWelcomeFading(true), 1500);
-      removeTimer = window.setTimeout(() => setWelcomeMessage(null), 2050);
+      fadeTimer = window.setTimeout(() => setWelcomeFading(true), 4500);
+      removeTimer = window.setTimeout(() => setWelcomeMessage(null), 5000);
     };
     void showWelcome();
     return () => {
@@ -852,7 +852,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      {welcomeMessage && <div className={"lp-welcome-overlay" + (welcomeFading ? " is-fading" : "")} role="status" aria-live="polite"><div className="lp-welcome-card"><span className="lp-welcome-mark"><img src="https://raw.githubusercontent.com/junior-pobee/Lumen_play/main/public/icons/grand-lumen-icon.svg" alt="" /></span><span className="lp-welcome-message">{welcomeMessage}</span><span className="lp-welcome-accent" /></div></div>}
+      {welcomeMessage && <div className={"lp-welcome-overlay" + (welcomeFading ? " is-fading" : "")} role="status" aria-live="polite"><div className="lp-welcome-card"><span className="lp-welcome-mark"><img src="/icons/android-launch-icon.svg" alt="" /></span><span className="lp-welcome-message">{welcomeMessage}</span><span className="lp-welcome-accent" /></div></div>}
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <div className="ambient ambient-three" />
