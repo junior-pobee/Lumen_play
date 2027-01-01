@@ -4513,3 +4513,18 @@ body:has(.chat-platform.chat-platform-history-focused){
     padding-right:18px!important;
   }
 }
+
+.app-shell:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  background:#a9ed70!important;
+  background-color:#a9ed70!important;
+}
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  width:100%!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:0!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+}
