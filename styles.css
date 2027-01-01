@@ -4594,16 +4594,6 @@ body:has(.chat-platform.chat-platform-history-focused){
   background-position:center bottom 37px,center!important;
 }
 .main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap::after{
-  content:"Lumen Play Chat";
-  position:absolute;
-  left:0;
-  right:0;
-  bottom:18px;
-  color:#16895b;
-  font-size:15px;
-  font-weight:800;
-  letter-spacing:.025em;
-  line-height:1.2;
-  text-align:center;
-  pointer-events:none;
+  content:none!important;
+  display:none!important;
 }
