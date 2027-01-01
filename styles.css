@@ -4535,3 +4535,10 @@ body:has(.chat-platform.chat-platform-history-focused){
   background:#e5ddd2!important;
   background-color:#e5ddd2!important;
 }
+
+.app-shell:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  background:#e8d8bd!important;
+  background-color:#e8d8bd!important;
+}
