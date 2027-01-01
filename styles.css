@@ -4413,7 +4413,7 @@ body{font-size:16px}
 
 .chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer:not(:has(.chat-reply-composer)),.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer:has(.chat-reply-composer)>.chat-composer-controls,.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer.has-reply>.chat-composer-controls{box-shadow:0 2px 5px rgba(0,0,0,.14),0 1px 2px rgba(255,255,255,.035)!important}
 
-.chat-platform-fullscreen:not(.chat-group-platform) .chat-thread-header{background:#16895b!important;border-bottom-color:#16895b!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-thread-header{background:#16895b!important;border:2px solid #fff!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-thread-header .chat-thread-person b,.chat-platform-fullscreen:not(.chat-group-platform) .chat-thread-header .chat-thread-person small{color:#fff!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>.chat-avatar{width:48px!important;height:48px!important;flex:0 0 48px!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Audio call"] svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Video call"] svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button[title="Clear messages for me"] svg{color:#000!important;stroke:#000!important;fill:none!important}
