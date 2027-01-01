@@ -4528,3 +4528,10 @@ body:has(.chat-platform.chat-platform-history-focused){
   flex:1 1 auto!important;
   min-height:0!important;
 }
+
+.app-shell:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused),
+.main-area:has(.chat-platform.chat-platform-history-focused)>.content-wrap{
+  background:#e5ddd2!important;
+  background-color:#e5ddd2!important;
+}
