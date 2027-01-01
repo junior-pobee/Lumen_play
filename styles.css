@@ -4542,3 +4542,10 @@ body:has(.chat-platform.chat-platform-history-focused){
   background:#e8d8bd!important;
   background-color:#e8d8bd!important;
 }
+
+.chat-platform.chat-platform-history-focused .chat-history-entry{
+  border-bottom:1px solid rgba(54,91,37,.22)!important;
+}
+.chat-platform.chat-platform-history-focused .chat-history-entry:last-child{
+  border-bottom:0!important;
+}
