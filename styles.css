@@ -4430,3 +4430,4 @@ body{font-size:16px}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button{background:#E8DFD3!important;border-color:#d8cbbb!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button:hover{background:#E8DFD3!important;border-color:#d8cbbb!important}
 .chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button svg,.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-actions>button svg *{color:#000!important;stroke:#000!important;fill:none!important}
+.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-thread-header .chat-thread-person>.chat-avatar{box-shadow:0 6px 14px rgba(0,0,0,.32),0 2px 5px rgba(0,0,0,.22),inset 0 1px 3px rgba(255,255,255,.22)!important}
