@@ -4389,11 +4389,3 @@ body{font-size:16px}
 .app-footer,.app-footer-copyright,.app-footer-motto,.app-footer-copyright-symbol{color:#c8c0b3!important;font-weight:400!important}
 
 
-.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer:focus-within{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer textarea{background:#343434!important;border:0!important;border-radius:999px!important;padding:10px 14px!important;color:#fff!important;box-shadow:none!important}
-.chat-platform-fullscreen:not(.chat-group-platform) .chat-panel-active>.chat-composer textarea::placeholder{color:#d0d0d0!important;opacity:1!important}
-.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer>.chat-composer-controls{background:transparent!important;box-shadow:none!important}
-.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer .chat-composer-controls textarea{background:#343434!important;border:0!important;border-radius:999px!important;color:#fff!important;box-shadow:none!important}
-.chat-group-platform.chat-platform-fullscreen .chat-panel-active>.chat-group-composer .chat-composer-controls textarea::placeholder{color:#d0d0d0!important;opacity:1!important}
