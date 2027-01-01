@@ -287,6 +287,9 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       document.querySelectorAll<HTMLElement>(".chat-platform-fullscreen").forEach(element => {
         element.style.setProperty("--chat-visual-height", height + "px");
         element.style.setProperty("--chat-visual-top", top + "px");
+        element.style.setProperty("top", "var(--chat-visual-top)");
+        element.style.setProperty("height", "var(--chat-visual-height)");
+        element.style.setProperty("bottom", "auto");
       });
     };
     syncChatViewport();
