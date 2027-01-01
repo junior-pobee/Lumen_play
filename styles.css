@@ -4597,3 +4597,89 @@ body:has(.chat-platform.chat-platform-history-focused){
   content:none!important;
   display:none!important;
 }
+
+
+.lp-welcome-overlay{
+  position:fixed;
+  inset:0;
+  z-index:12000;
+  display:grid;
+  place-items:center;
+  padding:24px;
+  pointer-events:none;
+  opacity:1;
+  transition:opacity .5s ease,visibility .5s ease;
+}
+.lp-welcome-overlay.is-fading{
+  opacity:0;
+  visibility:hidden;
+}
+.lp-welcome-card{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  width:min(420px,calc(100vw - 48px));
+  min-height:112px;
+  padding:22px 26px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.72);
+  border-radius:24px;
+  background:linear-gradient(135deg,rgba(255,255,255,.97) 0%,rgba(248,244,235,.96) 58%,rgba(232,216,189,.96) 100%);
+  box-shadow:0 24px 70px rgba(28,42,32,.22),0 7px 20px rgba(28,42,32,.12),inset 0 1px 0 rgba(255,255,255,.95);
+  animation:lp-welcome-enter .45s cubic-bezier(.2,.8,.2,1) both;
+}
+.lp-welcome-card::before{
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:5px;
+  background:linear-gradient(180deg,#3569b8 0%,#219b6c 100%);
+}
+.lp-welcome-mark{
+  display:grid;
+  place-items:center;
+  flex:0 0 54px;
+  width:54px;
+  height:54px;
+  border-radius:17px;
+  background:linear-gradient(145deg,#fff 0%,#e9e3d8 100%);
+  box-shadow:0 5px 14px rgba(42,54,44,.13),inset 0 1px 0 #fff;
+}
+.lp-welcome-mark img{
+  display:block;
+  width:35px;
+  height:35px;
+  object-fit:contain;
+}
+.lp-welcome-message{
+  color:#183a2b;
+  font-size:clamp(17px,4vw,21px);
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:-.45px;
+  overflow-wrap:anywhere;
+}
+.lp-welcome-accent{
+  position:absolute;
+  right:-24px;
+  bottom:-42px;
+  width:112px;
+  height:112px;
+  border:1px solid rgba(33,155,108,.14);
+  border-radius:50%;
+  box-shadow:0 0 0 13px rgba(33,155,108,.045),0 0 0 27px rgba(53,105,184,.035);
+}
+@keyframes lp-welcome-enter{
+  from{opacity:0;transform:translateY(12px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(max-width:520px){
+  .lp-welcome-card{min-height:98px;padding:19px 21px;border-radius:21px;gap:13px}
+  .lp-welcome-mark{flex-basis:48px;width:48px;height:48px;border-radius:15px}
+  .lp-welcome-mark img{width:31px;height:31px}
+}
+@media(prefers-reduced-motion:reduce){
+  .lp-welcome-overlay{transition:none}
+  .lp-welcome-card{animation:none}
+}
