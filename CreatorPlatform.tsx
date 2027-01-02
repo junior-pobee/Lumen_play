@@ -317,6 +317,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
   const [adminAnnouncementDeletePassword, setAdminAnnouncementDeletePassword] = useState("");
   const [adminAnnouncementDeleteError, setAdminAnnouncementDeleteError] = useState("");
   const [adminAnnouncementDeleteBusy, setAdminAnnouncementDeleteBusy] = useState(false);
+  const [adminAnnouncementRepublishTarget, setAdminAnnouncementRepublishTarget] = useState<{ id: string; title: string; body: string; image_path: string | null } | null>(null);
+  const [adminAnnouncementRepublishPassword, setAdminAnnouncementRepublishPassword] = useState("");
+  const [adminAnnouncementRepublishError, setAdminAnnouncementRepublishError] = useState("");
+  const [adminAnnouncementRepublishBusy, setAdminAnnouncementRepublishBusy] = useState(false);
   const [groupAdminDirectoryOpen, setGroupAdminDirectoryOpen] = useState(false);
   const [groupAdminSearch, setGroupAdminSearch] = useState("");
   const [groupAdminCreators, setGroupAdminCreators] = useState<Creator[]>([]);
@@ -511,6 +515,39 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
     setAdminAnnouncementDeleteTarget(item);
     setAdminAnnouncementDeletePassword("");
     setAdminAnnouncementDeleteError("");
+  }
+
+  function requestAdminAnnouncementRepublish(item: { id: string; title: string; body: string; image_path: string | null }) {
+    setAdminAnnouncementRepublishTarget(item);
+    setAdminAnnouncementRepublishPassword("");
+    setAdminAnnouncementRepublishError("");
+  }
+
+  async function confirmAdminAnnouncementRepublish(event: FormEvent) {
+    event.preventDefault();
+    if (!adminAnnouncementRepublishTarget || !user?.email || user.email.toLowerCase() !== "emmanuelpobee112@gmail.com" || !adminAnnouncementRepublishPassword || adminAnnouncementRepublishBusy) return;
+    setAdminAnnouncementRepublishBusy(true);
+    setAdminAnnouncementRepublishError("");
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: user.email, password: adminAnnouncementRepublishPassword });
+      if (authError || data.user?.id !== user.id) throw new Error("Password verification failed. Check your administrator password and try again.");
+      const target = adminAnnouncementRepublishTarget;
+      const { error } = await supabase.from("official_announcements").insert({
+        title: target.title,
+        body: target.body,
+        image_path: target.image_path,
+        created_by: user.id
+      });
+      if (error) throw error;
+      await loadAdminAnnouncements();
+      setAnnouncementNotice("Announcement republished successfully. Users will receive it again with today's date.");
+      setAdminAnnouncementRepublishTarget(null);
+      setAdminAnnouncementRepublishPassword("");
+    } catch (error) {
+      setAdminAnnouncementRepublishError(error instanceof Error ? error.message : "The announcement could not be republished.");
+    } finally {
+      setAdminAnnouncementRepublishBusy(false);
+    }
   }
 
   async function confirmAdminAnnouncementDeletion(event: FormEvent) {
@@ -2004,6 +2041,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           <div className="creator-admin-announcement-content"><div><b>{item.title}</b><time>{new Date(item.created_at).toLocaleString()}</time></div>{item.body && <p>{item.body}</p>}{item.image_path && <img src={supabase.storage.from("official-announcements").getPublicUrl(item.image_path).data.publicUrl} alt="Published announcement" />}</div>
           <div className="creator-admin-announcement-meta"><span>Published by <b>{item.publisher?.display_name || item.publisher?.username || "Lumen Play administrator"}</b>{item.publisher?.username ? " · @" + item.publisher.username : ""}</span><span>Audience: all signed-in Lumen Play accounts</span></div>
           <button type="button" className="creator-admin-announcement-delete" onClick={() => requestAdminAnnouncementDeletion(item)}><Trash2 size={14} /> Delete for everyone</button>
+          <button type="button" className="creator-admin-announcement-republish" onClick={() => requestAdminAnnouncementRepublish(item)}><Send size={14} /> Republish announcement</button>
         </article>)}</div> : <div className="creator-follow-empty">No official announcements have been published yet.</div>}
       </section>}
       {initialMode !== "downloads" && mode === "admin" && user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <section className="creator-admin-reports">
@@ -2028,6 +2066,7 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
           </form>
         </>}
       </section>}
+      {adminAnnouncementRepublishTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-announcement-republish-title"><form className="phone-lock-card creator-announcement-delete-card" onSubmit={confirmAdminAnnouncementRepublish}><div className="phone-lock-icon"><Send size={24} /></div><span className="eyebrow">ADMINISTRATOR SECURITY CHECK</span><h2 id="admin-announcement-republish-title">Republish this announcement?</h2><p><b>{adminAnnouncementRepublishTarget.title}</b></p><p>This creates a fresh announcement for all signed-in users. It will appear again in their notifications with the current publication date. The original announcement will remain unchanged.</p><label>Confirm your administrator account password<input type="password" autoComplete="current-password" value={adminAnnouncementRepublishPassword} onChange={event => setAdminAnnouncementRepublishPassword(event.target.value)} placeholder="Enter your account password" required /></label>{adminAnnouncementRepublishError && <small className="phone-lock-error">{adminAnnouncementRepublishError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAdminAnnouncementRepublishTarget(null); setAdminAnnouncementRepublishPassword(""); setAdminAnnouncementRepublishError(""); }} disabled={adminAnnouncementRepublishBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={adminAnnouncementRepublishBusy || !adminAnnouncementRepublishPassword}>{adminAnnouncementRepublishBusy ? "Republishing…" : "Verify password and republish"}</button></div></form></div>, document.body)}
       {adminAnnouncementDeleteTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-announcement-delete-title"><form className="phone-lock-card creator-announcement-delete-card" onSubmit={confirmAdminAnnouncementDeletion}><div className="phone-lock-icon"><Trash2 size={24} /></div><span className="eyebrow">ADMINISTRATOR SECURITY CHECK</span><h2 id="admin-announcement-delete-title">Delete this announcement for everyone?</h2><p><b>{adminAnnouncementDeleteTarget.title}</b></p><p>This permanently removes the announcement from users’ active popups and notification history on all connected devices. Its acknowledgement records will also be removed. New announcements will continue working normally. This action cannot be undone.</p><label>Confirm your administrator account password<input type="password" autoComplete="current-password" value={adminAnnouncementDeletePassword} onChange={event => setAdminAnnouncementDeletePassword(event.target.value)} placeholder="Enter your account password" required /></label>{adminAnnouncementDeleteError && <small className="phone-lock-error">{adminAnnouncementDeleteError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAdminAnnouncementDeleteTarget(null); setAdminAnnouncementDeletePassword(""); setAdminAnnouncementDeleteError(""); }} disabled={adminAnnouncementDeleteBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={adminAnnouncementDeleteBusy || !adminAnnouncementDeletePassword}>{adminAnnouncementDeleteBusy ? "Deleting everywhere…" : "Verify password and delete"}</button></div></form></div>, document.body)}
       {adminDeleteTarget && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-delete-account-title"><form className="creator-delete-account-card" onSubmit={confirmAdminAccountDeletion}><div className="creator-delete-account-icon"><ShieldCheck size={23}/></div><span className="eyebrow">ADMINISTRATOR SECURITY CHECK</span><h2 id="admin-delete-account-title">Permanently delete @{adminDeleteTarget.username}?</h2><p>This removes the selected user's Lumen Play account, profile, published posts, saved stickers, follows, notifications, comments, likes, private conversations, group messages, saved places and cloud files. The account's sign-in credential is deleted too.</p><p className="creator-delete-account-impact">The user will be signed out across devices when their access tokens expire or are refreshed. Device-only offline files and browser caches cannot be remotely erased from a device that is offline. Provider backups may remain for the provider's normal backup-retention period. This action cannot be undone.</p><label>Enter your administrator account password<input type="password" autoComplete="current-password" value={adminDeletePassword} onChange={event => setAdminDeletePassword(event.target.value)} placeholder="Administrator password" required /></label>{adminDeleteError && <small className="phone-lock-error">{adminDeleteError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => { setAdminDeleteTarget(null); setAdminDeletePassword(""); setAdminDeleteError(""); }} disabled={adminDeleteBusy}>Cancel</button><button type="submit" className="creator-delete-account-confirm" disabled={adminDeleteBusy || !adminDeletePassword}>{adminDeleteBusy ? "Deleting account…" : "Verify and permanently delete"}</button></div></form></div>, document.body)}
       {deactivationOpen && createPortal(<div className="creator-announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="creator-deactivate-title"><form className="phone-lock-card" onSubmit={confirmAccountDeactivation}><div className="phone-lock-icon"><ShieldCheck size={24} /></div><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="creator-deactivate-title">Deactivate account?</h2><p>Your account will disappear from Explore and searches. Your videos, messages, followers and profile information will remain saved. You can sign in later and reactivate it.</p><label>Confirm your account password<input type="password" autoComplete="current-password" value={deactivationPassword} onChange={event => setDeactivationPassword(event.target.value)} placeholder="Enter your password" required /></label>{deactivationError && <small className="phone-lock-error">{deactivationError}</small>}<div className="phone-lock-actions"><button type="button" className="phone-lock-cancel" onClick={() => setDeactivationOpen(false)}>Cancel</button><button type="submit" disabled={deactivationBusy}>{deactivationBusy ? "Verifying…" : "Confirm deactivation"}</button></div></form></div>, document.body)}
