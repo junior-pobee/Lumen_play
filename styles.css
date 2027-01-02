@@ -5147,3 +5147,41 @@ body:has(.chat-platform.chat-platform-history-focused){
     margin-top:-11px!important;
   }
 }
+
+
+.creator-platform .creator-tabs{
+  gap:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  overflow:hidden!important;
+}
+.creator-platform .creator-tabs button,
+.creator-platform .creator-tabs button:hover,
+.creator-platform .creator-tabs button:focus,
+.creator-platform .creator-tabs button:active,
+.creator-platform .creator-tabs button.selected,
+.creator-platform .creator-tabs button.selected:hover{
+  min-height:42px!important;
+  padding:10px 13px!important;
+  border:0!important;
+  border-bottom:3px solid #d3c2a8!important;
+  border-radius:0!important;
+  background:#e8d8bd!important;
+  color:#173b20!important;
+  box-shadow:none!important;
+  font-weight:800!important;
+}
+.creator-platform .creator-tabs button.selected{
+  background:#d9c6a8!important;
+  border-bottom-color:#315b27!important;
+  color:#173b20!important;
+}
+.creator-platform .creator-tabs button:last-child{
+  border-bottom:3px solid #d3c2a8!important;
+}
+@media(max-width:760px){
+  .creator-platform .creator-tabs{gap:0!important}
+  .creator-platform .creator-tabs button{min-width:0!important;white-space:nowrap!important}
+}
