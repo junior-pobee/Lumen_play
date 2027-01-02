@@ -5419,3 +5419,56 @@ body:has(.chat-platform.chat-platform-history-focused){
   .creator-platform:not(.creator-platform-focused) .creator-tabs{gap:5px!important}
   .creator-platform:not(.creator-platform-focused) .creator-tabs button:not(.selected){padding:5px 9px!important}
 }
+
+
+.app-footer{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex-wrap:wrap!important;
+  gap:8px!important;
+  margin-top:30px!important;
+  padding:16px 20px max(18px,env(safe-area-inset-bottom))!important;
+  border-top:1px solid #e0e7f1!important;
+  color:#93a0b3!important;
+  background:transparent!important;
+  font-family:Inter,Arial,sans-serif!important;
+  font-size:9px!important;
+  font-weight:850!important;
+  letter-spacing:.2em!important;
+  line-height:1.6!important;
+  text-align:center!important;
+}
+.app-footer .app-footer-copyright,
+.app-footer .app-footer-motto{
+  color:#93a0b3!important;
+  font:inherit!important;
+  font-weight:850!important;
+  letter-spacing:inherit!important;
+}
+.app-footer .app-footer-copyright-symbol{
+  width:auto!important;
+  height:auto!important;
+  color:#4777b6!important;
+  font:inherit!important;
+  font-size:inherit!important;
+  font-weight:900!important;
+  letter-spacing:0!important;
+}
+.app-footer .app-footer-motto{
+  position:static!important;
+  padding:0!important;
+}
+.app-footer .app-footer-motto:before{
+  content:none!important;
+}
+@media(max-width:760px){
+  .app-footer{
+    justify-content:center!important;
+    gap:8px!important;
+    padding:16px 14px max(18px,env(safe-area-inset-bottom))!important;
+    font-size:9px!important;
+    letter-spacing:.16em!important;
+    white-space:normal!important;
+  }
+}
