@@ -4882,3 +4882,10 @@ body:has(.chat-platform.chat-platform-history-focused){
 .chat-history-delete-confirm{border:1px solid #075238;background:#075238;color:#fff;box-shadow:0 7px 16px #0752382b}
 @keyframes lumenDeleteCardIn{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:480px){.chat-history-delete-card{padding:25px 19px 19px;border-radius:22px}.chat-history-delete-card h2{font-size:19px}}
+
+
+.creator-platform .creator-tabs button{
+  min-height:32px!important;
+  padding:6px 9px!important;
+  font-size:13px!important;
+}
