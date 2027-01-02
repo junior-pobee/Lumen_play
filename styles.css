@@ -4938,3 +4938,21 @@ body:has(.chat-platform.chat-platform-history-focused){
   border:0!important;
   box-shadow:none!important;
 }
+
+
+.chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-account,
+.chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions{
+  display:none!important;
+}
+@media(max-width:650px){
+  .chat-platform:not(.chat-group-platform) .chat-heading-account,
+  .chat-platform:not(.chat-group-platform) .chat-desktop-heading-actions{
+    display:none!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-account{
+    display:flex!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions{
+    display:flex!important;
+  }
+}
