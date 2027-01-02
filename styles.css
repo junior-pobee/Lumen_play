@@ -5185,3 +5185,24 @@ body:has(.chat-platform.chat-platform-history-focused){
   .creator-platform .creator-tabs{gap:0!important}
   .creator-platform .creator-tabs button{min-width:0!important;white-space:nowrap!important}
 }
+
+
+.creator-admin-announcement-republish{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  min-height:38px!important;
+  margin:8px 8px 0 0!important;
+  padding:9px 13px!important;
+  border:1px solid #16895b!important;
+  border-radius:8px!important;
+  background:#16895b!important;
+  color:#fff!important;
+  font-size:12px!important;
+  font-weight:800!important;
+}
+.creator-admin-announcement-republish:hover{
+  background:#0f7049!important;
+  border-color:#0f7049!important;
+}
