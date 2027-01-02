@@ -5134,21 +5134,4 @@ body:has(.chat-platform.chat-platform-history-focused){
 }
 .chat-community-thread-header{
   background:#fbfffc!important;
-  border-bottom:1px solid #edf0f5!important;
-}
-.chat-community-thread-header .chat-thread-person b{
-  color:#26354b!important;
-}
-.chat-community-thread-header .chat-thread-person small{
-  color:#8793a6!important;
-}
-.chat-community-thread-header .chat-thread-actions button{
-  border-color:#e7ecf3!important;
-  background:#fff!important;
-  color:#50617b!important;
-}
-.chat-community-thread-header .chat-thread-actions button:hover{
-  border-color:#b8cae2!important;
-  background:#f2f6fc!important;
-  color:#3569b8!important;
 }
