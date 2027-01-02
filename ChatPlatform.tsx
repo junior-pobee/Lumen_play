@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  ArrowDownToLine, ArrowLeft, AudioLines, Bell, Check, CheckCheck, CircleUserRound, Copy,
+  ArrowDownToLine, ArrowLeft, AudioLines, Bell, Camera, Check, CheckCheck, CircleUserRound, Copy,
   Clock3, Download, Eraser, ImagePlus, MessageCircle, Mic, Paperclip, Phone, PhoneOff, Search,
   Send, ShieldCheck, SmilePlus, Square, Trash2, UserRound, Users, Video, VideoOff, X, Plus
 } from "lucide-react";
@@ -313,6 +313,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   const [myProfile, setMyProfile] = useState<ChatUser | null>(null);
   const [searchText, setSearchText] = useState("");
   const [showChatHistory, setShowChatHistory] = useState(false);
+  const [pendingHistoryDeleteId, setPendingHistoryDeleteId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<ChatNotification[]>([]);
   const [popupQueue, setPopupQueue] = useState<ChatNotification[]>([]);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
@@ -1384,13 +1385,14 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
   }
 
   async function permanentlyDeleteHistory(conversationId: string) {
-    if (!user?.id || !window.confirm("Permanently remove this conversation from your Chat history? The other person's copy will remain.")) return;
+    if (!user?.id) return;
     const deletedAt = new Date().toISOString();
     const { error } = await supabase.from("direct_conversation_state").update({ history_deleted_at: deletedAt, hidden_at: deletedAt, updated_at: deletedAt }).eq("conversation_id", conversationId).eq("user_id", user.id);
     if (error) {
       setNotice(error.message);
       return;
     }
+    setPendingHistoryDeleteId(null);
     setConversations(current => current.filter(item => item.conversation.id !== conversationId));
     setNotifications(current => current.filter(item => item.conversationId !== conversationId));
     setPopupQueue(current => current.filter(item => item.conversationId !== conversationId));
@@ -2004,7 +2006,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
               <span className="chat-avatar chat-profile-trigger" role="button" tabIndex={0} onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile?.(item.partner); } }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" loading="lazy" decoding="async" /> : <UserRound size={18} />}</span>
               <span className="chat-conversation-copy"><b>{item.partner.display_name}</b><small className="chat-preview">{settingsPreferences?.chat?.messagePreview === false ? (item.preview ? "New message" : "Start a conversation") : item.preview?.body || "Start a conversation"}</small></span>
               {item.preview && <time>{timeLabel(item.preview.created_at)}</time>}
-            </button><button className="chat-history-delete" onClick={() => void permanentlyDeleteHistory(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
+            </button><button className="chat-history-delete" onClick={() => setPendingHistoryDeleteId(item.conversation.id)} title="Permanently remove from your history"><Trash2 size={14} /></button></div>)}
             {!conversations.length && <div className="chat-empty-small">Search a username above to start your first chat.</div>}
           </div></>}
           <div className="chat-data-note"><ShieldCheck size={15} /><span>No typing polling or background message refresh. Live updates run only while Chat is open.</span></div>
@@ -2114,6 +2116,7 @@ export default function ChatPlatform({ active = true, onOpenCreators, onUnreadCo
       </div>
       {notificationPanelOpen && <div className="chat-notification-panel"><div className="chat-notification-panel-head"><b>Notifications</b><button onClick={() => setNotificationPanelOpen(false)}><X size={14} /></button></div>{notifications.length ? notifications.map(item => <button key={item.conversationId} className="chat-notification-row" onClick={() => void openNotification(item)}><span className="chat-avatar chat-profile-trigger" onClick={event => { event.stopPropagation(); onOpenProfile?.(item.partner); }}>{item.partner.avatar_path ? <img src={avatarUrl(item.partner.avatar_path)} alt="" loading="lazy" decoding="async" /> : <UserRound size={18} />}</span><span><b>{item.partner.display_name}</b><small className="lumen-username">@{item.partner.username}</small><small>{item.message.body}</small></span><em>{item.count}</em></button>) : <div className="chat-empty-small">You're all caught up.</div>}</div>}
       {popupQueue.length > 0 && <div className="chat-notification-overlay"><div className="chat-notification-glass"><div className="chat-notification-top"><span><Bell size={16} /> NEW MESSAGE</span><button onClick={dismissNotification}><X size={16} /></button></div><b>{popupQueue[0].partner.display_name}</b><small className="lumen-username">@{popupQueue[0].partner.username}</small><p>{popupQueue[0].message.body}</p><button className="chat-notification-open" onClick={() => void openNotification(popupQueue[0])}>Open conversation</button></div></div>}
+      {pendingHistoryDeleteId && <div className="chat-history-delete-backdrop" onClick={() => setPendingHistoryDeleteId(null)}><section className="chat-history-delete-card" role="dialog" aria-modal="true" aria-labelledby="chat-history-delete-title" onClick={event => event.stopPropagation()}><div className="chat-history-delete-camera"><span><Camera size={38} strokeWidth={1.8}/></span><i/><i/></div><div className="chat-history-delete-brand">LUMEN PLAY</div><h2 id="chat-history-delete-title">Remove this conversation?</h2><p>This conversation will be removed from your Chat history. The other person’s copy and messages will remain.</p><div className="chat-history-delete-actions"><button type="button" className="chat-history-delete-cancel" onClick={() => setPendingHistoryDeleteId(null)}>Keep conversation</button><button type="button" className="chat-history-delete-confirm" onClick={() => void permanentlyDeleteHistory(pendingHistoryDeleteId)}>Remove conversation</button></div></section></div>}
       {notice && <div className="chat-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14} /></button></div>}
       {groupToast && <div className="chat-group-toast"><span><Users size={15} /> {groupToast}</span><button type="button" onClick={() => { setShowGroupChats(true); setGroupToast(""); }}>Open group</button><button type="button" onClick={() => { setGroupToast(""); setGroupToastGroupId(null); }} aria-label="Dismiss"><X size={14} /></button></div>}
       {callMessage && <div className="chat-call-notice"><span>{callMessage}</span><button onClick={() => setCallMessage("")}><X size={14} /></button></div>}
