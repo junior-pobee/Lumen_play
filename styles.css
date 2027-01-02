@@ -5089,3 +5089,66 @@ body:has(.chat-platform.chat-platform-history-focused){
     display:none!important;
   }
 }
+
+@media(max-width:650px){
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions{
+    width:calc(100% - 14px)!important;
+    margin-left:0!important;
+    margin-right:14px!important;
+    justify-content:flex-start!important;
+    gap:8px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-setup{
+    flex:0 1 auto!important;
+    min-width:0!important;
+    max-width:calc(100% - 112px)!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button{
+    display:flex!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    flex:1 1 auto!important;
+    box-sizing:border-box!important;
+    padding:0 9px!important;
+    gap:6px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button span{
+    display:block!important;
+    flex:1 1 0!important;
+    min-width:0!important;
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    text-align:center!important;
+    line-height:1.2!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-groups-button{
+    margin-left:auto!important;
+    flex:0 0 auto!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions>.chat-notification-button:not(.chat-push-button):not(.chat-groups-button){
+    flex:0 0 38px!important;
+  }
+}
+.chat-community-thread-header{
+  background:#fbfffc!important;
+  border-bottom:1px solid #edf0f5!important;
+}
+.chat-community-thread-header .chat-thread-person b{
+  color:#26354b!important;
+}
+.chat-community-thread-header .chat-thread-person small{
+  color:#8793a6!important;
+}
+.chat-community-thread-header .chat-thread-actions button{
+  border-color:#e7ecf3!important;
+  background:#fff!important;
+  color:#50617b!important;
+}
+.chat-community-thread-header .chat-thread-actions button:hover{
+  border-color:#b8cae2!important;
+  background:#f2f6fc!important;
+  color:#3569b8!important;
+}
