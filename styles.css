@@ -5132,6 +5132,4 @@ body:has(.chat-platform.chat-platform-history-focused){
     flex:0 0 38px!important;
   }
 }
-.chat-community-thread-header{
-  background:#fbfffc!important;
-}
+.chat-group-platform.chat-platform-fullscreen .chat-thread-header{background-image:linear-gradient(180deg,#219b6c 0%,#16895b 58%,#117b51 100%)!important;background-repeat:no-repeat!important;}
