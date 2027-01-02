@@ -5052,15 +5052,25 @@ body:has(.chat-platform.chat-platform-history-focused){
     border-top:0!important;
     border-bottom:0!important;
   }
-  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button{
-    background:#eaf8ef!important;
-    border:1px solid #b9dfc7!important;
-    color:#246b4b!important;
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button:not(.is-enabled){
+    background:linear-gradient(135deg,#f7fbff,#edf4ff)!important;
+    border:1px solid #cbd9eb!important;
+    color:#285b99!important;
+    box-shadow:0 3px 12px #294d7610!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button:not(.is-enabled) svg{
+    color:#285b99!important;
+    stroke:#285b99!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button.is-enabled{
+    background:linear-gradient(135deg,#f2fbf5,#e8f7ee)!important;
+    border:1px solid #a9d9bf!important;
+    color:#187448!important;
     box-shadow:0 2px 7px rgba(36,107,75,.08)!important;
   }
-  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button svg{
-    color:#246b4b!important;
-    stroke:#246b4b!important;
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button.is-enabled svg{
+    color:#187448!important;
+    stroke:#187448!important;
   }
   .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-groups-button{
     background:#000!important;
@@ -5071,5 +5081,11 @@ body:has(.chat-platform.chat-platform-history-focused){
   .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-groups-button svg{
     color:#fff!important;
     stroke:#fff!important;
+  }
+}
+@media(max-width:650px){
+  .chat-platform.chat-platform-history-focused .chat-mobile-sidebar-account,
+  .chat-platform.chat-platform-history-focused .chat-mobile-sidebar-actions{
+    display:none!important;
   }
 }
