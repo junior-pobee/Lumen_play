@@ -4843,3 +4843,9 @@ body:has(.chat-platform.chat-platform-history-focused){
     box-sizing:border-box!important;
   }
 }
+
+@media (display-mode:standalone){
+  html,body{
+    overscroll-behavior-y:none!important;
+  }
+}
