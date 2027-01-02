@@ -4853,7 +4853,7 @@ body:has(.chat-platform.chat-platform-history-focused){
 .chat-platform:not(.chat-group-platform) .chat-heading-account>span:nth-child(2){
   display:inline-flex!important;
   align-items:center!important;
-  padding:5px 9px!important;
+  padding:3px 6px!important;
   background:#e8e6e4!important;
   border:1px solid #d4d1ce!important;
   border-radius:0!important;
