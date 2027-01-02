@@ -5029,3 +5029,19 @@ body:has(.chat-platform.chat-platform-history-focused){
     box-shadow:none!important;
   }
 }
+
+
+@media(min-width:651px){
+  .chat-platform.chat-platform-history-focused,
+  .chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused,
+  .chat-platform.chat-platform-history-focused>.chat-layout.chat-history-focused>.chat-sidebar,
+  .chat-platform.chat-platform-history-focused .chat-conversation-list,
+  .chat-platform.chat-platform-history-focused .chat-list-heading{
+    background:#fbfcfe!important;
+    background-color:#fbfcfe!important;
+  }
+  html:has(.chat-platform.chat-platform-history-focused),
+  body:has(.chat-platform.chat-platform-history-focused){
+    background:#f5f7fb!important;
+  }
+}
