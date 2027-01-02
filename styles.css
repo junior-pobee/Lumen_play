@@ -4849,3 +4849,13 @@ body:has(.chat-platform.chat-platform-history-focused){
     overscroll-behavior-y:none!important;
   }
 }
+
+.chat-platform:not(.chat-group-platform) .chat-heading-account>span:nth-child(2){
+  display:inline-flex!important;
+  align-items:center!important;
+  padding:5px 9px!important;
+  background:#e8e6e4!important;
+  border:1px solid #d4d1ce!important;
+  border-radius:0!important;
+  box-shadow:0 2px 8px rgba(23,32,51,.08)!important;
+}
