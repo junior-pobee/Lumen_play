@@ -2014,10 +2014,10 @@ export default function CreatorPlatform({ initialMode = "feed", onOpenProfile, o
         {user && <div className="creator-heading-actions"><div className="creator-groups-launcher"><button type="button" className="creator-groups-launch" onClick={() => setShowGroupsMenu(value => !value)} aria-expanded={showGroupsMenu} aria-label="Open Groups"><span><Users size={19} /></span><small>Groups</small></button>{showGroupsMenu && <div className="creator-groups-dropdown"><div className="creator-groups-dropdown-head"><b>Groups</b><button type="button" onClick={() => setShowGroupsMenu(false)} aria-label="Close groups"><X size={16} /></button></div><LumenPlayGroups /></div>}</div><button className="outline-action" onClick={signOut}><LogOut size={15} /> Sign out</button></div>}
       </div>
       {!studioViewActive && <div className="creator-tabs">
-        <button type="button" className={mode === "creators" ? "selected" : ""} onClick={() => { setMode("creators"); setStudioViewActive(true); setSearch(""); void loadCreators(); }}>Explore</button>
-        <button className={mode === "profile" ? "selected" : ""} onClick={() => { setMode("profile"); setStudioViewActive(true); loadProfile(); }}>My profile</button>
-        <button className={mode === "downloads" ? "selected" : ""} onClick={() => { setMode("downloads"); setStudioViewActive(true); }}>Offline</button>
-        {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button className={mode === "admin" ? "selected" : ""} onClick={() => { setMode("admin"); setStudioViewActive(true); }}>Admin</button>}
+        <button type="button" onClick={() => { setMode("creators"); setStudioViewActive(true); setSearch(""); void loadCreators(); }}>Explore</button>
+        <button onClick={() => { setMode("profile"); setStudioViewActive(true); loadProfile(); }}>My profile</button>
+        <button onClick={() => { setMode("downloads"); setStudioViewActive(true); }}>Offline</button>
+        {user?.email?.toLowerCase() === "emmanuelpobee112@gmail.com" && <button onClick={() => { setMode("admin"); setStudioViewActive(true); }}>Admin</button>}
       </div>}
       </>}
       {initialMode !== "downloads" && initialMode !== "updates" && studioViewActive && <button type="button" className="creator-studio-back" onClick={() => setStudioViewActive(false)}><span aria-hidden="true">←</span> Back to Creator Studio</button>}
