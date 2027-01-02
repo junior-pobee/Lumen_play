@@ -4956,3 +4956,76 @@ body:has(.chat-platform.chat-platform-history-focused){
     display:flex!important;
   }
 }
+
+
+@media(max-width:650px){
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-account{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:flex-end!important;
+    width:fit-content!important;
+    max-width:calc(100% - 28px)!important;
+    margin:0 14px 10px auto!important;
+    gap:9px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-account>span:nth-child(2){
+    margin-right:0!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    flex-wrap:nowrap!important;
+    gap:10px!important;
+    width:calc(100% - 28px)!important;
+    margin:-5px 14px 12px!important;
+    padding:5px 0!important;
+    box-sizing:border-box!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions>*{
+    flex:0 0 auto!important;
+    min-width:0!important;
+    width:auto!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions>*+*{
+    border-left:1px solid rgba(50,65,49,.2)!important;
+    padding-left:10px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-setup{
+    flex:0 1 auto!important;
+    max-width:calc(100% - 110px)!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-push-button.chat-notification-button{
+    width:auto!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:38px!important;
+    padding:0 10px!important;
+    border:1px solid #cbd9eb!important;
+    border-radius:12px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions .chat-groups-button{
+    width:auto!important;
+    min-width:0!important;
+    height:38px!important;
+    padding:0 11px!important;
+    border:1px solid var(--line)!important;
+    border-radius:12px!important;
+  }
+  .chat-platform:not(.chat-group-platform) .chat-mobile-sidebar-actions>.chat-notification-button:not(.chat-push-button):not(.chat-groups-button){
+    display:grid!important;
+    width:38px!important;
+    min-width:38px!important;
+    height:38px!important;
+    min-height:38px!important;
+    padding:0!important;
+    border:1px solid var(--line)!important;
+    border-radius:12px!important;
+    background:#fff!important;
+    box-shadow:none!important;
+  }
+}
